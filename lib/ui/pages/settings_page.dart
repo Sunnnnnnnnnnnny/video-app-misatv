@@ -1968,7 +1968,9 @@ class SettingsPageState extends State<SettingsPage> {
                     title: '数据',
                     icon: Icons.storage_rounded,
                     collapsible: true,
-                    initiallyExpanded: false,
+                    // 备份导出默认展开：导出 / 导入设置备份是用户找得最勤的入口，
+                    // 折叠后等于埋起来了（WebDAV 同样在账户卡片里常驻可见）。
+                    initiallyExpanded: true,
                     summary: _DataSummary(app: app),
                     child: Column(
                       children: [
