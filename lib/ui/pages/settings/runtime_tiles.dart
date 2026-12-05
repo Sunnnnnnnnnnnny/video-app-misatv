@@ -553,71 +553,37 @@ class _PythonRuntimeTileState extends State<_PythonRuntimeTile> {
 // 订阅与源管理：本地导入 / 合并导出 / 备份恢复
 // -----------------------------------------------------------------------------
 
+/// 设置页「本地 JSON」按钮：选文件 + 导入走导入弹窗同一份逻辑
+/// （见 lib/ui/widgets/import_sheet.dart 的 importLocalJsonConfig），
+/// 只在反馈上不同——这里没有弹窗可 pop，直接弹 SnackBar。
 Future<void> _importLocalJsonFile(BuildContext context) async {
-  final app = AppScope.of(context);
   try {
-    final selection = await FileDialogService.pickJsonConfig();
-    if (selection == null) return;
-    final payload = selection.directory
-        ? await LocalImportService.fromPackage(selection.path)
-        : await LocalImportService.fromJsonFile(selection.path);
-    final outcome = await app.importFromLocalText(
-      payload.text,
-      name: payload.name,
-    );
-    if (!context.mounted) return;
-    _settingsSnack(
-      context,
-      '已导入「${outcome.profile.name}」：${outcome.siteCount} 个站点',
-    );
+    final outcome = await importLocalJsonConfig(context);
+    if (outcome == null || !context.mounted) return;
+    _settingsSnack(context, importOutcomeMessage(outcome));
   } catch (e) {
     if (context.mounted) _settingsSnack(context, '本地导入失败：$e');
   }
 }
 
 /// 本地 PY：单选 / 多选都会弹窗选择导入到已有订阅，或创建新订阅。
+/// 选文件 + 导入走导入弹窗同一份逻辑（importLocalPyFiles），
+/// 候选订阅沿用旧行为传全部订阅（导入弹窗里只给非多仓订阅）。
 Future<void> _importLocalPyFiles(BuildContext context) async {
   final app = AppScope.of(context);
   try {
-    final paths = await FileDialogService.pickFiles(
-      types: [FileDialogService.pyType],
-    );
-    if (paths == null || paths.isEmpty) return;
-    final sites = await LocalImportService.pySites(paths);
-    if (!context.mounted) return;
-
-    final target = await showPyImportTargetDialog(
+    final result = await importLocalPyFiles(
       context,
       profiles: [for (final profile in app.profiles) profile],
-      initialProfileId: app.activeProfile?.id,
-      suggestedName: sites.length == 1
-          ? sites.first['name'].toString()
-          : '本地 PY 源',
-      fileCount: sites.length,
     );
-    if (target == null || !context.mounted) return;
-
-    if (target.profileId != null) {
-      final ok = await app.addSitesToProfile(target.profileId!, sites);
-      if (!context.mounted) return;
-      _settingsSnack(
-        context,
-        ok
-            ? '已把 ${sites.length} 个 PY 源加入订阅「${target.name}」'
-            : '目标订阅无法添加站点（可能不是 JSON 配置）',
-      );
+    if (result == null || !context.mounted) return;
+    if (result.message != null) {
+      _settingsSnack(context, result.message!);
       return;
     }
-
-    final outcome = await app.importFromLocalText(
-      jsonEncode({'sites': sites}),
-      name: target.name,
-    );
-    if (!context.mounted) return;
-    _settingsSnack(
-      context,
-      '已创建订阅「${outcome.profile.name}」：${outcome.siteCount} 个站点',
-    );
+    if (result.outcome != null) {
+      _settingsSnack(context, importOutcomeMessage(result.outcome!));
+    }
   } catch (e) {
     if (context.mounted) _settingsSnack(context, '本地 PY 导入失败：$e');
   }
@@ -627,24 +593,10 @@ Future<void> _importLocalPackage(
   BuildContext context, {
   bool zip = false,
 }) async {
-  final app = AppScope.of(context);
   try {
-    final path = zip
-        ? await FileDialogService.pickFile(types: [FileDialogService.zipType])
-        : await FileDialogService.pickDirectory();
-    if (path == null) return;
-    final payload = zip
-        ? await LocalImportService.fromPackageArchive(path)
-        : await LocalImportService.fromPackage(path);
-    final outcome = await app.importFromLocalText(
-      payload.text,
-      name: payload.name,
-    );
-    if (!context.mounted) return;
-    _settingsSnack(
-      context,
-      '已导入本地包「${outcome.profile.name}」：${outcome.siteCount} 个站点',
-    );
+    final outcome = await importLocalPackage(context, zip: zip);
+    if (outcome == null || !context.mounted) return;
+    _settingsSnack(context, importOutcomeMessage(outcome));
   } catch (e) {
     if (context.mounted) _settingsSnack(context, '本地包导入失败：$e');
   }

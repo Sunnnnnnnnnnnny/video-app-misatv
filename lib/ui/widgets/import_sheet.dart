@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../models/site_config.dart';
 import '../../services/file_dialog_service.dart';
 import '../../services/local_import_service.dart';
 import '../../state/app_state.dart';
@@ -22,8 +23,17 @@ Future<ImportOutcome?> showImportConfigSheet(BuildContext context) async {
   // 所有入口（首页 / 设置）共用同一条成功提示：以前只有首页自己弹 SnackBar，
   // 从设置里导入时转圈结束什么都不提示，看起来像没导入成功。
   if (outcome == null || !context.mounted) return null;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(importOutcomeMessage(outcome))));
+  return outcome;
+}
+
+/// 导入成功提示的唯一文案：导入弹窗与设置页的本地导入按钮共用。
+/// 多仓只报仓名与当前子仓，普通订阅报可用站点数与降级数。
+String importOutcomeMessage(ImportOutcome outcome) {
   final depot = outcome.depotChildCount > 0;
-  final message = depot
+  return depot
       ? (outcome.profile.isLazy
             ? '已导入多仓「${outcome.profile.depotName}」· '
                   '${outcome.depotChildCount} 个子仓，正在后台加载「${outcome.profile.name}」'
@@ -31,8 +41,105 @@ Future<ImportOutcome?> showImportConfigSheet(BuildContext context) async {
                   '${outcome.depotChildCount} 个子仓，当前「${outcome.profile.name}」')
       : '已导入 ${outcome.profile.name} · ${outcome.report.ok} 个可用站点'
             '${outcome.report.degraded > 0 ? '，${outcome.report.degraded} 个降级' : ''}';
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  return outcome;
+}
+
+/// 本地文件导入的结果：要么是一次已落盘的 [ImportOutcome]（调用方负责
+/// 反馈：导入弹窗 pop 出去由外层弹 SnackBar，设置页直接弹 SnackBar），
+/// 要么是一条直接展示的 [message]（例如 PY 源已加入已有订阅，没有新订阅
+/// 可 pop）。[failed] 为真时 message 是错误（PY 加入已有订阅失败），
+/// 调用方应原地展示错误而不是关闭弹窗。
+class LocalImportResult {
+  const LocalImportResult({this.outcome, this.message, this.failed = false});
+
+  final ImportOutcome? outcome;
+  final String? message;
+  final bool failed;
+}
+
+/// 选本地 TVBox JSON 配置（文件或目录包）并导入，返回已落盘的结果；
+/// 用户取消选文件时返回 null。失败时抛异常，由调用方按各自方式展示。
+///
+/// 选文件发生在 [onPicked] 回调之前：导入弹窗只在真正开始干活时才切到
+/// loading，设置页的按钮不显示 loading、传 null 即可。
+Future<ImportOutcome?> importLocalJsonConfig(
+  BuildContext context, {
+  void Function()? onPicked,
+}) async {
+  final app = AppScope.of(context);
+  final selection = await FileDialogService.pickJsonConfig();
+  if (selection == null) return null;
+  onPicked?.call();
+  final payload = selection.directory
+      ? await LocalImportService.fromPackage(selection.path)
+      : await LocalImportService.fromJsonFile(selection.path);
+  return app.importFromLocalText(payload.text, name: payload.name);
+}
+
+/// 选本地 PY 蜘蛛文件（可多选）并导入。
+///
+/// 单个文件时建议名默认取该站点的名字；多个文件时取调用方传的
+/// [nameFieldText]（导入弹窗里的「配置名称」输入框），为空则用「本地 PY 源」。
+/// [profiles] 是「加入已有订阅」的候选订阅：导入弹窗只给非多仓订阅
+/// （多仓不能直接加站），设置页的按钮沿用旧行为传全部订阅。
+Future<LocalImportResult?> importLocalPyFiles(
+  BuildContext context, {
+  required List<ConfigProfile> profiles,
+  String nameFieldText = '',
+  void Function()? onPicked,
+}) async {
+  final app = AppScope.of(context);
+  final paths = await FileDialogService.pickFiles(
+    types: [FileDialogService.pyType],
+  );
+  if (paths == null || paths.isEmpty) return null;
+  onPicked?.call();
+  final sites = await LocalImportService.pySites(paths);
+  if (!context.mounted) return null;
+  final target = await showPyImportTargetDialog(
+    context,
+    profiles: profiles,
+    initialProfileId: app.activeProfile?.id,
+    suggestedName: sites.length == 1
+        ? sites.first['name'].toString()
+        : (nameFieldText.trim().isEmpty ? '本地 PY 源' : nameFieldText.trim()),
+    fileCount: sites.length,
+  );
+  if (target == null || !context.mounted) return null;
+  if (target.profileId != null) {
+    final ok = await app.addSitesToProfile(target.profileId!, sites);
+    if (!context.mounted) return null;
+    return LocalImportResult(
+      message: ok
+          ? '已把 ${sites.length} 个 PY 源加入订阅「${target.name}」'
+          : '目标订阅无法添加站点（可能不是 JSON 配置）',
+      failed: !ok,
+    );
+  }
+  final outcome = await app.importFromLocalText(
+    jsonEncode({'sites': sites}),
+    name: target.name,
+  );
+  if (!context.mounted) return null;
+  return LocalImportResult(outcome: outcome);
+}
+
+/// 选本地包（目录，或 [zip] 为真时选 ZIP 压缩包）并导入，返回已落盘的
+/// 结果；用户取消时返回 null。失败时抛异常，由调用方按各自方式展示。
+Future<ImportOutcome?> importLocalPackage(
+  BuildContext context, {
+  bool zip = false,
+  void Function()? onPicked,
+}) async {
+  final app = AppScope.of(context);
+  final path = zip
+      ? await FileDialogService.pickFile(types: [FileDialogService.zipType])
+      : await FileDialogService.pickDirectory();
+  if (path == null) return null;
+  onPicked?.call();
+  final payload = zip
+      ? await LocalImportService.fromPackageArchive(path)
+      : await LocalImportService.fromPackage(path);
+  return app.importFromLocalText(payload.text, name: payload.name);
 }
 
 class _ImportSheet extends StatefulWidget {
@@ -260,75 +367,56 @@ class _ImportSheetState extends State<_ImportSheet>
   Future<void> _importLocal({required bool py}) async {
     if (_loading) return;
     final app = AppScope.of(context);
-    try {
-      if (py) {
-        final paths = await FileDialogService.pickFiles(
-          types: [FileDialogService.pyType],
-        );
-        if (paths == null || paths.isEmpty) return;
+    // 选文件完成才切 loading：文件选择器弹出来之前弹窗不转圈。
+    void setLoading() {
+      if (mounted) {
         setState(() {
           _loading = true;
           _error = null;
         });
-        final sites = await LocalImportService.pySites(paths);
-        if (!mounted) return;
-        final target = await showPyImportTargetDialog(
+      }
+    }
+
+    try {
+      if (py) {
+        final result = await importLocalPyFiles(
           context,
           profiles: [
             for (final profile in app.profiles)
               if (!profile.isLazy) profile,
           ],
-          initialProfileId: app.activeProfile?.id,
-          suggestedName: sites.length == 1
-              ? sites.first['name'].toString()
-              : (_name.text.trim().isEmpty ? '本地 PY 源' : _name.text.trim()),
-          fileCount: sites.length,
+          nameFieldText: _name.text,
+          onPicked: setLoading,
         );
-        if (target == null || !mounted) {
+        if (result == null || !mounted) {
           if (mounted) setState(() => _loading = false);
           return;
         }
-        if (target.profileId != null) {
-          final ok = await app.addSitesToProfile(target.profileId!, sites);
-          if (!mounted) return;
-          if (!ok) {
-            setState(() {
-              _loading = false;
-              _error = '目标订阅无法添加站点（可能不是 JSON 配置）';
-            });
-            return;
-          }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('已把 ${sites.length} 个 PY 源加入订阅「${target.name}」'),
-            ),
-          );
-          Navigator.of(context).pop();
+        if (result.failed) {
+          // 加入已有订阅失败：留在弹窗里原地显示错误，不关闭。
+          setState(() {
+            _loading = false;
+            _error = result.message;
+          });
           return;
         }
-        final outcome = await app.importFromLocalText(
-          jsonEncode({'sites': sites}),
-          name: target.name,
-        );
+        if (result.message != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(result.message!)));
+        }
         if (!mounted) return;
-        Navigator.of(context).pop(outcome);
+        Navigator.of(context).pop(result.outcome);
         return;
       }
-
-      final selection = await FileDialogService.pickJsonConfig();
-      if (selection == null) return;
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-      final payload = selection.directory
-          ? await LocalImportService.fromPackage(selection.path)
-          : await LocalImportService.fromJsonFile(selection.path);
-      final outcome = await app.importFromLocalText(
-        payload.text,
-        name: payload.name,
+      final outcome = await importLocalJsonConfig(
+        context,
+        onPicked: setLoading,
       );
-      if (!mounted) return;
+      if (outcome == null || !mounted) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       Navigator.of(context).pop(outcome);
     } catch (e) {
       if (!mounted) return;
@@ -341,24 +429,25 @@ class _ImportSheetState extends State<_ImportSheet>
 
   Future<void> _importPackage({bool zip = false}) async {
     if (_loading) return;
-    final app = AppScope.of(context);
+    void setLoading() {
+      if (mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+    }
+
     try {
-      final path = zip
-          ? await FileDialogService.pickFile(types: [FileDialogService.zipType])
-          : await FileDialogService.pickDirectory();
-      if (path == null) return;
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-      final payload = zip
-          ? await LocalImportService.fromPackageArchive(path)
-          : await LocalImportService.fromPackage(path);
-      final outcome = await app.importFromLocalText(
-        payload.text,
-        name: payload.name,
+      final outcome = await importLocalPackage(
+        context,
+        zip: zip,
+        onPicked: setLoading,
       );
-      if (!mounted) return;
+      if (outcome == null || !mounted) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       Navigator.of(context).pop(outcome);
     } catch (e) {
       if (!mounted) return;

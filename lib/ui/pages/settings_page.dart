@@ -25,7 +25,6 @@ import '../../services/artwork/tmdb_auth.dart';
 import '../../services/backup_data.dart';
 import '../../services/boss_key/boss_key_service.dart';
 import '../../services/bundled_runtime.dart';
-import '../../services/builtin_sources.dart';
 import '../../services/update/update_service.dart';
 import '../../services/danmaku/danmaku_endpoints.dart';
 import '../../services/danmaku/danmaku_models.dart';
@@ -35,7 +34,6 @@ import '../../services/file_dialog_service.dart';
 import '../../services/fonts/hero_fonts.dart';
 import '../../services/jvm/arm_bridge_runtime.dart';
 import '../../services/kazumi/kazumi_rule.dart';
-import '../../services/local_import_service.dart';
 import '../../services/jvm/jvm_runtime.dart';
 import '../../services/mpv_extension.dart';
 import '../../services/player/external_players.dart';
@@ -46,8 +44,8 @@ import '../widgets/drive_cookie_dialog.dart';
 import '../widgets/drive_web_login_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
+import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
-import '../widgets/name_input_dialog.dart';
 import '../widgets/repo_picker.dart';
 import '../widgets/uc_tv_login_dialog.dart';
 import '../widgets/update_dialog.dart';
@@ -59,9 +57,11 @@ import 'settings/builtin_source_tiles.dart';
 import 'sync_page.dart';
 import 'video_downloads_page.dart';
 
+part 'settings/backup_section.dart';
 part 'settings/common_tiles.dart';
 part 'settings/dialogs.dart';
 part 'settings/font_packs_dialog.dart';
+part 'settings/import_section.dart';
 part 'settings/runtime_tiles.dart';
 part 'settings/source_widgets.dart';
 
@@ -112,121 +112,27 @@ class SettingsPageState extends State<SettingsPage> {
   /// 进行中按钮变 loading 并显示「正在导入默认源 n/17」；
   /// 完成后 SnackBar 报导入 / 跳过 / 失败条数，失败的源名逐条列出
   /// （王二小等已知易失败的源绝不能静默跳过）。
+  /// 实现见 lib/ui/widgets/import_defaults_action.dart（与「内置源」
+  /// 分组里的按钮共用同一份，避免两份拷贝慢慢走样）。
   Future<void> _importDefaultSources(BuildContext context, AppState app) async {
     if (_importingDefaults) return;
     // 先在同步段取好 messenger：await 之后 context 可能失效
     //（use_build_context_synchronously，见 ee0e6f9 修复）。
     final messenger = ScaffoldMessenger.of(context);
-    setState(() {
-      _importingDefaults = true;
-      _importDefaultsProgress = '正在导入默认源 0/17';
-    });
-    ImportDefaultSourcesResult result;
-    try {
-      result = await importDefaultSources(
-        app.profiles,
-        app.importFromUrl,
-        onProgress: (current, total, name) {
-          if (!mounted) return;
-          setState(() {
-            _importDefaultsProgress = '正在导入默认源 $current/$total';
-          });
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _importingDefaults = false);
-      messenger.showSnackBar(SnackBar(content: Text('导入默认源失败：$e')));
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _importingDefaults = false);
-    final failedText = result.failedNames.isEmpty
-        ? ''
-        : '\n失败：${result.failedNames.join('、')}';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          '已导入 ${result.imported} 条，跳过 ${result.skipped} 条（已存在），'
-          '失败 ${result.failed} 条$failedText',
-        ),
-        duration: result.failedNames.isEmpty
-            ? const Duration(seconds: 4)
-            : const Duration(seconds: 8),
-      ),
+    await runImportDefaultSources(
+      app: app,
+      messenger: messenger,
+      onProgressState: (loading, progress) {
+        if (!mounted) return;
+        setState(() {
+          _importingDefaults = loading;
+          _importDefaultsProgress = progress;
+        });
+      },
+      isMounted: () => mounted,
     );
   }
 
-  Future<void> _showProfileHistory(BuildContext context, AppState app) async {
-    final snapshots = app.profileHistory;
-    final messenger = ScaffoldMessenger.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('订阅历史（${snapshots.length}）'),
-        content: SizedBox(
-          width: 560,
-          child: snapshots.isEmpty
-              ? const Text('还没有历史快照。刷新或重新导入订阅时会自动保存上一版本。')
-              : SizedBox(
-                  height: 360,
-                  child: ListView.separated(
-                    itemCount: snapshots.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final snapshot = snapshots[index];
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.history_rounded),
-                        title: Text(snapshot.name),
-                        subtitle: Text(
-                          '${_formatSnapshotTime(snapshot.savedAt)} · '
-                          '${snapshot.siteCount} 源',
-                        ),
-                        trailing: TextButton(
-                          onPressed: () async {
-                            Navigator.of(ctx).pop();
-                            try {
-                              await app.restoreProfileSnapshot(snapshot);
-                              messenger.showSnackBar(
-                                const SnackBar(content: Text('已回滚到该订阅版本')),
-                              );
-                            } catch (e) {
-                              messenger.showSnackBar(
-                                SnackBar(content: Text('回滚失败：$e')),
-                              );
-                            }
-                          },
-                          child: const Text('回滚'),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-        ),
-        actions: [
-          if (snapshots.isNotEmpty)
-            TextButton(
-              onPressed: () async {
-                await app.clearProfileHistory();
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-              child: const Text('清空历史'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatSnapshotTime(DateTime time) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${time.year}-${two(time.month)}-${two(time.day)} '
-        '${two(time.hour)}:${two(time.minute)}';
-  }
 
   Future<void> _exportSkipSegments(AppState app) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -435,115 +341,7 @@ class SettingsPageState extends State<SettingsPage> {
                     summary: const Text('手动导入默认源；每 6 小时自动更新；可发现新源'),
                     child: BuiltinSourceTiles(app: app),
                   ),
-                  _Section(
-                    title: '订阅配置',
-                    icon: Icons.playlist_add_check_rounded,
-                    collapsible: true,
-                    initiallyExpanded: false,
-                    trailing: Text(
-                      '${app.vodProfiles.length} 个',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                    summary: _ProfileSummary(app: app),
-                    child: app.vodProfiles.isEmpty
-                        ? EmptyState(
-                            icon: Icons.inbox_outlined,
-                            title: '还没有配置',
-                            message: '导入 TVBox JSON 订阅开始使用',
-                            compact: true,
-                            action: FilledButton.tonalIcon(
-                              onPressed: () => showImportConfigSheet(context),
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('导入订阅'),
-                            ),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 4,
-                                runSpacing: 4,
-                                children: [
-                                  if (!kIsWeb) ...[
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _importLocalJsonFile(context),
-                                      icon: const Icon(
-                                        Icons.file_open_outlined,
-                                        size: 17,
-                                      ),
-                                      label: Text(
-                                        _androidSettingsUi
-                                            ? '本地配置目录'
-                                            : '本地 JSON',
-                                      ),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _importLocalPyFiles(context),
-                                      icon: const Icon(
-                                        Icons.code_rounded,
-                                        size: 17,
-                                      ),
-                                      label: const Text('本地 PY（可多选）'),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _importLocalPackage(context),
-                                      icon: const Icon(
-                                        Icons.folder_open_rounded,
-                                        size: 17,
-                                      ),
-                                      label: const Text('本地包'),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () => _importLocalPackage(
-                                        context,
-                                        zip: true,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.archive_outlined,
-                                        size: 17,
-                                      ),
-                                      label: const Text('本地包 ZIP'),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _showProfileHistory(context, app),
-                                      icon: const Icon(
-                                        Icons.history_rounded,
-                                        size: 17,
-                                      ),
-                                      label: Text(
-                                        '订阅历史（${app.profileHistory.length}）',
-                                      ),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: app.vodProfiles.length < 2
-                                          ? null
-                                          : () => _exportMerged(context),
-                                      icon: const Icon(
-                                        Icons.merge_rounded,
-                                        size: 17,
-                                      ),
-                                      label: const Text('合并导出'),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              for (final profile
-                                  in app.standaloneVodProfiles) ...[
-                                _ProfileTile(profile: profile, app: app),
-                                const SizedBox(height: 8),
-                              ],
-                              for (final group in app.depotGroups) ...[
-                                _DepotGroupTile(group: group, app: app),
-                                const SizedBox(height: 8),
-                              ],
-                            ],
-                          ),
-                  ),
+                  subscriptionConfigSection(context, app),
                   const SizedBox(height: 16),
                   _Section(
                     title: '站点',
@@ -1965,146 +1763,7 @@ class SettingsPageState extends State<SettingsPage> {
                 ],
                 if (_pageIndex == _accountPage) ...[
                   if (!kIsWeb) const SizedBox(height: 16),
-                  _Section(
-                    title: '数据',
-                    icon: Icons.storage_rounded,
-                    collapsible: true,
-                    // 备份导出默认展开：导出 / 导入设置备份是用户找得最勤的入口，
-                    // 折叠后等于埋起来了（WebDAV 同样在账户卡片里常驻可见）。
-                    initiallyExpanded: true,
-                    summary: _DataSummary(app: app),
-                    child: Column(
-                      children: [
-                        if (!kIsWeb) ...[
-                          _ActionRow(
-                            icon: Icons.backup_outlined,
-                            title: '导出设置备份',
-                            subtitle: '订阅、收藏、历史、播放设置与网盘 Cookie（备份文件为明文）',
-                            onTap: () => _exportBackup(context),
-                          ),
-                          _ActionRow(
-                            icon: Icons.settings_backup_restore_rounded,
-                            title: '导入设置备份',
-                            subtitle: '支持 聚剧 备份与旧版 Win-Box 备份',
-                            onTap: () => _restoreBackup(context),
-                          ),
-                          const Divider(height: 24),
-                          _ActionRow(
-                            icon: Icons.content_cut_rounded,
-                            title: '导出片头片尾',
-                            subtitle:
-                                '${app.skipSegments.length} 条记录（JSON，可分享给其他设备）',
-                            onTap: app.skipSegments.isEmpty
-                                ? null
-                                : () => _exportSkipSegments(app),
-                          ),
-                          _ActionRow(
-                            icon: Icons.file_download_outlined,
-                            title: '导入片头片尾',
-                            subtitle: '合并 JSON 记录；同键以导入文件为准',
-                            onTap: () => _importSkipSegments(app),
-                          ),
-                          _ActionRow(
-                            icon: Icons.clear_all_rounded,
-                            title: '清空片头片尾',
-                            subtitle: '${app.skipSegments.length} 条记录',
-                            onTap: app.skipSegments.isEmpty
-                                ? null
-                                : () async {
-                                    final ok = await _confirm(
-                                      context,
-                                      '清空全部片头片尾记录？',
-                                      '此操作不可恢复',
-                                    );
-                                    if (ok == true) {
-                                      await app.clearSkipSegments();
-                                    }
-                                  },
-                          ),
-                          const Divider(height: 24),
-                        ],
-                        _ActionRow(
-                          icon: Icons.history_rounded,
-                          title: '清空观看历史',
-                          subtitle: '${app.history.length} 条记录',
-                          onTap: app.history.isEmpty
-                              ? null
-                              : () async {
-                                  final ok = await _confirm(
-                                    context,
-                                    '清空全部观看历史？',
-                                    '此操作不可恢复',
-                                  );
-                                  if (ok == true) await app.clearHistory();
-                                },
-                        ),
-                        _ActionRow(
-                          icon: Icons.favorite_border_rounded,
-                          title: '清空收藏',
-                          subtitle: '${app.favorites.length} 条收藏',
-                          onTap: app.favorites.isEmpty
-                              ? null
-                              : () async {
-                                  final ok = await _confirm(
-                                    context,
-                                    '清空全部收藏？',
-                                    '此操作不可恢复',
-                                  );
-                                  if (ok == true) {
-                                    for (final item in List.of(app.favorites)) {
-                                      await app.removeFavorite(item.key);
-                                    }
-                                  }
-                                },
-                        ),
-                        _ActionRow(
-                          icon: Icons.search_off_rounded,
-                          title: '清空搜索历史',
-                          subtitle: '${app.searchHistory.length} 条关键词',
-                          onTap: app.searchHistory.isEmpty
-                              ? null
-                              : app.clearSearchHistory,
-                        ),
-                        const Divider(height: 24),
-                        _ActionRow(
-                          icon: Icons.folder_open_rounded,
-                          title: '运行日志',
-                          subtitle: AppLog.directory.isEmpty
-                              ? 'Web 版不写本地日志'
-                              : '${AppLog.directory}（点此打开目录或导出到下载/聚剧）',
-                          onTap: AppLog.directory.isEmpty
-                              ? null
-                              : () async {
-                                  try {
-                                    final exported =
-                                        await AppLog.exportLatestLog();
-                                    if (exported != null) {
-                                      if (!context.mounted) return;
-                                      final msg = exported.isEmpty
-                                          ? '暂无可导出的日志文件'
-                                          : '已导出运行日志到：$exported';
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                            SnackBar(content: Text(msg)),
-                                          );
-                                      return;
-                                    }
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(content: Text('导出日志失败：$e')),
-                                      );
-                                    }
-                                    return;
-                                  }
-                                  await AppLog.openDirectory();
-                                },
-                        ),
-                      ],
-                    ),
-                  ),
+                  dataBackupSection(context, app, this),
                 ],
                 if (_pageIndex == _safetyPage) ...[
                   const SizedBox(height: 16),

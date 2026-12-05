@@ -1134,25 +1134,14 @@ class AppState extends ChangeNotifier {
       final text = await NodeCatVodService.shared.loadConfig(trimmed);
       return (text: text, url: trimmed, baseUrl: '', name: label);
     }
-    // 先只读开头几十 KB：直播单常常有好几 MB 且生成很慢，整份下完再判断
-    // 会让导入卡几十秒甚至超时。开头认出是 M3U / TXT 就直接登记为直播订阅，
-    // 直播页打开时再按需拉整份。
-    // GitHub raw 国内常被墙：探测优先走 jsDelivr 镜像，失败再回原始地址。
-    final probeTargets = <String>[
-      ...githubMirrorUrls(normalizeHostUrl(trimmed)),
-      trimmed,
-    ];
-    HttpResponseText? probe;
-    for (final candidate in probeTargets) {
-      probe = await http.probeText(
-        candidate,
-        headers: const {'User-Agent': 'okhttp/3.12.0'},
-        timeout: const Duration(seconds: 20),
-        // 纯 HTTP 接口容易被运营商劫持到反诈页，探测也优先走 DoH 拿真实 IP。
-        useDoh: candidate.toLowerCase().startsWith('http://'),
-      );
-      if (probe != null) break;
-    }
+    // 不再先探测一轮 jsDelivr 镜像：探测结果从来没有被使用过（下面
+    // _fetchSubscription 会重新拉取），白白多发最多 3 个请求；
+    // GitHub raw 被墙时的镜像回退已经在 AppHttp.getText 里做（直连
+    // 8 秒截止后自动试 jsDelivr），_fetchSubscription 阶梯里的每次
+    // 尝试都走它。Cookie 预热也不缺：_getTextOnce 在 403/503 时也会
+    // 收 Set-Cookie，阶梯后半段的带 Cookie 重试照常用。
+    // （旧注释里「直播单先只读开头」的逻辑随直播移除已不存在；
+    // probeText 本来就是为鉴定直播单写的，见 app_http.dart。）
     final res = await _fetchSubscription(trimmed);
     final raw = res.body;
     _ensureTextResponse(raw, res.contentType);

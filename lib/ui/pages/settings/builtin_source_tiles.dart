@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../services/builtin_source_updater.dart';
-import '../../../services/builtin_sources.dart';
 import '../../../services/source_discovery.dart';
 import '../../../state/app_state.dart';
+import '../../../ui/widgets/import_defaults_action.dart';
 
 /// Fork「内置源」设置区：手动导入默认源 + 自动更新开关 + 立即检查更新 + 发现新源。
 ///
@@ -60,50 +60,22 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
         .showSnackBar(SnackBar(content: Text(updater.lastResult)));
   }
 
-  /// 手动导入默认源（与设置页顶部的「导入默认源」按钮同一入口）。
-  ///
-  /// 完成后 SnackBar 报导入 / 跳过 / 失败条数，失败的源名逐条列出
-  /// （王二小等已知易失败的源绝不能静默跳过）。
+  /// 手动导入默认源（与设置页顶部的「导入默认源」按钮同一入口，
+  /// 实现见 lib/ui/widgets/import_defaults_action.dart）。
   Future<void> _importDefaults() async {
     if (_importingDefaults) return;
     final messenger = ScaffoldMessenger.of(context);
-    setState(() {
-      _importingDefaults = true;
-      _importDefaultsProgress = '正在导入默认源 0/17';
-    });
-    ImportDefaultSourcesResult result;
-    try {
-      result = await importDefaultSources(
-        widget.app.profiles,
-        widget.app.importFromUrl,
-        onProgress: (current, total, name) {
-          if (!mounted) return;
-          setState(() {
-            _importDefaultsProgress = '正在导入默认源 $current/$total';
-          });
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _importingDefaults = false);
-      messenger.showSnackBar(SnackBar(content: Text('导入默认源失败：$e')));
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _importingDefaults = false);
-    final failedText = result.failedNames.isEmpty
-        ? ''
-        : '\n失败：${result.failedNames.join('、')}';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          '已导入 ${result.imported} 条，跳过 ${result.skipped} 条（已存在），'
-          '失败 ${result.failed} 条$failedText',
-        ),
-        duration: result.failedNames.isEmpty
-            ? const Duration(seconds: 4)
-            : const Duration(seconds: 8),
-      ),
+    await runImportDefaultSources(
+      app: widget.app,
+      messenger: messenger,
+      onProgressState: (loading, progress) {
+        if (!mounted) return;
+        setState(() {
+          _importingDefaults = loading;
+          _importDefaultsProgress = progress;
+        });
+      },
+      isMounted: () => mounted,
     );
   }
 
