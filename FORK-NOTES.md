@@ -17,19 +17,20 @@ MisaTV 是轻量、本地优先的 TVBox 客户端，**刻意不内置任何影�
 
 ### 1. 带源：首次启动自动导入内置源
 
-- 新增 `assets/builtin-sources.json`：28 个内置源（16 个原聚合清单 +
-12 个从 laoma528/awesome-zhuiju-free 补的），其中 TVBox JSON 配置 22 条、
-直播 M3U / TXT 10 条。清单版本 1.0.0，2026-12-05 整理。
+- 新增 `assets/builtin-sources.json`：17 个纯点播源（剧集/电影/综艺）。
+2026-12-05 用户要求去掉直播源后从 28 个精简而来（原 16 个聚合清单 +
+12 个从 laoma528/awesome-zhuiju-free 补的，去掉直播源与重复项）。
+清单版本 1.1.0，2026-12-05 整理。
 - 新增 `lib/services/builtin_sources.dart`：`ensureBuiltinSources(state)`。
 触发条件只有一个——当前没有任何订阅档案（`state.profiles.isEmpty`）。
 每条 TVBox 配置单独走上游已有的 `AppState.importFromUrl` 导入，
 多仓合并、墓碑、体检全部复用上游逻辑；某一条失败只记日志，不影响其余。
-- 接线：`lib/main.dart` 里 `await state.init();` 之后
-`unawaited(ensureBuiltinSources(state));`（不阻塞启动）。
+- 接线：`lib/main.dart` 里首帧后延迟 2 秒启动（v0.1.2 错峰，避免与首屏
+渲染抢主线程）；分批导入，每批 4 条、批间歇 300ms。
 - `pubspec.yaml` 的 flutter.assets 里加了 `assets/builtin-sources.json`。
-- 直播 M3U / TXT 不走自动导入（上游没有统一的直播自动导入 API），
-清单里的 `live_import_urls` 在设置 → 直播订阅里手动导入；
-部分 TVBox 配置本身含 lives，导入后直播就有了。
+- 直播源已在 1.1.0 里全部去掉（用户只想要剧集/电影/综艺点播源）：
+`live_import_urls` 为空，各条目的直播地址也已清空；已装旧版的用户
+需在设置 → 订阅里手动删掉已导入的直播订阅。
 - 用户手动删掉全部订阅后重启，会再次导入内置源（按设计）。
 
 ### 2. 自动更新源：每 6 小时节流刷新 + 镜像补建
@@ -48,7 +49,8 @@ MisaTV 是轻量、本地优先的 TVBox 客户端，**刻意不内置任何影�
 「<源名>（镜像）」另建一份订阅兜底；镜像映射见
 `BuiltinSourceUpdater.kBuiltinMirrors`（目前 2 条：Lightconer、
 Greatwallcorner）。原失效档案保留，由用户在设置里删除（墓碑机制保证
-删掉的不复活）。
+删掉的不复活）。v0.1.2 起：同个镜像地址已有订阅时不再另建，
+避免每次刷新失败都多一个订阅、越刷越多。
 - 长期不重启时不重复检查（与上游 `_autoRefreshIfDue` 同样是启动时触发；
 后续可加 `Timer.periodic`）。
 
@@ -105,6 +107,34 @@ Release，随后 release 事件触发上游两个 workflow，把
 没有固定 keystore 时 Gradle 会回退到每台机器自动生成的 debug keystore，
 换 runner 后签名指纹变化，用户无法覆盖安装——所以必须配，见
 [PUSH_TO_GITHUB.md](PUSH_TO_GITHUB.md)。
+- 注意：`release-tag.yml` 用 GITHUB_TOKEN 建 Release，GitHub 不会把
+GITHUB_TOKEN 触发的 release 事件再传给构建，所以 Release 建好后构建
+不会自动跑；v0.1.0 / v0.1.1 都是手动触发 `build.yml`（填
+`release_tag`）+ 手动上传 APK 挂包的。下次发版要么继续手动，
+要么把 `release-tag.yml` 改成用 PAT 建 Release。
+
+### 6. v0.1.2 安卓随机闪退修复（2026-12-05，用户报“用着用着随机退”）
+
+调查结论：Dart 层到处有 try/catch，最可能不是空指针，而是启动与搜索
+的并发风暴导致 ANR / 系统低内存杀进程（上游 #44 同款：源/节点数量大
+会卡死）。修复（均在 v0.1.2）：
+
+- 首启导入错峰：`main.dart` 里首帧后延迟 2 秒再导；`builtin_sources.dart`
+分批导入，每批 4 条、批间歇 300ms。
+- 自动更新错峰：`startBackgroundTasks` 里内置源更新延迟 60 秒再快照，
+刚导入的订阅自带 `lastRefreshAt=now`，6 小时节流自然跳过，不再首启双倍刷新。
+- JAR 预热懒加载：安卓上 30 秒后再预热（原 3 秒），只预热 1 个（原 3 个），
+逐条 try/catch，失败不影响使用。
+- 搜索并发收紧：`search_service.dart` 里安卓上 CMS 16→8、蜘蛛并发上限
+32→10（桌面不变）；聚合搜索同时拉起几十个蜘蛛运行时是随机退的最可能原因。
+- 本地中继加兜底：`main.dart` 里 `LocalRelay.instance.start` 包 try/catch，
+启动失败只记日志，播放回退直连。
+- `hyms_native.dart:91` 的 `episodes.first` 加空列表防御（上游已判空，
+这里再守一次，避免空列表抛 StateError）。
+- 应用内更新指到本仓库：`app_version.dart` 里 `kGithubRepo` 由
+`yagami-hue/MisaTV` 改为 `Sunnnnnnnnnnnny/video-app-misatv`，版本号
+跟随本仓库 tag 改为 `0.1.2`（pubspec `0.1.2+18`），否则检查更新会
+提示装回上游版（签名不同装不上），安卓端也可能下到错平台的包（上游 #54）。
 
 ## 源重叠核查（2026-12-05）
 
@@ -117,7 +147,7 @@ jar 包与配置；对方列为 TVBox 配置第一名）、FongMi（ccdyd 0827 �
 包与配置来源于 FongMi；对方开源项目表 10,870 星）。
 - 对方有、原清单没有、已补进内置源：饭太硬、肥猫、摸鱼儿、王二小、
 小盒子多仓、小盒子4K、拾光多仓、挺好分享多仓、创享影视、老刘备、
-小马、VMA 直播。
+小马。（VMA 直播在 1.1.0 精简时随直播源一起去掉。）
 - 原清单有、对方没有：Lightconer、ccdyd 全套、vbskycn、smallniangao、
 meowcf、Basic-yao、Greatwallcorner、ngo5。
 - ccdyd 配置的 raw 地址按 `main` 分支拼接（与 import-sources.txt 一致），

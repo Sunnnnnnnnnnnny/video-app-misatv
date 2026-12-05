@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../core/logging/app_log.dart';
 import '../models/site_config.dart';
 import '../models/vod.dart';
@@ -405,14 +407,19 @@ class SearchService {
     );
 
     // CMS 与蜘蛛各自独立并发。
-    // CMS 16 个 worker：只是一次 HTTP GET，瓶颈在源站。
-    const cmsConcurrency = 16;
+    // Fork：安卓上收紧——聚合搜索同时拉起几十个蜘蛛（JVM / Node /
+    // Python 运行时）是“用着用着随机退”的最可能原因：内存尖峰触发
+    // 系统 LMK；桌面保持原值。
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    // CMS 8 个 worker（安卓）/ 16 个（桌面）：只是一次 HTTP GET，瓶颈在源站。
+    final cmsConcurrency = isAndroid ? 8 : 16;
     //
     // 关键理由：蜘蛛源慢是**在等源站响应**（网络 I/O），不是吃本地 CPU。
     // 限并发只会让慢源排队，总耗时按 ceil(N/并发) 成倍拉长；而真正需要
     // 限流的是「每个 JAR 源起几只 JVM」，那由 JarSpiderService._servePoolMax
     // 独立兜住，多出的请求会自动排队。JS / PY 也各有自己的执行器池。
-    const int spiderConcurrencyCap = 32;
+    // （安卓例外：几十个运行时常驻的内存尖峰本身就会杀进程，见上。）
+    final int spiderConcurrencyCap = isAndroid ? 10 : 32;
     final spiderConcurrency = spiderSites.length < spiderConcurrencyCap
         ? spiderSites.length
         : spiderConcurrencyCap;

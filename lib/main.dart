@@ -253,20 +253,26 @@ Future<void> _bootstrap(
       relayBaseUrl: () => LocalRelay.instance.baseUrl,
     );
     state.externalPlaylist = externalPlaylist;
-    await LocalRelay.instance.start(
-      fileRoot: support,
-      driveTokens: () => state.driveTokens,
-      rules: () => state.config?.rules ?? const [],
-      purifyEnabled: () => state.playerSettings.m3u8Purify,
-      davAuth: (id) => state.davService.authHeader(id),
-      btSource: () => state.torrentPlay,
-      jvmProxyPort: () => sourceService.jar.activeHostProxyPort,
-      // 边播边缓存：目录固定放在应用数据下，开关与容量上限跟着设置实时走。
-      cacheDir: () => p.join(support, 'cache', 'stream'),
-      cacheEnabled: () => state.playerSettings.streamCache,
-      cacheLimitMb: () => state.playerSettings.streamCacheMb,
-      externalEpisodeResolver: externalPlaylist.resolveEpisode,
-    );
+    // Fork：中继启动失败（端口占用等）只记日志、不阻塞启动，播放回退直连；
+    // 启动期抛未捕获异常可能直接闪退。
+    try {
+      await LocalRelay.instance.start(
+        fileRoot: support,
+        driveTokens: () => state.driveTokens,
+        rules: () => state.config?.rules ?? const [],
+        purifyEnabled: () => state.playerSettings.m3u8Purify,
+        davAuth: (id) => state.davService.authHeader(id),
+        btSource: () => state.torrentPlay,
+        jvmProxyPort: () => sourceService.jar.activeHostProxyPort,
+        // 边播边缓存：目录固定放在应用数据下，开关与容量上限跟着设置实时走。
+        cacheDir: () => p.join(support, 'cache', 'stream'),
+        cacheEnabled: () => state.playerSettings.streamCache,
+        cacheLimitMb: () => state.playerSettings.streamCacheMb,
+        externalEpisodeResolver: externalPlaylist.resolveEpisode,
+      );
+    } catch (e) {
+      AppLog.w('relay', '本地中继启动失败（回退直连）', e);
+    }
     // 蜘蛛调试口默认关闭：只有 `--dart-define=MISA_SPIDER_DEBUG=true` 的构建
     // 才会注册（这个路由能执行任意蜘蛛脚本，不能默认敞开）。
     const spiderDebugEnabled = bool.fromEnvironment('MISA_SPIDER_DEBUG');

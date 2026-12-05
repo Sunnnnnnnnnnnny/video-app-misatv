@@ -37,6 +37,7 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
           .map(
             (p) => BuiltinProfileRef(
               id: p.id,
+              name: p.name,
               url: p.url,
               lastRefreshAt: p.lastRefreshAt,
             ),

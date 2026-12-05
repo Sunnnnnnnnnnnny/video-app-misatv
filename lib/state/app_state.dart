@@ -1995,6 +1995,7 @@ class AppState extends ChangeNotifier {
                 .map(
                   (p) => BuiltinProfileRef(
                     id: p.id,
+                    name: p.name,
                     url: p.url,
                     lastRefreshAt: p.lastRefreshAt,
                   ),

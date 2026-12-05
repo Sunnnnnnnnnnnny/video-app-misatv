@@ -20,11 +20,15 @@ import '../core/logging/app_log.dart';
 class BuiltinProfileRef {
   const BuiltinProfileRef({
     required this.id,
+    required this.name,
     required this.url,
     this.lastRefreshAt,
   });
 
   final String id;
+
+  /// 订阅名：镜像补建时用“<原名>（镜像）”命名，避免每次都叫“镜像”。
+  final String name;
   final String url;
   final DateTime? lastRefreshAt;
 }
@@ -171,8 +175,12 @@ class BuiltinSourceUpdater extends ChangeNotifier {
           AppLog.w('builtin', '内置源刷新失败 ${profile.url}', e);
           final mirror = kBuiltinMirrors[profile.url.trim()];
           if (mirror != null) {
+            // 去重：同个镜像地址已有订阅时不再另建，否则每次刷新失败
+            // 都多一个订阅，下次启动要刷的就更多，越刷越多直到卡死。
+            final mirrorExists = profiles.any((p) => p.url.trim() == mirror);
+            if (mirrorExists) continue;
             try {
-              await importMirror(mirror, name: '镜像');
+              await importMirror(mirror, name: '${profile.name}（镜像）');
               mirrorImported.add(profile.url);
             } catch (mirrorError) {
               AppLog.w('builtin', '内置源镜像导入失败 $mirror', mirrorError);
