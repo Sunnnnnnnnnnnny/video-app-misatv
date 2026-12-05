@@ -5,20 +5,26 @@ import 'package:flutter/services.dart';
 import '../core/logging/app_log.dart';
 import '../state/app_state.dart';
 
-/// Fork 内置源：首次启动自动导入。
+/// Fork 内置源：手动导入默认源（v2.0.0 起不再自动导入）。
 ///
 /// 上游 MisaTV 刻意不内置任何源（见 README「本项目不内置任何影视源」）。
 /// 本 fork 面向自用，把 `assets/builtin-sources.json` 里的 TVBox 配置
-/// 在首次启动（没有任何订阅档案时）逐条走 AppState 已有的
+/// 由用户在设置页手动点「导入默认源」逐条走 AppState 已有的
 /// `importFromUrl` 导入，多仓合并、墓碑、体检全部复用上游逻辑。
 /// 内置源全部是第三方公开配置，本软件不拥有、不运营、不担保其中任何内容。
+///
+/// v2.0.0（2026-12-05）：删除首次启动自动导入（`ensureBuiltinSources`
+/// 已删除，启动不再导入任何源）；导入改为手动触发，逐条上报进度，
+/// 失败的源名逐条记录并返回，永不静默跳过（王二小等猫源在上游
+/// 1.4.0/1.5.0 已知导入失败，见上游 #45/#53）。
 
 /// 内置源清单的随包路径（同时要在 pubspec.yaml 的 flutter.assets 里声明）。
 const kBuiltinSourcesAsset = 'assets/builtin-sources.json';
 
 /// 内置源清单版本（与 assets/builtin-sources.json 里的 version 对齐）。
-/// v1.1.0（2026-12-05）：按用户要求只留剧集/电影/综艺点播源，直播源已全部去掉。
-const kBuiltinSourcesVersion = '1.1.0';
+/// v2.0.0（2026-12-05）：只留剧集/电影/综艺点播源，无任何直播源；
+/// 清单是内置源的唯一事实来源（single source of truth）。
+const kBuiltinSourcesVersion = '2.0.0';
 
 class BuiltinSourceEntry {
   const BuiltinSourceEntry({
@@ -27,29 +33,27 @@ class BuiltinSourceEntry {
     required this.category,
     required this.type,
     this.url = '',
-    this.liveUrl = '',
-    this.mirror = '',
     this.priority = 3,
     this.note = '',
+    this.repo = '',
   });
 
   final String id;
   final String name;
 
-  /// vod / live / live+vod。
+  /// vod（v2.0.0 起只含点播源）。
   final String category;
 
-  /// tvbox-json / iptv-m3u / iptv-txt。
+  /// tvbox-json。
   final String type;
 
-  /// 可直接导入的配置地址；为空表示没有可验证的直链，本条不参与自动导入。
+  /// 可直接导入的配置地址；为空表示没有可验证的直链，本条不参与导入。
   final String url;
-
-  /// 同源的直播地址（M3U / TXT），在设置 → 直播订阅里另行导入。
-  final String liveUrl;
-  final String mirror;
   final int priority;
   final String note;
+
+  /// 上游仓库地址（仅作备查）。
+  final String repo;
 
   factory BuiltinSourceEntry.fromJson(Map<String, dynamic> json) {
     return BuiltinSourceEntry(
@@ -58,12 +62,11 @@ class BuiltinSourceEntry {
       category: (json['category'] ?? '').toString(),
       type: (json['type'] ?? '').toString(),
       url: (json['url'] ?? '').toString().trim(),
-      liveUrl: (json['live_url'] ?? '').toString().trim(),
-      mirror: (json['mirror'] ?? '').toString().trim(),
       priority: json['priority'] is int
           ? json['priority'] as int
           : int.tryParse('${json['priority'] ?? ''}') ?? 3,
       note: (json['note'] ?? '').toString(),
+      repo: (json['repo'] ?? '').toString().trim(),
     );
   }
 }
@@ -80,10 +83,9 @@ class BuiltinSources {
         .toList();
   }
 
-  /// 可直接走 importFromUrl 自动导入的 TVBox JSON 地址。
+  /// 可直接走 importFromUrl 导入的 TVBox JSON 地址。
   ///
-  /// 只收 type == tvbox-json 且 url 以 http(s) 开头的条目；
-  /// M3U / TXT 直播源不走这条路（见 assets/builtin-sources.json 的说明）。
+  /// 只收 type == tvbox-json 且 url 以 http(s) 开头的条目。
   static List<BuiltinSourceEntry> importableTvbox(
     List<BuiltinSourceEntry> entries,
   ) {
@@ -95,60 +97,101 @@ class BuiltinSources {
         )
         .toList();
   }
+}
 
-  /// 可在设置 → 直播订阅里手动导入的直播地址。
-  static List<String> liveImportUrls(List<BuiltinSourceEntry> entries) {
-    final urls = <String>[];
-    for (final e in entries) {
-      if (e.type == 'iptv-m3u' || e.type == 'iptv-txt') {
-        if (e.url.startsWith('http')) urls.add(e.url);
-      }
-      if (e.liveUrl.startsWith('http')) urls.add(e.liveUrl);
-    }
-    return urls;
+/// 手动导入默认源的结果：导入 / 跳过（已存在）/ 失败的逐条统计。
+///
+/// 失败的源名必须逐条列出、逐条记日志，永不静默跳过（王二小等猫源
+/// 在上游 1.4.0/1.5.0 已知导入失败，见上游 #45/#53）。
+class ImportDefaultSourcesResult {
+  const ImportDefaultSourcesResult({
+    required this.total,
+    required this.imported,
+    required this.skipped,
+    required this.failedNames,
+  });
+
+  /// 清单里可导入的条目总数。
+  final int total;
+
+  /// 本次新导入的条数。
+  final int imported;
+
+  /// 已存在订阅而跳过的条数。
+  final int skipped;
+
+  /// 导入失败的源名（与清单里的 name 一致，便于用户逐条重试）。
+  final List<String> failedNames;
+
+  /// 导入失败的条数。
+  int get failed => failedNames.length;
+
+  @override
+  String toString() {
+    return '默认源导入：导入 $imported / 跳过 $skipped / 失败 $failed';
   }
 }
 
-/// 首次启动自动导入内置源。
+/// 手动导入默认源（设置页「导入默认源」按钮调用，启动时不调用）。
 ///
-/// 触发条件只有一个：当前没有任何订阅档案（`state.profiles.isEmpty`）。
+/// 已存在相同订阅地址（或该地址已是某多仓的仓库地址）的条目跳过；
 /// 每条 TVBox 配置单独走一次 `importFromUrl`，失败的记日志后继续下一条，
-/// 不会因为某一条挂掉就整个失败；下次启动时已有档案，不再重复导入。
-/// 用户手动删掉全部订阅后重启，会再次导入内置源（见 FORK-NOTES.md）。
-Future<void> ensureBuiltinSources(AppState state) async {
-  if (state.profiles.isNotEmpty) return;
-  late final List<BuiltinSourceEntry> entries;
-  try {
-    entries = await BuiltinSources.load();
-  } catch (e) {
-    AppLog.w('builtin', '内置源清单读取失败，跳过首次自动导入', e);
-    return;
-  }
+/// 不会因为某一条挂掉就整个失败；失败的源名全部收集在结果里返回。
+/// 分批导入：每批 4 条，批间歇 300ms，让主线程有喘息机会。
+/// 多仓只启用第一个子仓，其余子仓保持未加载、切换时才拉取（见
+/// AppState._importDepot，上游 #44 的 ANR 根因：一次性展开全部子仓）。
+Future<ImportDefaultSourcesResult> importDefaultSources(
+  AppState state, {
+  void Function(int current, int total, String name)? onProgress,
+}) async {
+  final entries = await BuiltinSources.load();
   final importable = BuiltinSources.importableTvbox(entries);
-  var ok = 0;
-  var failed = 0;
-  // 分批导入：每批 4 条，批间歇 300ms，让主线程有喘息机会。
-  // 17 条连续网络探测 + 主 isolate JSON 解析会把主线程占满，低内存手机
-  // 上很容易 ANR / 被系统杀掉（上游 #44 同款问题）；每条单独 try/catch，
-  // 单条失败不影响其余。
+  final total = importable.length;
+
+  // 去重依据：已存在订阅的地址，以及已导入多仓的仓库地址
+  //（多仓导入后档案里只有子仓地址，仓库地址本身不在档案 url 里）。
+  final existingUrls = <String>{
+    for (final p in state.profiles) p.url.trim(),
+  };
+  final existingDepotIds = <String>{
+    for (final p in state.profiles)
+      if (p.depotId.trim().isNotEmpty) p.depotId.trim(),
+  };
+
+  var imported = 0;
+  var skipped = 0;
+  final failedNames = <String>[];
   const batchSize = 4;
   for (var start = 0; start < importable.length; start += batchSize) {
     final end = (start + batchSize).clamp(0, importable.length);
-    for (final entry in importable.sublist(start, end)) {
+    for (var i = start; i < end; i++) {
+      final entry = importable[i];
+      onProgress?.call(i + 1, total, entry.name);
+      if (existingUrls.contains(entry.url.trim()) ||
+          existingDepotIds.contains(entry.url.trim())) {
+        skipped++;
+        continue;
+      }
       try {
         await state.importFromUrl(entry.url, name: entry.name);
-        ok++;
+        imported++;
       } catch (e) {
-        failed++;
-        AppLog.w('builtin', '内置源导入失败 ${entry.name} ${entry.url}', e);
+        // 失败逐条记日志、逐条进结果：王二小这类已知易失败的源
+        // 绝不能静默跳过，用户要在界面上看到它失败了。
+        failedNames.add(entry.name);
+        AppLog.w('builtin', '默认源导入失败 ${entry.name} ${entry.url}', e);
       }
     }
     if (end < importable.length) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     }
   }
-  AppLog.i(
-    'builtin',
-    '内置源首次导入完成 ok=$ok failed=$failed total=${importable.length}',
+  final result = ImportDefaultSourcesResult(
+    total: total,
+    imported: imported,
+    skipped: skipped,
+    failedNames: failedNames,
   );
+  AppLog.i('builtin', '默认源手动导入完成 $result');
+  return result;
 }
