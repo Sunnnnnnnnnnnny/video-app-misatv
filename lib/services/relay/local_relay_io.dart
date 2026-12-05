@@ -2028,12 +2028,17 @@ class LocalRelay {
         AppLog.i('relay', 'do=pan 改交 JVM 宿主代理 provider=$provider');
         if (await _tryForwardJvmProxy(request, jvmPort)) return;
       }
-      // 最后兜底：fileId 确实可能是本人盘文件（不是分享者的 fs_id）。
+      // 只有 fileId 的百度请求：JVM 上下文与 JVM 宿主代理都解不出来时，
+      // 不能再把它当本人盘文件查 filemetas——fileId 是**分享者**的 fs_id，
+      // 不在本账号网盘里，查出来只是 errno=0 空结果，还会被误诊成
+      // 「Cookie 缺失 / 未绑定账号」（上游 #7 / #13 / #32 同款问题）。
+      // 直接报缺 shareId，让上游补发 shareId/fileToken 后重试。
       if (onlyFileId && baiduLike) {
-        link = await resolveBaiduDirect(
-          text,
-          cookie: (tokens['baidu'] ?? '').trim(),
-          episodeName: name,
+        return _text(
+          res,
+          400,
+          'do=pan 缺少 shareId：仅凭 fileId 无法定位分享文件（fileId 是分享者'
+          '的 fs_id，不在本人网盘里）；请让上游补发 shareId/fileToken 后重试',
         );
       }
     }

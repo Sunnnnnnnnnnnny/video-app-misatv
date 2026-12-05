@@ -947,7 +947,15 @@ class _SocketReader {
     // 期间收到 `onDone` 会直接退出，缓冲里那一段再没机会发出去。
     while (true) {
       if (_buffer.isNotEmpty) {
-        destination.add(Uint8List.fromList(_buffer));
+        // ★ 写对端可能与另一方向的 closeAll() 并发：对方先拆隧道时
+        //   destination 已被 destroy，这里的 add 会抛 StateError。
+        //   未捕获的异步异常会冒到 Zone 里，隧道本身反正已经拆了，
+        //   直接收口即可（上游 #27 的 read/close 竞态）。
+        try {
+          destination.add(Uint8List.fromList(_buffer));
+        } catch (_) {
+          return;
+        }
         _buffer.clear();
         try {
           await destination.flush();
