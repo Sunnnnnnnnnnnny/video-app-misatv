@@ -26,7 +26,6 @@ import 'services/relay/local_relay.dart';
 import 'services/relay/proxy_rules.dart';
 import 'services/search_service.dart';
 import 'services/source_service.dart';
-import 'services/support_dir_migration.dart';
 import 'state/app_state.dart';
 import 'ui/pages/player_page.dart';
 
@@ -45,7 +44,6 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
   if (!kIsWeb) {
     supportPath = await enablePortableAppData();
     supportPath ??= (await getApplicationSupportDirectory()).path;
-    await migrateLegacySupportDir(supportPath);
   }
   await AppLog.init(supportDir: supportPath);
   FlutterError.onError = (details) {

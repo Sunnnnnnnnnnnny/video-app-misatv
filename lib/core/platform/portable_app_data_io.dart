@@ -19,11 +19,11 @@ const portableDataDirName = 'userdata';
 
 /// 把应用数据目录与运行时下载目录切到软件安装目录（`<exe 目录>/userdata`）。
 ///
-/// 之前这些都在 `%APPDATA%\com.juju\聚剧`（JRE / Python / 加固壳桥 / mpv
-/// 整合包 / aria2 / jar 缓存 / 订阅与登录态）。改为便携目录后，复制/移动整个
-/// 软件文件夹即可连带数据与运行时一起搬走；升级解压到同一目录也不会丢。
+/// 默认数据都在便携目录里（JRE / Python / 加固壳桥 / mpv 整合包 / aria2 /
+/// jar 缓存 / 订阅与登录态），复制/移动整个软件文件夹即可连带数据与运行时
+/// 一起搬走；升级解压到同一目录也不会丢。
 ///
-/// 首次启用时把旧目录整体搬过来（同盘 rename，跨盘/占用退化为复制）。
+/// 不迁移任何旧版数据目录（v2.0.0 决定：旧版是独立应用，全新安装）。
 /// 安装目录不可写（如装进 Program Files）或调试运行时返回 null，调用方继续用
 /// 系统默认目录，避免应用因写权限直接不可用。
 Future<String?> enablePortableAppData() async {
@@ -35,20 +35,6 @@ Future<String?> enablePortableAppData() async {
     p.join(File(Platform.resolvedExecutable).parent.path, portableDataDirName),
   );
   if (!_writable(target)) return null;
-
-  if (!File(p.join(target.path, 'shared_preferences.json')).existsSync()) {
-    final appData = Platform.environment['APPDATA'] ?? '';
-    if (appData.isNotEmpty) {
-      // 旧名目录先搬，随后当前名目录覆盖合并（同名文件以较新的 聚剧 为准）。
-      for (final path in [
-        p.join(appData, 'com.juju', 'JuJu'),
-        p.join(appData, 'com.juju', '聚剧'),
-      ]) {
-        final from = Directory(path);
-        if (from.existsSync()) await _moveInto(from, target);
-      }
-    }
-  }
 
   // 之后所有 getApplicationSupportDirectory()（运行时目录、缓存、中继 fileRoot…）
   // 与 shared_preferences 都落到便携目录。
@@ -84,75 +70,6 @@ bool _writable(Directory dir) {
   }
 }
 
-/// 把旧数据目录搬到便携目录：能整目录改名就改名，否则「偏好文件优先」复制后删源。
-///
-/// 注意：**绝不能删已存在的 to 目录**。老实现里 `to.listSync().isEmpty` 就
-/// `to.delete(recursive: true)` 再 rename —— 只要迁移中途任一步失败（跨盘、
-/// 杀软锁文件、进程被杀），用户看到的就是「userdata 整个消失」。
-/// 现在只允许 rename 到一个**不存在**的目标；已存在就走逐文件合并复制。
-Future<void> _moveInto(Directory from, Directory to) async {
-  try {
-    if (!to.existsSync()) {
-      await from.rename(to.path);
-      await _writeMarker(to);
-      return;
-    }
-    // 目标已存在：只在两边都没有偏好文件时才做整目录替换（此时没有数据可丢）。
-    final toHasPrefs = File(p.join(to.path, 'shared_preferences.json'))
-        .existsSync();
-    final fromHasPrefs = File(p.join(from.path, 'shared_preferences.json'))
-        .existsSync();
-    if (!toHasPrefs && !fromHasPrefs && to.listSync().isEmpty) {
-      from.renameSync(to.path);
-      await _writeMarker(to);
-      return;
-    }
-  } catch (_) {
-    // 跨盘 / 被占用 → 走复制
-  }
-  try {
-    await _copyInto(from, to);
-    await _writeMarker(to);
-    // 复制成功才删源；删不掉（杀软/占用）就留作备份。
-    try {
-      await from.delete(recursive: true);
-    } catch (_) {}
-  } catch (_) {
-    // 极端情况（无权限）：保留原目录，按新目录重新开始（不影响启动）。
-  }
-}
-
-Future<void> _writeMarker(Directory to) async {
-  try {
-    await File(p.join(to.path, '.migrated-portable'))
-        .writeAsString('portable', flush: true);
-  } catch (_) {}
-}
-
-Future<void> _copyInto(Directory from, Directory to) async {
-  await to.create(recursive: true);
-  // 偏好文件最小也最重要：先拷它，哪怕后面大目录复制被打断也不丢订阅与登录态。
-  final prefs = File(p.join(from.path, 'shared_preferences.json'));
-  if (prefs.existsSync()) {
-    try {
-      await prefs.copy(p.join(to.path, 'shared_preferences.json'));
-    } catch (_) {}
-  }
-  await for (final entity in from.list(followLinks: false)) {
-    final name = p.basename(entity.path);
-    if (name == 'shared_preferences.json') continue;
-    final targetPath = p.join(to.path, name);
-    if (entity is Directory) {
-      await _copyInto(entity, Directory(targetPath));
-    } else if (entity is File) {
-      try {
-        await entity.copy(targetPath);
-      } catch (_) {
-        // 被占用/正在写入的单文件跳过
-      }
-    }
-  }
-}
 
 /// 只改写 support 目录，临时目录 / 文档 / 下载等仍用系统默认位置。
 class _PortablePathProvider extends PathProviderPlatform {

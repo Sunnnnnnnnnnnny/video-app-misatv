@@ -33,7 +33,6 @@ import 'services/relay/local_relay.dart';
 import 'services/relay/proxy_rules.dart';
 import 'services/search_service.dart';
 import 'services/source_service.dart';
-import 'services/support_dir_migration.dart';
 import 'services/torrent/torrent_play.dart';
 import 'state/app_state.dart';
 import 'services/subtitle/subtitle_package_store.dart';
@@ -118,13 +117,12 @@ Future<void> _bootstrap(
 
   // 数据与运行时默认放在软件安装目录（<exe>/userdata），实现便携/绿色版；
   // 安装目录不可写（Program Files 等）时回落到系统默认目录。
-  // 改名 聚剧 会改变 Windows 的默认应用数据目录（版本信息里的产品名），
-  // 所以要在读取偏好与应用数据之前先把旧目录整体搬过来，否则订阅/登录态/运行时全丢。
+  // v2.0.0 起不迁移旧版数据：包名与应用名已变，旧版是一只独立应用，
+  // 用户需卸载旧版、全新安装本版，订阅请重新导入默认源。
   String? supportPath;
   if (!kIsWeb) {
     supportPath = await enablePortableAppData();
     supportPath ??= (await getApplicationSupportDirectory()).path;
-    await migrateLegacySupportDir(supportPath);
     // 字幕包缓存落盘目录：解过的 RAR/ZIP 记下来，重启后同一个字幕包
     // 不用重新下载（一次 100KB~1MB，来回重下很浪费）。
     configurePackageStore(supportPath);
