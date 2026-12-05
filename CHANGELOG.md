@@ -25,6 +25,7 @@
 - **R8 与 16KB（Phase 4B）**：R8 宿主类检查清单从 11 个扩到 18 个（补上 `PythonHostPlugin`、`MainActivity` 等 proguard 有 keep 但 CI 没查的类；`catvod.spider.Proxy` / `Init` / `DexNative` 只在加固壳 dex 里，不在 APK dex 里，故不列）；新增 16KB 页大小校验（`tool/verify_16kb_alignment.py`，CI 对每个新包重验；v0.1.2 APK 实测 22 个 `.so` 全过，`p_align` 均为 `0x4000` / `0x10000`）。
 - **设置页拆分与导入归一（Phase 4B）**：`settings_page.dart` 从 2549 行拆到 2210 行，「订阅配置」分组移到 `settings/import_section.dart`、「数据（备份）」分组移到 `settings/backup_section.dart`；「导入默认源」只剩一份实现（设置页顶部按钮与「内置源」分组共用）；本地导入（JSON / PY / 本地包）的选文件与反馈逻辑只剩一份（导入弹窗与设置页按钮共用，成功提示文案统一）；删掉 `_loadImportUrl` 里从未被使用的 jsDelivr 探测循环（镜像回退本来就在 `AppHttp.getText` 里）。
 - **未删的东西（Phase 4B 核实过）**：`gbk_codec` 与 `charset` 都在用（前者供网络 / JS 蜘蛛解 GBK，后者供字幕解码），两个依赖都保留；`MiSans-Demibold` / `Heavy` 字重文件仍保留在仓库里（有意为之，见 `pubspec.yaml` 注释）；`assets/jvm/shell-real/` 里没有 jar，只有说明文件，无可删。
+- **残留直播字样清理（Phase 4B）**：删掉无人调用的 `FileDialogService.liveType`；导入弹窗与首次启动协议不再提直播源（蜘蛛层的 `live()` / `liveContent` 保留，供游戏直播分类用；标题去前缀与源发现里的「直播源」匹配是点播逻辑，保留）。
 
 ## [0.1.2] — 2026-12-05
 
