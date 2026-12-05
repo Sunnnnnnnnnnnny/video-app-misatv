@@ -104,9 +104,9 @@ Linux 目前没有 Flutter runner 或发布包；更新器只会选择明确标�
 
 ## 下载
 
-通过本页面 [Releases](https://github.com/yagami-hue/MisaTV/releases/latest) 选项卡下载：
+通过本页面 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/latest) 选项卡下载：
 
-<a href="https://github.com/yagami-hue/MisaTV/releases">
+<a href="https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases">
   <img src="https://img.shields.io/badge/Download-Latest_Release-2E9629?style=for-the-badge&logo=github" alt="Get it on Github" height="40"/>
 </a>
 
