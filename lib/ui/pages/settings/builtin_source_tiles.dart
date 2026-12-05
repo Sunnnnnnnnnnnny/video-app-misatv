@@ -47,25 +47,22 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
       force: true,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(updater.lastResult)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(updater.lastResult)));
   }
 
   Future<void> _discover() async {
     setState(() => _discovering = true);
     try {
-      final found = await SourceDiscoveryService(
-        _fetchText,
-      ).discoverFromZhuiju();
+      final found = await SourceDiscoveryService(_fetchText)
+          .discoverFromZhuiju();
       if (!mounted) return;
       setState(() => _candidates = found);
       await _showCandidates(found);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('发现新源失败：$e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('发现新源失败：$e')));
     } finally {
       if (mounted) setState(() => _discovering = false);
     }

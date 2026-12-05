@@ -38,8 +38,7 @@ const kZhuijuResourcesUrl =
     'https://raw.githubusercontent.com/laoma528/awesome-zhuiju-free/main/resources/resources.json';
 
 /// GitHub 代码搜索 TVBox 配置的查询串（需要 token，见 [githubCodeSearchUrl]）。
-const kGithubTvboxSearchQuery =
-    'tvbox extension:json "sites" in:file';
+const kGithubTvboxSearchQuery = 'tvbox extension:json "sites" in:file';
 
 /// 拼出 GitHub 代码搜索 API 地址。
 ///
@@ -154,8 +153,7 @@ class SourceDiscoveryService {
       if (item is! Map) continue;
       final map = Map<String, dynamic>.from(item);
       final htmlUrl = (map['html_url'] ?? '').toString();
-      final repo = ((map['repository'] as Map?)?['full_name'] ?? '')
-          .toString();
+      final repo = ((map['repository'] as Map?)?['full_name'] ?? '').toString();
       final path = (map['path'] ?? '').toString();
       if (htmlUrl.isEmpty || repo.isEmpty || path.isEmpty) continue;
       out.add(

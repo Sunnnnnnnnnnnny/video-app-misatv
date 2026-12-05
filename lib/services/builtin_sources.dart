@@ -75,11 +75,7 @@ class BuiltinSources {
     final list = data['sources'] as List? ?? const [];
     return list
         .whereType<Map>()
-        .map(
-          (e) => BuiltinSourceEntry.fromJson(
-            Map<String, dynamic>.from(e),
-          ),
-        )
+        .map((e) => BuiltinSourceEntry.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
 
@@ -94,8 +90,7 @@ class BuiltinSources {
         .where(
           (e) =>
               e.type == 'tvbox-json' &&
-              (e.url.startsWith('http://') ||
-                  e.url.startsWith('https://')),
+              (e.url.startsWith('http://') || e.url.startsWith('https://')),
         )
         .toList();
   }

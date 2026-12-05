@@ -102,10 +102,8 @@ class BuiltinSourceUpdater extends ChangeNotifier {
   /// 注意：这里只记录「可尝试的镜像」，自动换源走的是另建订阅
   /// （importFromUrl），不是原地改地址。
   static const kBuiltinMirrors = <String, String>{
-    'https://cdn.jsdelivr.net/gh/Lightconer/TVBox-Sources@main/output/tvbox.json':
-        'https://raw.githubusercontent.com/Lightconer/TVBox-Sources/main/output/tvbox.json',
-    'https://ghproxy.net/https://raw.githubusercontent.com/Greatwallcorner/CatVodSpider/master/json/config.json':
-        'https://raw.githubusercontent.com/Greatwallcorner/CatVodSpider/master/json/config.json',
+    'https://cdn.jsdelivr.net/gh/Lightconer/TVBox-Sources@main/output/tvbox.json': 'https://raw.githubusercontent.com/Lightconer/TVBox-Sources/main/output/tvbox.json',
+    'https://ghproxy.net/https://raw.githubusercontent.com/Greatwallcorner/CatVodSpider/master/json/config.json': 'https://raw.githubusercontent.com/Greatwallcorner/CatVodSpider/master/json/config.json',
   };
 
   bool get isChecking => _checking;
@@ -161,9 +159,7 @@ class BuiltinSourceUpdater extends ChangeNotifier {
           continue;
         }
         final last = profile.lastRefreshAt;
-        if (!force &&
-            last != null &&
-            now.difference(last) < updateInterval) {
+        if (!force && last != null && now.difference(last) < updateInterval) {
           skipped++;
           continue;
         }
@@ -179,11 +175,7 @@ class BuiltinSourceUpdater extends ChangeNotifier {
               await importMirror(mirror, name: '镜像');
               mirrorImported.add(profile.url);
             } catch (mirrorError) {
-              AppLog.w(
-                'builtin',
-                '内置源镜像导入失败 $mirror',
-                mirrorError,
-              );
+              AppLog.w('builtin', '内置源镜像导入失败 $mirror', mirrorError);
             }
           }
         }
