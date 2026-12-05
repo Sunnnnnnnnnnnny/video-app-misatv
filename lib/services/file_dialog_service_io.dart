@@ -33,10 +33,6 @@ class FileDialogService {
     label: '聚剧 / Win-Box 备份',
     extensions: ['json'],
   );
-  static const liveType = XTypeGroup(
-    label: '直播源（TXT / M3U）',
-    extensions: ['txt', 'm3u', 'm3u8'],
-  );
   static const zipType = XTypeGroup(label: '本地包（ZIP）', extensions: ['zip']);
   static const exeType = XTypeGroup(label: '第三方播放器', extensions: ['exe']);
   static const fontType = XTypeGroup(

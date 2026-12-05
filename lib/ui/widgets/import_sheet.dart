@@ -479,8 +479,7 @@ class _ImportSheetState extends State<_ImportSheet>
                       Text('导入源', style: theme.textTheme.headlineSmall),
                       const SizedBox(height: 6),
                       Text(
-                        '支持 TVBox JSON / 多仓订阅，以及 M3U、TXT 直播源地址。'
-                        '直播订阅与点播订阅分开保存、分开切换。',
+                        '支持 TVBox JSON / 多仓订阅；配置仅保存在本机。',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface.withValues(
                             alpha: 0.55,
@@ -535,7 +534,7 @@ class _ImportSheetState extends State<_ImportSheet>
                                   controller: _url,
                                   keyboardType: TextInputType.url,
                                   decoration: const InputDecoration(
-                                    hintText: 'https://example.com/tvbox.json 或直播源 .m3u/.txt',
+                                    hintText: 'https://example.com/tvbox.json',
                                     prefixIcon: Icon(Icons.link_rounded),
                                   ),
                                   onSubmitted: (_) => _submit(true),

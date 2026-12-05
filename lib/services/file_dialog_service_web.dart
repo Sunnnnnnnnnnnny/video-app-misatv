@@ -13,10 +13,6 @@ class FileDialogService {
   );
   static const pyType = XTypeGroup(label: 'Python', extensions: ['py']);
   static const backupType = XTypeGroup(label: '备份', extensions: ['json']);
-  static const liveType = XTypeGroup(
-    label: '直播源',
-    extensions: ['txt', 'm3u', 'm3u8'],
-  );
   static const zipType = XTypeGroup(label: 'ZIP', extensions: ['zip']);
   static const exeType = XTypeGroup(label: '播放器', extensions: ['exe']);
   static const fontType = XTypeGroup(label: '字体', extensions: ['ttf', 'otf']);
