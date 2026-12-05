@@ -24,6 +24,7 @@ import '../../services/artwork/tmdb_auth.dart';
 import '../../services/backup_data.dart';
 import '../../services/boss_key/boss_key_service.dart';
 import '../../services/bundled_runtime.dart';
+import '../../services/builtin_sources.dart';
 import '../../services/update/update_service.dart';
 import '../../services/danmaku/danmaku_endpoints.dart';
 import '../../services/danmaku/danmaku_models.dart';
@@ -84,6 +85,10 @@ class SettingsPageState extends State<SettingsPage> {
   /// 源审计结果是否只看异常项。
   bool _auditOnlyFailed = false;
 
+  /// 是否正在手动导入默认源（按钮 loading + 进度文案）。
+  bool _importingDefaults = false;
+  String _importDefaultsProgress = '';
+
   static const int _contentPage = 0;
   static const int _playPage = 1;
   static const int _accountPage = 2;
@@ -99,6 +104,58 @@ class SettingsPageState extends State<SettingsPage> {
     if (index == _pageIndex) return;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() => _pageIndex = index);
+  }
+
+  /// 手动导入默认源（v2.0.0 起启动不再自动导入，由用户在这里触发）。
+  ///
+  /// 进行中按钮变 loading 并显示「正在导入默认源 n/17」；
+  /// 完成后 SnackBar 报导入 / 跳过 / 失败条数，失败的源名逐条列出
+  /// （王二小等已知易失败的源绝不能静默跳过）。
+  Future<void> _importDefaultSources(
+    BuildContext context,
+    AppState app,
+  ) async {
+    if (_importingDefaults) return;
+    // 先在同步段取好 messenger：await 之后 context 可能失效
+    //（use_build_context_synchronously，见 ee0e6f9 修复）。
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _importingDefaults = true;
+      _importDefaultsProgress = '正在导入默认源 0/17';
+    });
+    ImportDefaultSourcesResult result;
+    try {
+      result = await importDefaultSources(
+        app,
+        onProgress: (current, total, name) {
+          if (!mounted) return;
+          setState(() {
+            _importDefaultsProgress = '正在导入默认源 $current/$total';
+          });
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _importingDefaults = false);
+      messenger.showSnackBar(SnackBar(content: Text('导入默认源失败：$e')));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _importingDefaults = false);
+    final failedText = result.failedNames.isEmpty
+        ? ''
+        : '\n失败：${result.failedNames.join('、')}';
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '已导入 ${result.imported} 条，跳过 ${result.skipped} 条（已存在），'
+          '失败 ${result.failed} 条$failedText',
+        ),
+        duration: result.failedNames.isEmpty
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 8),
+      ),
+    );
   }
 
   Future<void> _showProfileHistory(BuildContext context, AppState app) async {
@@ -339,19 +396,41 @@ class SettingsPageState extends State<SettingsPage> {
                         icon: const Icon(Icons.add_rounded),
                         label: const Text('导入源'),
                       ),
+                    if (_pageIndex == _contentPage)
+                      const SizedBox(width: 8),
+                    if (_pageIndex == _contentPage)
+                      FilledButton.tonalIcon(
+                        onPressed: _importingDefaults
+                            ? null
+                            : () => _importDefaultSources(context, app),
+                        icon: _importingDefaults
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_rounded),
+                        label: Text(
+                          _importingDefaults
+                              ? _importDefaultsProgress
+                              : '导入默认源',
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 18),
                 _SettingsPager(index: _pageIndex, onChanged: _selectPage),
                 const SizedBox(height: 16),
                 if (_pageIndex == _contentPage) ...[
-                  // Fork：内置源（首次启动自动导入、每 6 小时自动更新、发现新源）。
+                  // Fork：内置源（手动导入默认源、每 6 小时自动更新、发现新源）。
                   _Section(
                     title: '内置源',
                     icon: Icons.auto_awesome_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
-                    summary: const Text('首次启动自动导入，自动更新，自动发现新源'),
+                    summary: const Text('手动导入默认源；每 6 小时自动更新；可发现新源'),
                     child: BuiltinSourceTiles(app: app),
                   ),
                   _Section(

@@ -171,7 +171,7 @@ Future<void> _bootstrap(
   await state.init();
   // v2.0.0 起启动不再自动导入任何源：内置源改为用户在设置页手动点
   // 「导入默认源」（见 services/builtin_sources.dart 的
-  // importDefaultSources）；旧的 ensureBuiltinSources 已删除。
+  // importDefaultSources）；旧的自动导入已删除。
   // 残留的旧直播订阅由 removeLegacyLiveSubscriptions 清理（见下）。
   // 沉浸界面点海报时跳哪个详情页：全功能版用完整的 DetailPage，
   // TV 版让入口传入 installTvDetailOpener（见 ui/detail_tv.dart）。
