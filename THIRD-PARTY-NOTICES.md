@@ -13,8 +13,6 @@
 | cat.js / 模板.js / gbk.js | `assets/js_lib/` | TVBox / CatVod JS 蜘蛛生态的公共支持库，版权归原作者 |
 | string-similarity | `assets/js_lib/similarity.js` | MIT，<https://github.com/aceakash/string-similarity> |
 | MCrypt 移植 | `lib/services/relay/m3u8_purify.dart` | 逐函数移植 TVBox `util/M3u8.java` 的 `purify()` 链（作者 asdfgh / FongMi），源码内已注明 |
-| TVBus Java 包装 | `android/.../com/tvbus/engine/` | 适配自 [FongMi/TV](https://github.com/FongMi/TV) 的 tvbus 模块（GPL-3.0）；只保留 JNI 契约与 Java 包装 |
-| TVBus PackageManager Hook | `android/app/libs/hook-release.aar` | 适配自 FongMi/TV 的 hook 模块（GPL-3.0），用于 `core.pkg` / `core.sign` 伪造，仅 5KB |
 
 `assets/js_lib/utils.js`、`assets/python_runner/`（`runner.py`、`base/spider.py`）、
 `assets/jvm/src/`（`SpiderHost.java`、`DexNative.java`、`MyCrypto.java`、`GoProxy.java`）
@@ -29,7 +27,6 @@
 | dex2jar | DEX → JAR 转换 | Apache-2.0，<https://github.com/pxb1988/dex2jar> |
 | CPython 3.11（Windows embedded / macOS python-build-standalone） | Windows 随包；macOS 准备脚本支持，发布 CI 未启用 | PSF License，<https://www.python.org/>；macOS 构建来源 <https://github.com/astral-sh/python-build-standalone> |
 | Node.js 22 | Windows 随包；macOS 准备脚本支持，发布 CI 未启用；Android 全功能版使用 DSH-Android 运行时 | Node.js MIT License，<https://nodejs.org/>；Android 运行时见其随包授权 |
-| TVBus Go 引擎 `.so` | Android TVBus P2P 直播 | 由用户导入的直播源 `core.so` 在运行期下载；不随仓库/APK 分发，许可与内容由源提供方负责 |
 | unidbg 0.9.9 + dynarmic | Windows 随包；macOS 准备脚本支持，发布 CI 未启用 | Apache-2.0，<https://github.com/zhkl0228/unidbg> |
 | okhttp / okio / gson / jsoup / slf4j / bcprov / sqlite-jdbc | 蜘蛛支持库 | Apache-2.0 / MIT / EPL-1.0，取自 Maven 镜像 |
 | aria2 | Windows 使用专用 `aria2c.exe`；macOS 准备脚本支持，发布 CI 未启用 | GPL-2.0，<https://github.com/aria2/aria2>；macOS 动态库依赖随各自许可打包 |
@@ -57,4 +54,4 @@ APK 中，不随本仓库分发，也不在运行期下载。
 
 ## 五、图标
 
-应用图标是同人作品，**不适用 GPL-3.0**，著作权与使用权归其权利人（详见 README「图标」一节）。
+应用图标（白底红底的「聚」字）为本项目自绘，随本仓库以 GPL-3.0 发布。

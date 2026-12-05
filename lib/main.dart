@@ -251,7 +251,7 @@ Future<void> _bootstrap(
       relayBaseUrl: () => LocalRelay.instance.baseUrl,
     );
     state.externalPlaylist = externalPlaylist;
-    // Fork：中继启动失败（端口占用等）只记日志、不阻塞启动，播放回退直连；
+    // 中继启动失败（端口占用等）只记日志、不阻塞启动，播放回退直连；
     // 启动期抛未捕获异常可能直接闪退。
     try {
       await LocalRelay.instance.start(

@@ -1067,7 +1067,7 @@ class SettingsPageState extends State<SettingsPage> {
                           Text('沉浸模式字号', style: theme.textTheme.labelMedium),
                           const SizedBox(height: 4),
                           Text(
-                            '只影响沉浸观影的首页、搜索、直播、历史、收藏与详情页，播放器保持不变',
+                            '只影响沉浸观影的首页、搜索、历史、收藏与详情页，播放器保持不变',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurface.withValues(
                                 alpha: 0.55,

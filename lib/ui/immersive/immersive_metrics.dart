@@ -88,7 +88,7 @@ class ImmersiveMetrics {
   double get cardExtent => compact ? 270.0 : (short ? 250.0 : 380.0);
   double get categoryCardExtent => compact ? 280.0 : (short ? 260.0 : 390.0);
 
-  /// 直播频道卡片宽度：手机占满一行，宽屏保持 232。
+  /// 频道卡片宽度：手机占满一行，宽屏保持 232。
   double get liveTileWidth =>
       compact ? size.width - gutter * 2 : (short ? 200.0 : 232.0);
 

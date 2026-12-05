@@ -265,7 +265,7 @@ class ServeHostException implements Exception {
 /// 常驻浏览/搜索进程：`SpiderHost --serve <jar>`，stdin 逐行 JSON 请求，stdout 逐行信封应答。
 ///
 /// 相比「每次调用都起一个 JVM」，这里 JVM 启动、jar 类加载、蜘蛛 `init(ext)` 与
-/// 实例池只付一次；同一份 jar 的多个站点可以连续复用。JuJu fork 的 serve 是
+/// 实例池只付一次；同一份 jar 的多个站点可以连续复用。这里的 serve 是
 /// **主线程顺序执行**（加固壳在池化线程上解析不出站点基址），所以并发度靠多开
 /// 少量 host（见 JarSpiderService 的池），而不是单进程多线程。
 class JarServeHost {

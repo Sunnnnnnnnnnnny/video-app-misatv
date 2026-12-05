@@ -26,45 +26,6 @@ AppState ──> SourceService ──> CmsSource        (type 0 / 1 / 4，MovieP
 播放链路：`SourceService.resolvePlay` → `play_result_parser` 归一化 → `AppState.preparePlay`
 （判断是否需要中继）→ `LocalRelay` 生成 `http://127.0.0.1:<port>/play?...` → fvp 播放。
 
-直播回看：`LiveChannel` 的 `catchupType` / `catchupSource` 由 `live_parser` 解析，
-`services/live/catchup.dart` 负责生成 `append` / `shift` / `xc` / `flussonic` 回看地址；
-节目单来自 `EpgService.loadProgramsFor`（只保留最近 7 天到未来 1 天），
-回看走 `openRawPlayback` 的临时会话（不写观看历史、不参与自动换源）。
-
-## TVBus（Go P2P 直播）
-
-只在 Android 生效。直播源的 `lives[].core` 里通常带 `so` / `auth` / `resp` /
-`name` / `pass` / `broker` / `domain` / `option`，频道地址以 `tvbus://` 开头。
-
-```text
-LivePlayerPage 发现 tvbus://
-  → TvBusService 下载 core.so 到 <support>/tvbus/<md5>.so（校验 ELF64 + AArch64）
-  → Kotlin TvBusPlugin 用 com.tvbus.engine.TVCore System.load 并启动
-  → core.resp 非空时 auth 指向本机 /tvbus；否则用 core.auth
-  → 引擎 onPrepared 返回本地 HLS → 交给 video_player/fvp
-```
-
-关键约束：
-
-1. **没有“通用 Go 运行时 APK”**。`core.so` 是每个直播源自己的 Go 引擎，
-   内容/协议都可能不同；FongMi/TV 也是按源下载 `.so`，主 APK 只带很薄的
-   Java 包装（`TVCore` / `Listener`）。因此 `assets/jvm` 里的 `GoProxy` 影子
-   类与这里无关，不要混用。
-2. **JNI 名字不能改**。Go `.so` 按 `Java_com_tvbus_engine_TVCore_*` 查找
-   类和方法；`proguard-rules.pro` 已 keep `com.tvbus.engine.**` 与 native
-   方法。改包名/类名/方法签名都会 `UnsatisfiedLinkError`。
-3. **只支持 arm64**。APK 本身只发 64 位；引擎不是 ELF64 + AArch64 时直接报错。
-   下载后 Kotlin 侧 `Os.chmod 0444`，满足 Android 14 对动态加载文件只读的要求。
-4. **引擎生命周期跟页面走**。直播页销毁 / 切走 tvbus 频道时 `stop()`，应用退出
-   `shutdown()` 调 `quit()`。Go 引擎起的是本机 HLS 服务，进程内不可强杀；
-   和 Python 一样，不要假设能像桌面外部进程那样回收。
-5. **core.resp 可能含鉴权信息**。`/tvbus` 只监听 127.0.0.1，仍属于本机可访问
-   路由；不要在外部播放器 URL 或日志里暴露它。
-6. **core.pkg / core.sign 用局部 Hook**。`TvBusPlugin` 只把一个
-   `ContextWrapper` 交给 `TVCore`，在它上面伪造 `getPackageManager()` /
-   `getPackageName()`，且只在引擎 `init()` 期间生效；不要改成全局替换
-   Application，否则会污染 Flutter 自己的包名查询。Hook 实现来自
-   `app/libs/hook-release.aar`（FongMi/TV，GPL-3.0，约 5KB）。
 
 ## 本地中继
 
@@ -77,8 +38,7 @@ LivePlayerPage 发现 tvbus://
 | `/img` | 图片兜底中继，补豆瓣要求的 `Referer` |
 | `/bt/<infohash>/<index>` | 磁力 Range 取流 + piece 门控（512KB 一片） |
 | `/ext/<token>/<index>` | 第三方播放器选集：按需解析后 302 到真实播放地址 |
-| `/proxy` `/proxy/<port>` | 直播代理；壳内路由（如 `do=hmys`）原样转发给常驻取流 JVM |
-| `/tvbus` | TVBus Go 引擎的配置：返回当前直播源的 `core.resp`（没有配置时为空串） |
+| `/proxy` `/proxy/<port>` | 通用代理；壳内路由（如 `do=hmys`）原样转发给常驻取流 JVM |
 
 两个必须遵守的约束：
 
@@ -95,7 +55,7 @@ LivePlayerPage 发现 tvbus://
 
 ## 独立播放器窗口
 
-设置 → 播放 → 「内置播放器独立窗口」打开后，点播 / 直播不在主界面里压路由，而是用
+设置 → 播放 → 「内置播放器独立窗口」打开后，点播不在主界面里压路由，而是用
 `desktop_multi_window` 另起一个窗口播放，主界面保持原样可见。**沉浸观影模式下强制不生效**：
 判定只看 `PlayerSettings.effectivePopOutPlayer`（`popOutPlayer && !immersiveMode`），
 设置本身保留，退出沉浸后自动恢复。
@@ -183,79 +143,6 @@ TVBox 的代理规则：`rules[].hosts` 列出「要由应用代理出去」的�
 JVM 里的 jar 蜘蛛（自带 OkHttp）与 JS 蜘蛛的 curl 子进程——这两层吃的是系统代理
 （`-Dhttp.proxyHost` / 环境变量），桌面端开着全局代理时行为一致。
 
-## 自定义直播 UA（`LiveUaPolicy`）
-
-设置 → 内容与订阅 → 直播源 → **自定义直播 UA**：一个全局默认 UA + 若干「按接口」的例外规则
-（`lib/services/live/live_ua_policy.dart`，存 `juju.liveUaPolicy`）。规则匹配语义与
-`ProxyRules` 一致：普通片段按地址包含匹配，带正则元字符的按正则匹配，非法正则退回包含匹配。
-策略挂在静态 `LiveUaPolicy.current` 上（与 `ProxyRules.current` 同一套做法），因为
-`LiveService` 与本机中继都要读，但都不持有 AppState。
-
-**优先级（两条链路都要照此实现，不能各写一份）**：
-
-| 环节 | 取 UA 的顺序 |
-| --- | --- |
-| 取直播单 `LiveService.load` | 命中的接口规则 > 订阅自带 `ua` / `header` > 内置 `hostDefaultUa` > 用户全局默认 > 探测缓存 > `okhttp/3.12.0` |
-| 频道流 / 回看 | 命中的接口规则 > 直播单已带的 UA > 用户全局默认 |
-
-三条不能退回的约束：
-
-1. **全局默认 UA 不能盖过 `hostDefaultUa`**。命中的接口规则算「用户点名给这条接口」，
-   可以盖；全局默认不算点名。给 `live.ottiptv.cc` 填一个全局 UA 如果把 `qqlive` 换掉，
-   列表会直接指向广告流 —— 改动前不可能发生，测试 `live_ua_policy_test.dart` 守着这条。
-2. **频道流要按实际取流地址再解一次**（`resolveLiveStreamUa`）。直播单地址与频道流地址
-   常常不在同一个 host（CDN 线路），只信列表阶段的结果会漏掉规则命中。
-3. **用户的全局默认 UA 不写进 `_hostUa` 探测缓存**。否则清掉设置后，本次会话里该 host
-   还会继续用那个 UA。
-
-覆盖范围：普通 TXT / M3U 直播源（列表 + 频道流 + 回看 + 壳经 `/proxy?do=live` 取的直播单）。
-**不覆盖**直播蜘蛛（type=3 / 带 `api`）—— 那类源的 UA 由蜘蛛自己决定，应用不替它改。
-
-## 本地直播源的导入语义（`_importLocalLive`）
-
-本地导入 TXT / M3U 以前只有一条路：复制到应用数据目录，作为**一条独立线路**
-塞进 `localLives`。多份文件就散成一堆脱离订阅的线路，没法归类。
-
-现在与点播的本地 PY 源（`_importLocalPyFiles`）完全对齐，弹窗二选一：
-
-| 选择 | 写入位置 | 结果 |
-| --- | --- | --- |
-| 并入已有直播订阅 | `addLivesToProfile` 改写该订阅的 `rawJson` | 成为该订阅里的一条新线路，同 `name+url` 就地合并 |
-| 创建新订阅 | `importFromLocalText(jsonEncode({'lives': [...]}))` | 生成一个纯直播订阅，与导入 M3U / TXT 地址同一形态 |
-
-两条必须知道的约束：
-
-1. **并入的线路要按 `addedLiveKeys` 保活**（`mergeAddedLives`）。线上订阅刷新会用远端
-   内容覆盖 `rawJson`，不带这层标记用户加的线路就没了。逻辑与点播侧的
-   `addedSiteKeys` / `mergeAddedSites` 一一对应，单测在 `live_import_target_test.dart`。
-2. **`lives` 与 `live` 两个字段名都要认**。有的订阅只写 `live`；`addLivesToProfile`、
-   `_editRawLives`、`mergeAddedLives` 必须用同一套判断，否则会出现「加得进去但删不掉」的割裂。
-
-`localLives` 那条老路径仍然保留（`addLocalLive`），用于不归属任何订阅的临时线路；
-新建本地订阅的 `url` 为空，界面不给刷新按钮，`refreshProfile` 也会直接拒绝，
-所以它天然不会走保活分支。
-
-## 换台菜单定位（`_ChannelPickerSheet`）
-
-换台菜单打开时要直接停在「当前正在看的那个台」，不能每次都从第一组第一台开始。
-三件事必须一起做到，缺一条都会表现为「打开就从头开始」：
-
-1. **默认分组 = 当前频道真正所在的分组**。`initialGroup` 只是打开播放器时用户在
-   直播列表里停留的分组，用它会让菜单停在一个不含当前频道的组里。
-   `_initialIndex` 先按频道找组，找不到才退回 `initialGroup`，最后才退回第 0 组。
-2. **网格按行号粗定位，再精确居中**。频道是懒加载的，目标可能在视口外，所以要先用
-   「列数 → 行号 → 偏移」估算 `jumpTo`，下一帧目标项建出来后再 `Scrollable.ensureVisible`
-   居中；重试时会连粗定位一起重来（弹层入场期间控制器可能还没接上）。
-3. **列数换算必须与 Flutter 一致**：`ceil(网格宽度 / (maxCrossAxisExtent + crossAxisSpacing))`。
-   少加列间距会让列数偏大、行号偏小，于是定位跑到当前频道的上一档去
-   （`lib/services/live/channel_grid.dart`，单测 `live_channel_grid_test.dart` 守着）。
-
-另外两条容易踩的坑：
-
-- **不要给「当前分组」那一行挂 `GlobalKey`**。用户点分组时它会换行，key 跟着迁移会冒重复
-  key / 元素重挂。分组行高靠第一行实测（`_measureGroupExtent`）加算术定位就够准。
-- **切换分组后网格不能保留上一个分组的滚动位置**。新分组里若没有当前频道就回到顶部，
-  否则用户看到的是中间某一段，会以为点错了分组。
 
 ## 蜘蛛运行时
 
@@ -314,11 +201,11 @@ jar 系蜘蛛**不读 `ext` 里的网盘凭据**，必须由应用主动落盘�
 
 ## 底部导航与「功能」页
 
-常规外壳（`AppShell`）与沉浸外壳（`ImmersiveShell`，TV 版也走它）共用同一组
+常规外壳（`AppShell`）与沉浸外壳（`ImmersiveShell`）共用同一组
 底部 / 顶部 Tab，**两处必须同步改**：
 
 ```
-首页 / 搜索 / 直播 / 追片 / 功能 / 设置
+首页 / 搜索 / 追片 / 功能 / 设置
 ```
 
 | Tab | 说明 |
@@ -436,8 +323,8 @@ FlowReceiver（启动时全局安装，走 appNavigatorKey）
 
 | 分页 | 父分类 |
 | --- | --- |
-| 内容与订阅 | 订阅配置 / 站点 / Kazumi 规则 / 直播源 / 导入诊断 |
-| 播放与外观 | 外观 / 界面与首页 / 播放行为 / 缓冲与缓存 / 画面与播放器 / 下载与网盘 / 网络 / 字幕与弹幕 / 运行时组件 / 性能 |
+| 内容与订阅 | 内置源 / 订阅配置 / 站点 / 导入诊断 / 源审计 / 源健康 |
+| 播放与外观 | 外观 / 界面与首页 / 播放行为 / 解码内核 / 缓冲与缓存 / 画面与播放器 / 下载与网盘 / 协同与媒体 / 网络 / 字幕与弹幕 / 运行时组件 / 性能 |
 | 网盘与数据 | 网盘账户 / WebDAV / 数据（备份、清理、运行日志） |
 | 安全与关于 | 隐私与快捷键（老板键） / 关于 |
 
@@ -448,16 +335,15 @@ FlowReceiver（启动时全局安装，走 appNavigatorKey）
 
 启动后 `UpdateGate` 会请求 GitHub 的 `/releases/latest`，只有远端版本高于
 `kAppVersion`（`lib/core/app_version.dart`，与 `pubspec.yaml` 的 `version` 保持一致，
-有测试守护）才弹窗，三个按钮分别是【下载】（按当前平台精确挑选 Release 资产：安卓全功能版
-选 `JuJu-android-arm64.apk`，TV 版选 `JuJu-TV-arm64.apk`，Windows 选
-`JuJu-windows-x64.zip`，macOS 选 `JuJu-macos-arm64.zip`；Linux 仅选择明确标注
-Linux 的资产。没有匹配资产就打开发布页，绝不回退下载其他平台的包）、【网盘下载】
-（123 云盘固定地址）、【稍后提醒】（什么都不持久化，所以下次启动还会再弹）。安卓下载完成后
-按钮变为【安装更新】，通过 `FileProvider` 调起系统安装器；首次安装未知来源应用时会先打开
-系统授权页。
-仓库没有 release 时会退回 release 列表、再退回 tag，且只认版本形状的 tag（`v0.9.1`）。
+有测试守护）才弹窗，两个按钮分别是【下载】（按当前平台精确挑选 Release 资产：安卓
+选 `JuJu-android-v<版本>-arm64.apk`，Windows 选 `JuJu-windows-v<版本>-x64.zip`，
+macOS 选 `JuJu-macos-v<版本>-arm64.zip`；没有匹配资产就打开发布页，绝不回退下载其他平台的包）
+与【稍后提醒】（什么都不持久化，所以下次启动还会再弹）。更新只走 GitHub Releases，
+没有网盘下载入口。安卓下载完成后按钮变为【安装更新】，通过 `FileProvider` 调起系统安装器；
+首次安装未知来源应用时会先打开系统授权页。
+仓库没有 release 时会退回 release 列表、再退回 tag，且只认版本形状的 tag（`v2.0.0`）。
 
-要真正触发提示：在 GitHub 上发布一个 tag 高于当前版本的 release（例如 `v0.9.1`）
+要真正触发提示：在 GitHub 上发布一个 tag 高于当前版本的 release（例如 `v2.0.1`）
 并填好更新说明即可。调试弹窗可以用
 `flutter build windows --release --dart-define=JUJU_UPDATE_REPO=microsoft/vscode`
 把检查指向别的仓库，不传时用本仓库（常量会被 tree-shake）。
@@ -466,8 +352,8 @@ Linux 的资产。没有匹配资产就打开发布页，绝不回退下载其�
 
 - Windows 使用自绘无边框标题栏，提供最小化、最大化/还原和关闭；详情页与播放器的最小化按钮只在 Windows 常规模式显示，全屏播放器不显示。
 - macOS 保留系统标题栏，不绘制 Flutter 的最小化/最大化/关闭按钮；窗口关闭仍由 `window_manager` 拦截并走统一退出清理。
-- 沉浸观影使用独占全屏，退出时还原窗口尺寸与位置；TV 根页面返回只回首页或提示，不伪装成桌面退出。
-- 播放器睡眠定时只在 Android 全功能版显示，Windows、macOS 与 TV 均无入口。
+- 沉浸观影使用独占全屏，退出时还原窗口尺寸与位置。
+- 播放器睡眠定时只在 Android 显示，Windows、macOS 均无入口。
 
 ## Windows 渲染与内存
 
@@ -477,66 +363,25 @@ Flutter 3.47 在 Windows 默认走 Impeller OpenGLESSDF 后端，本项目的圆
 空载约 140MB、详情页约 150MB、播放（含 JVM 取流）约 240MB。
 
 图片解码同时收敛：`imageCache` 上限 48MB / 220 张（`main.dart`），海报 `cacheWidth: 320`、
-详情背景 960、收藏与直播台标 200 / 128。首页背景只用一层对角渐变，用 `CustomPainter`
+详情背景 960、收藏封面 200 / 128。首页背景只用一层对角渐变，用 `CustomPainter`
 （`AppBackdropPainter`）画在内容之下的同一绘制层，不用溢出视口的 `Stack`。
 
-## TV 精简版（JUJU_LITE）
+## 精简变体（JUJU_LITE）
 
-同一套 Flutter 工程出两个安卓包：
+TV 风味（Gradle `tv` flavor + `main_tv.dart` 入口 + TV 精简包）已在 v2.0.0
+重构时随直播功能一起移除，只剩一个编译期开关
+`lib/core/app_variant.dart`：`kJuJuLite = bool.fromEnvironment('JUJU_LITE')`。
 
-| 变体 | 命令 | applicationId | 界面 |
-| --- | --- | --- | --- |
-| 全功能 | `flutter build apk --release --flavor full --target-platform android-arm64` | `com.juju.player` | 沉浸 + 常规 |
-| TV 精简 | `flutter build apk --release --flavor tv --target lib/main_tv.dart --target-platform android-arm64 --dart-define=JUJU_LITE=true` | `com.juju.player.tv` | **只有沉浸** |
+用 `--dart-define` 而不是 productFlavors 的原因：Dart 侧能直接
+`if (kJuJuLite)` 把整块 UI 摇掉（tree-shaking 生效），只改 Gradle 的话
+不用的页面仍会被 AOT 编译进去，省不到体积，还要维护两套 main。
 
-两个包**独立 applicationId**，可并存安装；签名用同一个 keystore（以后要合并
-包名也不会出现签名冲突）。
-
-### 用 `--dart-define` 而不是 productFlavors 的原因
-
-Dart 侧能直接 `if (kJuJuLite)` 把整块 UI 摇掉（tree-shaking 生效）。只改 Gradle
-flavor 的话，不用的页面仍会被 AOT 编译进去，省不到体积，还要维护两套 main。
-
-开关常量在 `lib/core/app_variant.dart`：
-
-```dart
-const bool kJuJuLite = bool.fromEnvironment('JUJU_LITE');
-```
-
-### TV 版砍掉了什么
-
-| 内容 | 做法 | 理由 |
-| --- | --- | --- |
-| 常规 UI 页面（`lib/ui/pages/`） | `AppShell` 强制走 `ImmersiveShell` | 电视只用遥控器，鼠标界面没意义 |
-| 常规详情页 | 换 `lib/ui/tv_detail_page.dart`（海报 + 简介 + 选集 + 播放） | `DetailPage` 两千多行，含剧照墙 / 演职员 / 影评，都要额外请求 |
-| 一起看 | 入口在「功能」页，走 Syncplay 公网服务器（不在局域网内建服务） | 跨网同步不需要穿透；TV 版同样可用 |
-| 外部播放器管理 | 同上（TV 上没有 PotPlayer / MPV 可调起） | — |
-| Node 猫源运行时 | 不 stage `src/full/jniLibs`，`NodeHostPlugin` 在 TV 包直接报不可用 | TV  flavor 不包含 Node `.so` 与授权文件 |
-| `assets/jvm/**` | Gradle `resources.excludes`（**安卓全平台都不需要**） | 安卓走 ART / DexClassLoader，`JvmRuntime.jarSpiderReady()` 对 Android 直接返回 true |
-| `assets/aria2/**` | 同上 | Windows 的 aria2c.exe，安卓用内置 BT 实现 |
-| 多余字体 | CI 构建前删除 4 个字重 | TV 远看分辨不出字重，省约 32 MB |
-
-### TV 版**保留**的功能
-
-沉浸观影界面、Python 蜘蛛（Chaquopy，minSdk 仍是 24）、JS 蜘蛛（QuickJS）、
-jar / DEX 蜘蛛（安卓原生 DexClassLoader，**不需要 JRE**）、直播、网盘、
-WebDAV、弹幕、设备流转。
-
-### 构建
+精简版保留沉浸观影界面、Python / JS / jar 蜘蛛、网盘、WebDAV、弹幕、流转；
+移除常规 UI 页面、一起看、外部播放器管理、JVM 运行时资源、aria2c、多余字体。
 
 ```bash
-# 本地
-flutter build apk --release --flavor tv --target lib/main_tv.dart \
-  --target-platform android-arm64 --dart-define=JUJU_LITE=true
-
-# CI
-.github/workflows/build-android-tv.yml（手动触发或发布 release 时自动出包）
+flutter build apk --release --target-platform android-arm64 --dart-define=JUJU_LITE=true
 ```
-
-CI 里依次做：裁字体 → 构建 → 校验签名（必须是正式 keystore）→ **断言 APK 里
-没有 `assets/jvm` / `assets/aria2`**（裁剪生效）→ 打印体积 → 上传。
-
-签名 secret 与全功能版共用同一套（`ANDROID_KEYSTORE_BASE64` 等 4 个）。
 
 ## Android APK 体积
 
@@ -569,8 +414,7 @@ FongMi/TV 的主 APK 用 `splits.abi` 只出 arm64 / armv7，并通过
 `libquickjs-wrapper` 等从主包排除；Python、Node.js、QuickJS、Thunder、mpv
 各自打成独立运行时 APK（`com.fongmi.runtime.*`），主 APK 从 catalog 下载、
 安装后用 `DexClassLoader` + `System.load` 加载。它的 Python 运行时 APK
-arm64 约 39 MB，按需下载；`tvbus` 的 Go `.so` 也是播放时按配置 URL 下载，
-AAR 里只有 Java 包装。
+arm64 约 39 MB，按需下载。
 
 如果以后要再把 Python 或 fvp/mpv 这类大运行时移出主包，照这个方向做：
 主 APK 只保留 Java/接口与下载/安装器，运行时 APK 用同签名、独立
@@ -586,15 +430,15 @@ Windows 发布包的 JRE / dex2jar / Maven 宿主库 / Python 依赖 / Node / un
 直连 `runtime/`（shims / runner / 依赖也写在那里），准备完成后清理 userdata 旧副本；
 安装目录只读时回落复制到 userdata。两条路都不测速、不联网；下载逻辑仅保留给损坏包
 或旧版本安装。macOS 的
-`tool/prepare_macos_runtimes.sh` 已实现，但发布 CI 尚未执行，详见下节。
+`tool/prepare_macos_runtimes.sh` 已实现，但 macOS 不在发布 CI 构建范围内，详见下节。
 
 Yaozhi MPV：设置项初始化时静默请求 latest release，只有已安装且远端数字版本更高
 时才显示「更新」按钮；不弹窗、不强制、不在启动时提醒。更新先下载/解压到
 `mpv-yaozhi.new`，全部成功后才替换旧目录，失败保留旧版本。
 
-## macOS arm64 运行时支持（发布 CI 尚未接入）
+## macOS arm64 运行时支持（不在发布 CI 构建范围内）
 
-macOS 的运行时加载层和准备脚本已经接入，但 `.github/workflows/build-macos.yml` 当前仍只执行 Flutter 构建与压缩，**不会**准备或复制 `runtime/`。因此正式 macOS 包目前不保证 JRE、Python、Node.js、dex2jar、unidbg 与 aria2 随包，文档和发布说明不能宣称已内置。
+macOS 的运行时加载层和准备脚本已经接入，但 macOS 目标不在发布 CI 构建范围内（`.github/workflows/build-macos.yml` 已删除）。因此目前没有正式 macOS 包，文档和发布说明不能宣称已内置 JRE、Python、Node.js、dex2jar、unidbg 与 aria2。
 
 已实现的准备目标：
 
@@ -615,7 +459,7 @@ macOS 的运行时加载层和准备脚本已经接入，但 `.github/workflows/
 3. QuickJS 的同步 HTTP 在 Windows 用 `curl.exe`，macOS 用系统 `/usr/bin/curl`。
 4. Release 与 DebugProfile entitlements 已开启 `allow-jit` 与 `disable-library-validation`。
 
-发布 CI 仍需补齐：
+要恢复 macOS 发布需补齐：
 
 1. 在 arm64 runner 执行准备脚本，并把 `runtime/` 复制进 `.app`。
 2. 删除 Flutter 资源里的 `assets/aria2`（Windows exe）、`assets/node_runtime`（Android Node 授权）和 `assets/python_runner/windows-ca.pem`；`assets/jvm` 的 shim jar 保留。
@@ -682,7 +526,6 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 | 键 | 内容 |
 | --- | --- |
 | `juju.profiles` / `activeProfile` / `activeSite` | 订阅档案与当前站点 |
-| `juju.activeLive` / `activeLiveProfile` / `localLives` | 当前直播源、直播订阅档案、本地导入的 TXT / M3U |
 | `juju.themeMode` / `accentIndex` / `navBarSize` / `homeColumns` / `homeBrowseMode` | 外观与首页布局 |
 | `juju.favorites` / `history` / `searchHistory` / `skipSegments` | 收藏、历史、搜索历史、跳过片头片尾 |
 | `juju.historyTombstones` | 历史墓碑（见「历史墓碑」一节） |
@@ -690,7 +533,7 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 | `juju.playerSettings` / `danmakuSettings` / `contentFilter` | 播放、弹幕、内容过滤设置（键名不变；内容过滤的入口在「功能」页） |
 | `juju.driveAccounts` / `xunleiAccount` / `davServers` / `proxy` | 网盘 Cookie（DPAPI 加密）、迅雷、WebDAV 与代理 |
 | `juju.assrtToken` | assrt 字幕 token（DPAPI 加密） |
-| `juju.customSubtitleApis` / `liveUaPolicy` / `movieQuotes` / `eulaAccepted` / `windowSize` | 字幕 API、自定义直播 UA、台词缓存、协议标记、窗口尺寸 |
+| `juju.customSubtitleApis` / `movieQuotes` / `eulaAccepted` / `windowSize` | 字幕 API、台词缓存、协议标记、窗口尺寸 |
 
 网盘 Cookie、迅雷 Token、WebDAV 密码、代理认证与 assrt token 统一经
 `lib/core/platform/credential_vault.dart` 加密后落盘：Windows 走 DPAPI
@@ -700,7 +543,7 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 备份导出文件仍是明文，导入后重新加密。
 
 数据目录默认**软件安装目录下的 `userdata`**（`lib/core/platform/portable_app_data_io.dart`，
-绿色版可直接搬走），不可写时回落 `%APPDATA%\com.juju\聚剧`。Windows 版自带一个
+绿色版可直接搬走），不可写时回落到系统默认应用数据目录。Windows 版自带一个
 `shared_preferences` 文件存储实现（`PortablePrefsStore`），因为官方实现固定读 `PathProviderWindows()`，
 不跟随 `PathProviderPlatform.instance`。
 
@@ -813,11 +656,11 @@ JAR 源的**首次**调用要复制随包 JRE、做 jar→dex 转换、起 JVM�
 `GridNavigator` 只用于列数固定的纯网格场景（如分类页），并且明确「行首按左不换行」，
 避免遥控器上「按一下左键跳到上一行末尾」这种困惑手感。
 
-## 睡眠定时器（仅 Android 全功能版）
+## 睡眠定时器（仅 Android）
 
 `lib/services/player/sleep_timer.dart` + `lib/ui/widgets/sleep_timer_sheet.dart`。
 
-播放器只在 Android 全功能版显示睡眠定时入口；Windows、macOS 与 TV 版均不显示。
+播放器只在 Android 显示睡眠定时入口；Windows、macOS 均不显示。
 两种模式：
 
 | 模式 | 用途 |
@@ -991,14 +834,14 @@ JS / PY 也各有自己的执行器池。**不要把这两个层次混为一谈*
 ## 测试
 
 `flutter test` 覆盖纯逻辑层：配置解析（字段默认值、多仓合并、宽容 JSON、`py_` 过滤）、影片解析
-（XML / JSON、多线路、选集、筛选）、直播解析、XMLTV 时间与匹配、直播导出、自定义直播 UA（规则匹配 / 优先级 / 设置页行为）、播放器画面比例与外部播放器探测、
-备份格式（原生 / 旧版 Win-Box / `user-config.json`）、合并导出、本地直播源、本地中继（含 WebDAV 鉴权与
+（XML / JSON、多线路、选集、筛选）、播放器画面比例与外部播放器探测、
+备份格式（原生 / 旧版 Win-Box / `user-config.json`）、合并导出、本地中继（含 WebDAV 鉴权与
 `/bt` Range 取流）、m3u8 去广告、VIP 解析、字幕与弹幕（屏蔽词、屏占、排轨）、豆瓣元数据与封面补全、
 WebDAV（PROPFIND 解析）、磁力（magnet 解析 / 选片 / piece 位序）、
 内容过滤（关键词归一 / 多字段匹配 / 密码摘要）、影视台词、本地包路径改写、网盘 Cookie 四通道落盘、
 「追片」分页与「功能」页（卡片状态、窄屏不溢出）、Syncplay 端点解析与房间名生成、设备发现的被动就绪语义。
 
-不覆盖：真实源站网络、真实 QuickJS / Python / JVM / unidbg / TVBus / fvp 解码的端到端调用，以及跨平台视觉黄金图。仓库已有 widget 测试（沉浸 / TV、设置页等），Android 另有 JVM 单元测试覆盖广告文本匹配、存储权限声明和网盘登录闸门。
+不覆盖：真实源站网络、真实 QuickJS / Python / JVM / unidbg / fvp 解码的端到端调用，以及跨平台视觉黄金图。仓库已有 widget 测试（沉浸、设置页等），Android 另有 JVM 单元测试覆盖广告文本匹配、存储权限声明和网盘登录闸门。
 
 ## 已知边界
 
@@ -1006,5 +849,5 @@ WebDAV（PROPFIND 解析）、磁力（magnet 解析 / 选片 / piece 位序）�
 - PUSH 源不支持。
 - Web 版仅用于界面预览，播放能力受浏览器编解码与跨域策略限制。
 - Linux 没有 Flutter runner 或发布工作流；更新器只匹配明确标注 Linux 的资产。
-- macOS 当前只交付 arm64，并由 CI ad-hoc 签名；没有 Developer ID 公证，首次打开可能需要在“隐私与安全性”中允许运行。
+- macOS 不在 CI 构建与发布范围内；本地可用 `tool/prepare_macos_runtimes.sh` 准备运行时。
 - 端口 9978 被占用时会换端口；壳内生成的地址若硬编码 9978 / `-1`，`SpiderHost` 会统一改写成本 JVM 实际端口。

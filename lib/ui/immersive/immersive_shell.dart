@@ -40,7 +40,7 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
   final FocusNode _chromeFocus = FocusNode(debugLabel: 'immersive-chrome');
 
   /// 已经访问过的 Tab：没打开过的页面不构建，
-  /// 避免启动时同时拉首页、直播频道 + EPG、设置页整棵树。
+  /// 避免启动时同时拉首页、设置页整棵树。
   final Set<int> _builtTabs = {0};
   late final List<FocusNode> _tabNodes = List<FocusNode>.generate(
     _items.length,

@@ -5,18 +5,17 @@ import 'package:flutter/services.dart';
 import '../core/logging/app_log.dart';
 import '../state/app_state.dart';
 
-/// Fork 内置源：手动导入默认源（v2.0.0 起不再自动导入）。
+/// 内置源：手动导入默认源（v2.0.0 起不再自动导入）。
 ///
-/// 上游 聚剧 刻意不内置任何源（见 README「本项目不内置任何影视源」）。
-/// 本 fork 面向自用，把 `assets/builtin-sources.json` 里的 TVBox 配置
+/// 本应用面向自用，把 `assets/builtin-sources.json` 里的 TVBox 配置
 /// 由用户在设置页手动点「导入默认源」逐条走 AppState 已有的
-/// `importFromUrl` 导入，多仓合并、墓碑、体检全部复用上游逻辑。
+/// `importFromUrl` 导入，多仓合并、墓碑、体检全部复用已有逻辑。
 /// 内置源全部是第三方公开配置，本软件不拥有、不运营、不担保其中任何内容。
 ///
 /// v2.0.0（2026-12-05）：删除首次启动自动导入（旧的自动导入函数
 /// 已删除，启动不再导入任何源）；导入改为手动触发，逐条上报进度，
-/// 失败的源名逐条记录并返回，永不静默跳过（王二小等猫源在上游
-/// 1.4.0/1.5.0 已知导入失败，见上游 #45/#53）。
+/// 失败的源名逐条记录并返回，永不静默跳过（王二小等猫源在原项目
+/// 1.4.0/1.5.0 已知导入失败，见原项目 #45/#53）。
 
 /// 内置源清单的随包路径（同时要在 pubspec.yaml 的 flutter.assets 里声明）。
 const kBuiltinSourcesAsset = 'assets/builtin-sources.json';
@@ -52,7 +51,7 @@ class BuiltinSourceEntry {
   final int priority;
   final String note;
 
-  /// 上游仓库地址（仅作备查）。
+  /// 来源仓库地址（仅作备查）。
   final String repo;
 
   factory BuiltinSourceEntry.fromJson(Map<String, dynamic> json) {
@@ -102,7 +101,7 @@ class BuiltinSources {
 /// 手动导入默认源的结果：导入 / 跳过（已存在）/ 失败的逐条统计。
 ///
 /// 失败的源名必须逐条列出、逐条记日志，永不静默跳过（王二小等猫源
-/// 在上游 1.4.0/1.5.0 已知导入失败，见上游 #45/#53）。
+/// 在原项目 1.4.0/1.5.0 已知导入失败，见原项目 #45/#53）。
 class ImportDefaultSourcesResult {
   const ImportDefaultSourcesResult({
     required this.total,
@@ -139,7 +138,7 @@ class ImportDefaultSourcesResult {
 /// 不会因为某一条挂掉就整个失败；失败的源名全部收集在结果里返回。
 /// 分批导入：每批 4 条，批间歇 300ms，让主线程有喘息机会。
 /// 多仓只启用第一个子仓，其余子仓保持未加载、切换时才拉取（见
-/// AppState._importDepot，上游 #44 的 ANR 根因：一次性展开全部子仓）。
+/// AppState._importDepot，原项目 #44 的 ANR 根因：一次性展开全部子仓）。
 Future<ImportDefaultSourcesResult> importDefaultSources(
   AppState state, {
   void Function(int current, int total, String name)? onProgress,

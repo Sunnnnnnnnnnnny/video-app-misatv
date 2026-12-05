@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import '../core/logging/app_log.dart';
 
-/// Fork 内置源自动更新。
+/// 内置源自动更新。
 ///
-/// 上游已有「启动后台静默回源」：`AppState.startBackgroundTasks` 里
-/// `_autoRefreshIfDue` 只刷新当前激活订阅。本 fork 在此基础上，
+/// 已有「启动后台静默回源」：`AppState.startBackgroundTasks` 里
+/// `_autoRefreshIfDue` 只刷新当前激活订阅。在此基础上，
 /// 对全部「内置源订阅」（URL 命中内置源清单的档案）按 6 小时节流
 /// 逐个调用已有的 `refreshProfile`，失败的记入报告。
 ///
