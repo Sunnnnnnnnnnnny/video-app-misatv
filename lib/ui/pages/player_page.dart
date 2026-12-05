@@ -4124,7 +4124,16 @@ class _PlayerPageState extends State<PlayerPage>
             Icon(icon, color: color, size: 18),
             if (!compact) ...[
               const SizedBox(width: 4),
-              Text(label, style: TextStyle(color: color, fontSize: 12)),
+              // 「片头 12:34」这类动态文案会变长：不截断会在窄屏把整排按钮
+              // 顶出边界（底栏右侧已是横向滚动区，省略号比溢出安全）。
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: color, fontSize: 12),
+                ),
+              ),
             ],
           ],
         ),
