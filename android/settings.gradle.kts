@@ -24,6 +24,9 @@ plugins {
     // Android 端 .py 蜘蛛的 CPython 运行时（随 APK 内置）。
     // Android 10+ 禁止执行应用数据目录里的可执行文件，不能像 Windows 那样下载 python.exe。
     id("com.chaquo.python") version "17.2.0" apply false
+    // Firebase Crashlytics：只声明版本、不应用；android/app/build.gradle.kts 里
+    // 只有放了 google-services.json 时才真正应用，未配置时构建不受影响。
+    id("com.google.gms.google-services") version "4.4.2" apply false
 }
 
 include(":app")

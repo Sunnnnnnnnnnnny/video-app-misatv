@@ -9,6 +9,12 @@ plugins {
     id("com.chaquo.python")
 }
 
+// Firebase Crashlytics：只有放了 google-services.json 才应用 Google Services
+// 插件；未配置时构建不受影响，崩溃上报在 Dart 侧静默关闭（见 lib/main.dart）。
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Chaquopy 只为 abiFilters 中的 ABI 打包 Python，而 Python 3.12 只有 64 位。
 // Flutter 默认会把 armeabi-v7a 也加进 abiFilters，必须在脚本体里覆盖掉，
 // 否则 APK 会声明支持 32 位 ARM，安装后加载 libpython 直接崩溃。

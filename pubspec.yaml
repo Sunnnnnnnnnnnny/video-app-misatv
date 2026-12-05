@@ -45,6 +45,11 @@ dependencies:
   hotkey_manager: ^0.3.0
   desktop_multi_window: ^0.3.1
   ffi: ^2.2.0
+  # 崩溃上报（Firebase Crashlytics，含 Android NDK 原生崩溃）。
+  # 没有 google-services.json / GoogleService-Info.plist 时初始化失败，
+  # Dart 侧捕获后静默关闭，不影响启动与使用（见 lib/main.dart）。
+  firebase_core: ^3.0.0
+  firebase_crashlytics: ^4.0.0
 
 dev_dependencies:
   flutter_test:

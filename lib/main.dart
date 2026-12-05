@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -19,7 +21,6 @@ import 'player_window.dart';
 import 'models/site_config.dart';
 import 'models/vod.dart';
 import 'services/boss_key/boss_key_service.dart';
-import 'services/builtin_sources.dart';
 import 'services/legacy_live_cleanup.dart';
 import 'services/cms_source.dart';
 import 'services/fonts/hero_fonts.dart';
@@ -37,9 +38,62 @@ import 'services/torrent/torrent_play.dart';
 import 'state/app_state.dart';
 import 'services/subtitle/subtitle_package_store.dart';
 
+/// Crashlytics 是否已就绪（Firebase 已初始化）。
+///
+/// 未配置 Firebase 时保持 false：上报静默关闭，绝不影响启动与使用。
+bool _crashReportingReady = false;
+
+/// 向 Crashlytics 记一条异常；未就绪或调用失败时静默忽略。
+///
+/// 上报本身绝不能反过来影响应用，所以这里不抛任何异常。
+void _reportCrash(Object error, StackTrace? stack, {String reason = 'uncaught'}) {
+  if (!_crashReportingReady) return;
+  try {
+    unawaited(
+      FirebaseCrashlytics.instance.recordError(error, stack, reason: reason),
+    );
+  } catch (_) {}
+}
+
+/// 初始化 Firebase Crashlytics（Android / iOS / macOS）。
+///
+/// 没有 google-services.json / GoogleService-Info.plist 时
+/// Firebase.initializeApp() 会抛异常，这里捕获后只记一条日志，
+/// 应用继续正常运行（崩溃上报保持关闭）。Windows 不支持
+/// Crashlytics，崩溃只记本地日志。启用步骤见 README「崩溃上报」。
+Future<void> _initCrashReporting() async {
+  if (kIsWeb) return;
+  final platform = defaultTargetPlatform;
+  if (platform != TargetPlatform.android &&
+      platform != TargetPlatform.iOS &&
+      platform != TargetPlatform.macOS) {
+    return;
+  }
+  try {
+    await Firebase.initializeApp();
+    _crashReportingReady = true;
+    // 在已有的 AppLog 处理之外，把三类未捕获异常也交给 Crashlytics。
+    final prevFlutterError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      prevFlutterError?.call(details);
+      _reportCrash(details.exception, details.stack, reason: 'flutter');
+    };
+    final prevPlatformError =
+        WidgetsBinding.instance.platformDispatcher.onError;
+    WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+      _reportCrash(error, stack, reason: 'platform');
+      return prevPlatformError?.call(error, stack) ?? true;
+    };
+    AppLog.i('crash', '崩溃上报已启用（Firebase Crashlytics）');
+  } catch (e) {
+    AppLog.w('crash', '崩溃上报未配置或初始化失败（已跳过）：$e');
+  }
+}
+
 void main(List<String> args) {
   runZonedGuarded(() => _bootstrap(args), (error, stack) {
     AppLog.e('zone', '未捕获异常', error, stack);
+    _reportCrash(error, stack, reason: 'zone');
   });
 }
 
@@ -60,6 +114,7 @@ void runJuJuLite(
     ),
     (error, stack) {
       AppLog.e('zone', '未捕获异常', error, stack);
+      _reportCrash(error, stack, reason: 'zone');
     },
   );
 }
@@ -136,6 +191,8 @@ Future<void> _bootstrap(
     AppLog.e('platform', '平台层异常', error, stack);
     return true;
   };
+  // 崩溃上报：未配置 Firebase 时静默关闭，不阻塞启动。
+  await _initCrashReporting();
   AppLog.i('app', '日志目录: ${AppLog.directory}');
 
   // 沉浸 Hero 的可选字体包：后台恢复已安装字体，不阻塞首屏。

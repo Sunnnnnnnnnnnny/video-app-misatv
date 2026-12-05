@@ -73,6 +73,10 @@ app.*.map.json
 /assets/jvm/shell-real/*.jar
 
 
+# Firebase 配置（Crashlytics 用，用户自己在 Firebase 控制台下载后放到本地，绝不入库）
+/android/app/google-services.json
+**/GoogleService-Info.plist
+
 # 本地临时脚本 / 探针文件，绝不入库
 .tmp*
 
