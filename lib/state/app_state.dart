@@ -702,7 +702,7 @@ class AppState extends ChangeNotifier {
         continue;
       }
       try {
-        final parsed = ConfigParser.parse(
+        final parsed = await ConfigParser.parseAsync(
           p.rawJson,
           baseUrl: p.resolveBaseUrl,
           jarReady: jarReady,
@@ -746,7 +746,7 @@ class AppState extends ChangeNotifier {
     for (final p in profiles) {
       if (p.rawJson.trim().isEmpty) continue;
       try {
-        final parsed = ConfigParser.parse(
+        final parsed = await ConfigParser.parseAsync(
           p.rawJson,
           baseUrl: p.resolveBaseUrl,
           jarReady: jarReady,
@@ -793,7 +793,13 @@ class AppState extends ChangeNotifier {
     sourceService.jar.setKeepHostsWarm(playerSettings.keepSpiderHosts);
     sourceService.jar.setServePoolSize(playerSettings.spiderPoolSize);
     proxy = ProxyConfig.fromJsonString(store.proxyJson);
-    await _applyEffectiveProxy();
+    // 启动期每一步都独立兜底：任何一步抛错都不能把应用钉在开屏，
+    // 而是降级启动（空订阅 / 直连播放），错误由 Crashlytics 上报。
+    try {
+      await _applyEffectiveProxy();
+    } catch (e) {
+      AppLog.w('state', '启动应用代理配置失败（降级直连）', e);
+    }
     skipSegments = store.loadSkipSegments();
     subtitleChoices = store.loadSubtitleChoices();
     driveAccounts = store.loadDriveAccounts();
@@ -841,19 +847,48 @@ class AppState extends ChangeNotifier {
       final vod = vodProfiles;
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
     }
-    jarReady = await JvmRuntime.jarSpiderReady();
+    try {
+      jarReady = await JvmRuntime.jarSpiderReady();
+    } catch (e) {
+      // JVM 探测失败 = 当作运行时不可用：JAR 源降级，CMS / JS / PY 源照常工作。
+      AppLog.w('state', 'JVM 运行时探测失败（JAR 源降级）', e);
+      jarReady = false;
+    }
     if (!playerWindow &&
         jarReady &&
         profiles.any(
           (p) => p.report.items.any((i) => i.reason == 'UNSUPPORTED_JAR'),
         )) {
-      await _refreshReports();
+      try {
+        await _refreshReports();
+      } catch (e) {
+        AppLog.w('state', '启动刷新源报告失败（沿用旧报告）', e);
+      }
     }
-    _loadActiveConfig();
-    _syncGlobalJar();
+    try {
+      _loadActiveConfig();
+    } catch (e) {
+      // 当前档案解析失败：先按空订阅启动，用户仍可重新导入。
+      AppLog.w('state', '启动加载当前档案失败（空订阅降级）', e);
+      _setConfig(null);
+      activeSiteKey = null;
+    }
+    try {
+      _syncGlobalJar();
+    } catch (e) {
+      AppLog.w('state', '启动同步全局 JAR 失败（忽略）', e);
+    }
     if (!playerWindow) {
-      await store.setActiveProfileId(activeProfileId);
-      await _purgeUnusedJars();
+      try {
+        await store.setActiveProfileId(activeProfileId);
+      } catch (e) {
+        AppLog.w('state', '启动保存当前档案失败（忽略）', e);
+      }
+      try {
+        await _purgeUnusedJars();
+      } catch (e) {
+        AppLog.w('state', '启动清理无用 JAR 缓存失败（忽略）', e);
+      }
     }
     ready = true;
     notifyListeners();
@@ -862,6 +897,15 @@ class AppState extends ChangeNotifier {
       '初始化完成 档案=${profiles.length} 源=${config?.sites.length ?? 0} '
           '收藏=${favorites.length} 历史=${history.length} jarReady=$jarReady',
     );
+  }
+
+  /// 启动降级：`init()` 中途抛错时由 main 调用，保证首屏仍能出来
+  /// （空订阅、直连播放），而不是卡在开屏。已完成的部分状态保留。
+  void markDegradedStartup(Object error) {
+    AppLog.e('state', '启动初始化失败，降级启动（空订阅）', error);
+    if (_config == null) _setConfig(const SiteConfig());
+    ready = true;
+    notifyListeners();
   }
 
   /// 独立播放器窗口关闭后，把另一个引擎写回的历史与设置重新读进主窗口。
@@ -1000,6 +1044,11 @@ class AppState extends ChangeNotifier {
   Future<void> setActiveSite(String key) async {
     activeSiteKey = key;
     await store.setActiveSiteKey(key);
+    // 切到 JAR 源：第一次打开 JAR 源时按需预热（不再启动定时预热）。
+    final site = siteByKey(key);
+    if (site != null && site.isJarSpider) {
+      unawaited(warmUpJarSitesOnDemand());
+    }
     notifyListeners();
   }
 
@@ -1122,14 +1171,14 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  ImportPreview _buildImportPreview(
+  Future<ImportPreview> _buildImportPreview(
     String text, {
     required String url,
     required String baseUrl,
     String? name,
-  }) {
+  }) async {
     final body = ConfigParser.decodePayload(text);
-    final parsed = ConfigParser.parse(
+    final parsed = await ConfigParser.parseAsync(
       body,
       baseUrl: baseUrl.isEmpty ? url : baseUrl,
       jarReady: jarReady,
@@ -1157,11 +1206,11 @@ class AppState extends ChangeNotifier {
     final current = activeProfile;
     final currentConfig = current == null
         ? const SiteConfig()
-        : ConfigParser.parse(
+        : (await ConfigParser.parseAsync(
             current.rawJson,
             baseUrl: current.resolveBaseUrl,
             jarReady: jarReady,
-          ).config;
+          )).config;
     final newSites = {for (final site in parsed.config.sites) site.key: site};
     final oldSites = {for (final site in currentConfig.sites) site.key: site};
     var added = 0;
@@ -1447,7 +1496,9 @@ class AppState extends ChangeNotifier {
   /// 失败时保留本地配置，不打断首屏。
   void startBackgroundTasks() {
     unawaited(_autoRefreshIfDue());
-    unawaited(_warmUpJarSites());
+    // JAR 预热不再定时触发（见 warmUpJarSitesOnDemand）：启动后 30 秒起 JVM
+    // 是随机闪退 / ANR 的主因之一，改为用户第一次搜索或第一次打开 JAR 源时
+    // 再按需预热。
     // Fork：内置源自动更新（每 6 小时节流，开关在设置 → 内置源）。
     // 错峰 60 秒再快照档案：等首启导入跑完，刚导入的订阅自带
     // lastRefreshAt=now，6 小时节流会自然跳过，避免首启导入 + 刷新
@@ -1477,19 +1528,32 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// 启动后台预热 JAR 源：把 JRE 下载 / dex 转换 / JVM 冷启动 / `init()` 解挑战
+  /// JAR 预热是否已经触发过（进程内只做一次）。
+  bool _jarWarmupStarted = false;
+
+  /// 按需预热 JAR 源：只在用户第一次搜索或第一次打开 JAR 源时调用，
+  /// 启动后不再按定时器自动预热。
+  ///
+  /// 幂等：重复调用直接返回。运行时没装时整段跳过，不静默下载运行时。
+  /// 预热只是加速，失败绝不能影响正常使用。
+  Future<void> warmUpJarSitesOnDemand() async {
+    if (_jarWarmupStarted) return;
+    _jarWarmupStarted = true;
+    await _warmUpJarSites();
+  }
+
+  /// 后台预热 JAR 源：把 JRE 下载 / dex 转换 / JVM 冷启动 / `init()` 解挑战
   /// 这些几十秒的开销挪到用户点搜索之前。
   ///
   /// 刻意做成**串行**：同时拉起多只 JVM 会互相抢 CPU 与磁盘，反而更慢，也会让
   /// 首屏卡顿。运行时没装时整段跳过（`jarReady == false`），不静默下载运行时。
   Future<void> _warmUpJarSites() async {
     if (!jarReady) return;
-    // Fork：安卓上启动后 30 秒再预热（原 3 秒），且只预热 1 个（原 3 个）。
-    // JAR 预热要起 JVM，首启导入 + 刷新 + 预热三路并发是随机闪退/ANR 的
-    // 主因之一（上游 #44 同款问题），低内存手机上 JVM 冷启动很容易被
-    // 系统杀掉；预热只是加速，失败绝不能影响正常使用。
+    // Fork：安卓上只预热 1 个（原 3 个）。JAR 预热要起 JVM，首启导入 +
+    // 刷新 + 预热三路并发是随机闪退/ANR 的主因之一（上游 #44 同款问题），
+    // 低内存手机上 JVM 冷启动很容易被系统杀掉；预热只是加速，失败绝不能
+    // 影响正常使用。
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    await Future<void>.delayed(Duration(seconds: isAndroid ? 30 : 3));
     try {
       final sites = usableSites.where((s) => s.isJarSpider).toList();
       if (sites.isEmpty) return;
@@ -1593,7 +1657,7 @@ class AppState extends ChangeNotifier {
     bool requireContent = false,
   }) async {
     text = ConfigParser.decodePayload(text);
-    var parsed = ConfigParser.parse(
+    var parsed = await ConfigParser.parseAsync(
       text,
       baseUrl: baseUrl ?? url,
       jarReady: jarReady,
@@ -1636,7 +1700,7 @@ class AppState extends ChangeNotifier {
     final merged = mergeAddedSites(rawJson, existing, addedKeys);
     if (merged != rawJson) {
       rawJson = merged;
-      parsed = ConfigParser.parse(
+      parsed = await ConfigParser.parseAsync(
         rawJson,
         baseUrl: baseUrl ?? url,
         jarReady: jarReady,
@@ -1645,7 +1709,7 @@ class AppState extends ChangeNotifier {
     var prunedAll = _pruneDeletedSites(rawJson, deletedKeys);
     if (prunedAll != rawJson) {
       rawJson = prunedAll;
-      parsed = ConfigParser.parse(
+      parsed = await ConfigParser.parseAsync(
         rawJson,
         baseUrl: baseUrl ?? url,
         jarReady: jarReady,

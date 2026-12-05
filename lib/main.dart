@@ -198,7 +198,17 @@ Future<void> _bootstrap(
   // 沉浸 Hero 的可选字体包：后台恢复已安装字体，不阻塞首屏。
   unawaited(HeroFontService.instance.init());
 
-  final store = await LocalStore.create();
+  // LocalStore 失败（偏好存储不可用）时重试一次：瞬时失败可恢复；
+  // 两次都失败说明偏好存储本身不可用，没有可用的 store 就无法构建
+  // AppState，此时让异常继续抛出（由 Crashlytics 上报），而不是用
+  // 一个无法落盘的内存 store 静默跑下去。
+  late final LocalStore store;
+  try {
+    store = await LocalStore.create();
+  } catch (e) {
+    AppLog.w('app', 'LocalStore 首次创建失败，重试一次', e);
+    store = await LocalStore.create();
+  }
   // 窗口尺寸记忆存在便携目录的偏好里，必须等 LocalStore 就绪后再建窗口。
   await setupDesktopWindow(size: store.loadWindowSize());
   final http = AppHttp();
@@ -224,7 +234,13 @@ Future<void> _bootstrap(
   );
   // 播放失败时由 AppState 按需刷新网盘会话（夸克 `/member` 补发新 `__puus`）。
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
-  await state.init();
+  // init() 内部每一步已有独立兜底；这里再兜一层：即使 init() 中途抛错，
+  // 也要降级启动（空订阅、直连播放），而不是卡在开屏。
+  try {
+    await state.init();
+  } catch (e) {
+    state.markDegradedStartup(e);
+  }
   // v2.0.0 起启动不再自动导入任何源：内置源改为用户在设置页手动点
   // 「导入默认源」（见 services/builtin_sources.dart 的
   // importDefaultSources）；旧的自动导入已删除。

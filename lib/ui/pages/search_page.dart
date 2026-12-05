@@ -454,6 +454,9 @@ class _SearchPageState extends State<SearchPage> {
     }
     if (query.isEmpty) return;
 
+    // 第一次搜索时按需预热 JAR 源（不再启动定时预热）。
+    unawaited(app.warmUpJarSitesOnDemand());
+
     var scope = sites;
     final pin = pinKey;
     if (pin != null) {

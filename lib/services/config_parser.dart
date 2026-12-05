@@ -1,11 +1,22 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
 import '../core/net/url_utils.dart';
 import '../core/utils/json_utils.dart';
 import '../models/site_config.dart';
+
+/// [ConfigParser.parseAsync] 的 isolate 入口：参数与返回值都必须是
+/// 可跨 isolate 传递的 plain data（String / bool / Map / List 与
+/// [ParsedConfig] 里的纯数据模型），不能带闭包或平台对象。
+ParsedConfig _parseConfigIsolateEntry(Map<String, Object?> args) =>
+    ConfigParser.parse(
+      args['content'] as String,
+      baseUrl: args['baseUrl'] as String? ?? '',
+      jarReady: args['jarReady'] as bool? ?? false,
+    );
 
 class ParsedConfig {
   const ParsedConfig({
@@ -165,6 +176,19 @@ class ConfigParser {
     if (code >= 0x41 && code <= 0x46) return code - 0x41 + 10;
     return -1;
   }
+
+  /// 把订阅 JSON 解析挪到后台 isolate：大订阅（几百个源）在主 isolate 同步
+  /// 解析会卡住首屏 / 导入进度条。`compute()` 在 Web 上退化为同线程执行，
+  /// 行为与 [parse] 一致；解析失败时异常原样抛回调用方。
+  static Future<ParsedConfig> parseAsync(
+    String content, {
+    String baseUrl = '',
+    bool jarReady = false,
+  }) => compute(_parseConfigIsolateEntry, <String, Object?>{
+    'content': content,
+    'baseUrl': baseUrl,
+    'jarReady': jarReady,
+  });
 
   static ParsedConfig parse(
     String content, {
