@@ -17,7 +17,8 @@ import '../state/app_state.dart';
 const kBuiltinSourcesAsset = 'assets/builtin-sources.json';
 
 /// 内置源清单版本（与 assets/builtin-sources.json 里的 version 对齐）。
-const kBuiltinSourcesVersion = '1.0.0';
+/// v1.1.0（2026-12-05）：按用户要求只留剧集/电影/综艺点播源，直播源已全部去掉。
+const kBuiltinSourcesVersion = '1.1.0';
 
 class BuiltinSourceEntry {
   const BuiltinSourceEntry({
