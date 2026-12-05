@@ -20,6 +20,7 @@ import 'models/site_config.dart';
 import 'models/vod.dart';
 import 'services/boss_key/boss_key_service.dart';
 import 'services/builtin_sources.dart';
+import 'services/legacy_live_cleanup.dart';
 import 'services/cms_source.dart';
 import 'services/fonts/hero_fonts.dart';
 import 'services/jar_spider_service.dart';
@@ -172,7 +173,14 @@ Future<void> _bootstrap(
   // v2.0.0 起启动不再自动导入任何源：内置源改为用户在设置页手动点
   // 「导入默认源」（见 services/builtin_sources.dart 的
   // importDefaultSources）；旧的自动导入已删除。
-  // 残留的旧直播订阅由 removeLegacyLiveSubscriptions 清理（见下）。
+  // 启动迁移：删掉 v1.x 残留的旧直播订阅（无点播站点的档案；
+  // 混合配置、多仓子仓、内置点播源一律保留，见 legacy_live_cleanup）。
+  // 只做本地判断与删档案，不发网络请求；失败只记日志，不阻塞启动。
+  try {
+    await removeLegacyLiveSubscriptions(state);
+  } catch (e) {
+    AppLog.w('builtin', '启动清理旧直播订阅失败（忽略）', e);
+  }
   // 沉浸界面点海报时跳哪个详情页：全功能版用完整的 DetailPage，
   // TV 版让入口传入 installTvDetailOpener（见 ui/detail_tv.dart）。
   //
