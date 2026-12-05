@@ -46,7 +46,11 @@ bool _crashReportingReady = false;
 /// 向 Crashlytics 记一条异常；未就绪或调用失败时静默忽略。
 ///
 /// 上报本身绝不能反过来影响应用，所以这里不抛任何异常。
-void _reportCrash(Object error, StackTrace? stack, {String reason = 'uncaught'}) {
+void _reportCrash(
+  Object error,
+  StackTrace? stack, {
+  String reason = 'uncaught',
+}) {
   if (!_crashReportingReady) return;
   try {
     unawaited(

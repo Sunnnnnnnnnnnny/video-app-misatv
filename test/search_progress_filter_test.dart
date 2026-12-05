@@ -9,11 +9,7 @@ void main() {
 
   SearchProgress progress() => SearchProgress(
     items: [item('cms', '热门剧'), item('jar', '热门剧'), item('cms', '广告片')],
-    allItems: [
-      item('cms', '热门剧'),
-      item('jar', '热门剧'),
-      item('cms', '广告片'),
-    ],
+    allItems: [item('cms', '热门剧'), item('jar', '热门剧'), item('cms', '广告片')],
     perSource: const [
       SearchPerSource(key: 'cms', name: '视频站', status: 'ok', count: 2),
       SearchPerSource(key: 'jar', name: '网盘站', status: 'ok', count: 1),
@@ -35,9 +31,7 @@ void main() {
   });
 
   test('过滤掉一个源的全部结果后，计数仍一致且该源变 empty', () {
-    final filtered = progress().filteredByContent(
-      (item) => item.name != '广告片',
-    );
+    final filtered = progress().filteredByContent((item) => item.name != '广告片');
     expect(filtered.aggregatedItems.length, 2);
     final sum = filtered.perSource.fold<int>(0, (acc, s) => acc + s.count);
     expect(filtered.aggregatedItems.length, sum);

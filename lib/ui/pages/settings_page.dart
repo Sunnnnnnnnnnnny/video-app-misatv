@@ -112,10 +112,7 @@ class SettingsPageState extends State<SettingsPage> {
   /// 进行中按钮变 loading 并显示「正在导入默认源 n/17」；
   /// 完成后 SnackBar 报导入 / 跳过 / 失败条数，失败的源名逐条列出
   /// （王二小等已知易失败的源绝不能静默跳过）。
-  Future<void> _importDefaultSources(
-    BuildContext context,
-    AppState app,
-  ) async {
+  Future<void> _importDefaultSources(BuildContext context, AppState app) async {
     if (_importingDefaults) return;
     // 先在同步段取好 messenger：await 之后 context 可能失效
     //（use_build_context_synchronously，见 ee0e6f9 修复）。
@@ -402,8 +399,7 @@ class SettingsPageState extends State<SettingsPage> {
                         icon: const Icon(Icons.add_rounded),
                         label: const Text('导入源'),
                       ),
-                    if (_pageIndex == _contentPage)
-                      const SizedBox(width: 8),
+                    if (_pageIndex == _contentPage) const SizedBox(width: 8),
                     if (_pageIndex == _contentPage)
                       FilledButton.tonalIcon(
                         onPressed: _importingDefaults

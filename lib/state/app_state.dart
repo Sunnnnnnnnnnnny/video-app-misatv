@@ -362,7 +362,6 @@ class AppState extends ChangeNotifier {
   /// 首页分类浏览方式：0 = 换页（上一页 / 下一页），1 = 瀑布（滑到底自动加载）。
   int homeBrowseMode = 0;
 
-
   /// 首页顶部是否显示影视台词轮换。
   bool showMovieQuotes = true;
 
@@ -1771,7 +1770,7 @@ class AppState extends ChangeNotifier {
       '导入订阅 name=${profile.name} url=${redactUrl(url)} '
           'total=${parsed.report.total} ok=${parsed.report.ok} '
           'skip=${parsed.report.skipped} degrade=${parsed.report.degraded} '
-          'merged=$mergedCount warnings=${warnings.length} '
+          'merged=$mergedCount warnings=${warnings.length} ',
     );
 
     return ImportOutcome(

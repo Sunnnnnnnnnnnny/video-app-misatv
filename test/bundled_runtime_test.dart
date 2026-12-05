@@ -39,18 +39,10 @@ void main() {
     });
 
     test('locate 命中 macOS Contents/Resources/runtime/<name>', () {
-      final macos = Directory(
-        p.join(tmp.path, 'juju.app', 'Contents', 'MacOS'),
-      )..createSync(recursive: true);
+      final macos = Directory(p.join(tmp.path, 'juju.app', 'Contents', 'MacOS'))
+        ..createSync(recursive: true);
       final bundled = Directory(
-        p.join(
-          tmp.path,
-          'juju.app',
-          'Contents',
-          'Resources',
-          'runtime',
-          'jre',
-        ),
+        p.join(tmp.path, 'juju.app', 'Contents', 'Resources', 'runtime', 'jre'),
       )..createSync(recursive: true);
       File(p.join(bundled.path, 'bin', 'java'))
         ..parent.createSync(recursive: true)

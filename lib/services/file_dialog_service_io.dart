@@ -22,9 +22,7 @@ class FileDialogService {
   );
 
   /// 安卓 SAF 目录导入：原生递归复制到应用私有目录，不依赖存储权限。
-  static const _importChannel = MethodChannel(
-    'com.juju.player/file_import',
-  );
+  static const _importChannel = MethodChannel('com.juju.player/file_import');
 
   static const jsonType = XTypeGroup(
     label: 'JSON / TVBox 订阅',

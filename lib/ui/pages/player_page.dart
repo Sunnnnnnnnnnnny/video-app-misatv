@@ -3896,7 +3896,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     active: _subtitleStatus.isNotEmpty,
                                     onTap: _showSubtitlePanel,
                                     compact: compact,
-                                      largeTargets: tablet,
+                                    largeTargets: tablet,
                                   ),
                                 // 多音轨的视频直接给入口，不用再进「播放设置」里翻。
                                 if (_mdkEnabled &&
@@ -3907,7 +3907,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     label: '音轨',
                                     onTap: _showAudioTracks,
                                     compact: compact,
-                                      largeTargets: tablet,
+                                    largeTargets: tablet,
                                   ),
                                 if (_app.watchParty.active)
                                   _barAction(
@@ -3916,7 +3916,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     active: true,
                                     onTap: _showPartyPanel,
                                     compact: compact,
-                                      largeTargets: tablet,
+                                    largeTargets: tablet,
                                   ),
                                 if (!_live && _isMobile) ...[
                                   Tooltip(
@@ -3969,7 +3969,7 @@ class _PlayerPageState extends State<PlayerPage>
                                   active: _detailsVisible,
                                   onTap: _toggleDetails,
                                   compact: compact,
-                                      largeTargets: tablet,
+                                  largeTargets: tablet,
                                   onLongPress: _showDetailsSettings,
                                 ),
                                 IconButton(

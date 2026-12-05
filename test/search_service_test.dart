@@ -571,11 +571,18 @@ void main() {
     });
 
     test('全部计数等于各分类之和：视频站 + JAR 站混合', () async {
-      final cms = _FakeCms({'a': [_siteItem('a', '热门剧')]});
+      final cms = _FakeCms({
+        'a': [_siteItem('a', '热门剧')],
+      });
       final jar = _ScriptedJar();
       final service = SearchService(_serviceWithJar(cms, jar));
       final sites = [
-        const SourceBean(key: 'a', name: '视频站A', type: 0, api: 'https://e.com/a'),
+        const SourceBean(
+          key: 'a',
+          name: '视频站A',
+          type: 0,
+          api: 'https://e.com/a',
+        ),
         const SourceBean(key: 'j', name: 'JAR站', type: 3, api: 'csp_J'),
       ];
 
@@ -586,10 +593,7 @@ void main() {
       expect(last.aggregatedItems.length, sum);
       // 视频站源必须出现在切换列表里，不能只剩网盘源（上游 #46）。
       expect({for (final s in last.perSource) s.key}, containsAll(['a', 'j']));
-      expect(
-        last.perSource.where((s) => s.status == 'ok').length,
-        2,
-      );
+      expect(last.perSource.where((s) => s.status == 'ok').length, 2);
     });
 
     test('文件夹站端到端：搜索 → 文件夹展开 → 详情选集', () async {
@@ -611,10 +615,7 @@ void main() {
 
       final detail = await source.detail(site, page.items.first.id);
       expect(detail, isNotNull);
-      expect(
-        detail!.episodeList('线路1').map((e) => e.name),
-        ['第1集', '第2集'],
-      );
+      expect(detail!.episodeList('线路1').map((e) => e.name), ['第1集', '第2集']);
     });
   });
 

@@ -23,9 +23,7 @@ void main() {
         });
 
     expect(UpdateDownloader.openDownloadedLabel, '安装更新');
-    await UpdateDownloader.openDownloaded(
-      '/downloads/JuJu-android-arm64.apk',
-    );
+    await UpdateDownloader.openDownloaded('/downloads/JuJu-android-arm64.apk');
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'installApk');

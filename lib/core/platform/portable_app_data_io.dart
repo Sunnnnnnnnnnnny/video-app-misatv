@@ -70,7 +70,6 @@ bool _writable(Directory dir) {
   }
 }
 
-
 /// 只改写 support 目录，临时目录 / 文档 / 下载等仍用系统默认位置。
 class _PortablePathProvider extends PathProviderPlatform {
   _PortablePathProvider(this.root) : _delegate = PathProviderPlatform.instance;

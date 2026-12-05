@@ -249,7 +249,6 @@ class LocalStore {
   Future<void> setCustomSubtitleApis(String text) =>
       _prefs.setString(kCustomSubtitleApis, text.trim());
 
-
   /// 首次启动的用户协议是否已同意。
   bool get eulaAccepted => _prefs.getBool(kEulaAccepted) ?? false;
   Future<void> setEulaAccepted(bool value) =>

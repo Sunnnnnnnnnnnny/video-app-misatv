@@ -165,8 +165,7 @@ class BuiltinSourceUpdater extends ChangeNotifier {
     } finally {
       _checking = false;
       _lastCheckAt = now;
-      _lastResult =
-          '内置源更新：刷新 $refreshed / 失败 ${failed.length} / 跳过 $skipped';
+      _lastResult = '内置源更新：刷新 $refreshed / 失败 ${failed.length} / 跳过 $skipped';
       notifyListeners();
     }
     return BuiltinUpdateReport(

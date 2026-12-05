@@ -154,9 +154,7 @@ Future<ImportDefaultSourcesResult> importDefaultSources(
 
   // 去重依据：已存在订阅的地址，以及已导入多仓的仓库地址
   //（多仓导入后档案里只有子仓地址，仓库地址本身不在档案 url 里）。
-  final existingUrls = <String>{
-    for (final p in profiles) p.url.trim(),
-  };
+  final existingUrls = <String>{for (final p in profiles) p.url.trim()};
   final existingDepotIds = <String>{
     for (final p in profiles)
       if (p.depotId.trim().isNotEmpty) p.depotId.trim(),

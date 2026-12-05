@@ -247,10 +247,7 @@ void main() {
         expect(await service.getText(saved.id, '/JuJu/sync.json'), isNull);
         await service.putText(saved.id, '/JuJu/sync.json', '{"ok":1}');
         expect(files['/dav/聚剧/sync.json'], '{"ok":1}');
-        expect(
-          await service.getText(saved.id, '/JuJu/sync.json'),
-          '{"ok":1}',
-        );
+        expect(await service.getText(saved.id, '/JuJu/sync.json'), '{"ok":1}');
         expect(log, contains('MKCOL /dav/聚剧/'));
         expect(auth, davBasicAuth('alice', 'pw'));
       } finally {

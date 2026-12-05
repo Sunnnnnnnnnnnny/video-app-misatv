@@ -97,10 +97,8 @@ class PlayerWindowPayload {
   final String kind;
   final VodWindowSession? vod;
 
-  String encode() => jsonEncode({
-    'kind': kind,
-    if (vod != null) 'vod': vod!.toJson(),
-  });
+  String encode() =>
+      jsonEncode({'kind': kind, if (vod != null) 'vod': vod!.toJson()});
 
   static PlayerWindowPayload? decode(String raw) {
     try {

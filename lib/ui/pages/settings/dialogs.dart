@@ -1927,9 +1927,7 @@ class _MergeExportDialogState extends State<_MergeExportDialog> {
                                 }
                               }),
                         title: Text(profile.name),
-                        subtitle: Text(
-                          '${profile.siteCount} 站点',
-                        ),
+                        subtitle: Text('${profile.siteCount} 站点'),
                       ),
                   ],
                 ),

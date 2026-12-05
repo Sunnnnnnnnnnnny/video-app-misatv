@@ -494,8 +494,9 @@ class SearchService {
 
   Future<void> _waitForSearchSlot() async {
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    final watermark =
-        isAndroid ? _androidSpiderWatermark : _desktopSpiderWatermark;
+    final watermark = isAndroid
+        ? _androidSpiderWatermark
+        : _desktopSpiderWatermark;
     final deadline = DateTime.now().add(searchSlotMaxWait);
     while (sourceService.activeSearchCount >= watermark) {
       if (DateTime.now().isAfter(deadline)) return;

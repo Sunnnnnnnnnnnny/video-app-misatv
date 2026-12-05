@@ -588,9 +588,7 @@ Future<void> _importLocalPyFiles(BuildContext context) async {
 
     final target = await showPyImportTargetDialog(
       context,
-      profiles: [
-        for (final profile in app.profiles) profile,
-      ],
+      profiles: [for (final profile in app.profiles) profile],
       initialProfileId: app.activeProfile?.id,
       suggestedName: sites.length == 1
           ? sites.first['name'].toString()

@@ -1926,8 +1926,7 @@ class _DetailPageState extends State<DetailPage> {
                               titleOverride: _displayNameOf(detail),
                               showPlay: !folderOnly,
                               fallbackCover: widget.item.cleanPic,
-                              fallbackCoverHeaders:
-                                  widget.item.picHeaders,
+                              fallbackCoverHeaders: widget.item.picHeaders,
                               introText: introText,
                               introFromDouban: detail.des.trim().isEmpty,
                               onExpandIntro: () => _showFullIntro(
@@ -1942,9 +1941,7 @@ class _DetailPageState extends State<DetailPage> {
                                           widget.item.cleanPic);
                                 final isDouban = isDoubanImageUrl(raw);
                                 _openCover(
-                                  isDouban
-                                      ? doubanImageDisplayUrl(raw)
-                                      : raw,
+                                  isDouban ? doubanImageDisplayUrl(raw) : raw,
                                   isDouban
                                       ? const <String, String>{}
                                       : (detail.cleanPic.isNotEmpty
@@ -1979,8 +1976,7 @@ class _DetailPageState extends State<DetailPage> {
                               ),
                               borderRadius: 24,
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
@@ -1992,16 +1988,12 @@ class _DetailPageState extends State<DetailPage> {
                                       if (detail.flags.length > 1)
                                         Text(
                                           '${detail.flags.length} 条线路',
-                                          style: theme
-                                              .textTheme
-                                              .labelSmall
+                                          style: theme.textTheme.labelSmall
                                               ?.copyWith(
                                                 color: theme
                                                     .colorScheme
                                                     .onSurface
-                                                    .withValues(
-                                                      alpha: 0.6,
-                                                    ),
+                                                    .withValues(alpha: 0.6),
                                               ),
                                         ),
                                     ],
@@ -2014,27 +2006,24 @@ class _DetailPageState extends State<DetailPage> {
                                       children: [
                                         for (final folder in folders)
                                           OutlinedButton.icon(
-                                            onPressed: () =>
-                                                openFolderBrowse(
-                                                  context,
-                                                  folder,
-                                                ),
+                                            onPressed: () => openFolderBrowse(
+                                              context,
+                                              folder,
+                                            ),
                                             icon: const Icon(
                                               Icons.folder_rounded,
                                               size: 18,
                                             ),
                                             label: ConstrainedBox(
-                                              constraints:
-                                                  const BoxConstraints(
-                                                    maxWidth: 240,
-                                                  ),
+                                              constraints: const BoxConstraints(
+                                                maxWidth: 240,
+                                              ),
                                               child: Text(
                                                 folder.name.trim().isEmpty
                                                     ? '未命名目录'
                                                     : folder.name,
                                                 maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                           ),
@@ -2044,19 +2033,16 @@ class _DetailPageState extends State<DetailPage> {
                                   if (detail.flags.isNotEmpty) ...[
                                     const SizedBox(height: 12),
                                     ScrollConfiguration(
-                                      behavior:
-                                          const MouseDragScrollBehavior(),
+                                      behavior: const MouseDragScrollBehavior(),
                                       child: SingleChildScrollView(
                                         scrollDirection: Axis.horizontal,
                                         child: Row(
                                           children: [
-                                            for (final flag
-                                                in detail.flags)
+                                            for (final flag in detail.flags)
                                               Padding(
-                                                padding:
-                                                    const EdgeInsets.only(
-                                                      right: 8,
-                                                    ),
+                                                padding: const EdgeInsets.only(
+                                                  right: 8,
+                                                ),
                                                 child: ChoiceChip(
                                                   label: Row(
                                                     mainAxisSize:
@@ -2078,8 +2064,7 @@ class _DetailPageState extends State<DetailPage> {
                                                               .colorScheme
                                                               .onSurface
                                                               .withValues(
-                                                                alpha:
-                                                                    0.5,
+                                                                alpha: 0.5,
                                                               ),
                                                         ),
                                                       ],
@@ -2087,15 +2072,11 @@ class _DetailPageState extends State<DetailPage> {
                                                   ),
                                                   selected:
                                                       (_flag ??
-                                                          detail
-                                                              .flags
-                                                              .first) ==
+                                                          detail.flags.first) ==
                                                       flag,
-                                                  onSelected: (_) =>
-                                                      setState(
-                                                        () =>
-                                                            _flag = flag,
-                                                      ),
+                                                  onSelected: (_) => setState(
+                                                    () => _flag = flag,
+                                                  ),
                                                 ),
                                               ),
                                           ],
@@ -2110,8 +2091,7 @@ class _DetailPageState extends State<DetailPage> {
                                       currentIndex: history?.flag == _flag
                                           ? history?.episodeIndex
                                           : null,
-                                      onTap: (index) =>
-                                          _playEpisode(index),
+                                      onTap: (index) => _playEpisode(index),
                                     ),
                                   ],
                                   if (!folderOnly &&
@@ -2123,23 +2103,18 @@ class _DetailPageState extends State<DetailPage> {
                                         Expanded(
                                           child: Text(
                                             '该源没有可播剧集，换一个源试试',
-                                            style: theme
-                                                .textTheme
-                                                .bodySmall
+                                            style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                                   color: theme
                                                       .colorScheme
                                                       .onSurface
-                                                      .withValues(
-                                                        alpha: 0.55,
-                                                      ),
+                                                      .withValues(alpha: 0.55),
                                                 ),
                                           ),
                                         ),
                                         TextButton.icon(
-                                          onPressed: () => _search(
-                                            _displayNameOf(detail),
-                                          ),
+                                          onPressed: () =>
+                                              _search(_displayNameOf(detail)),
                                           icon: const Icon(
                                             Icons.search_rounded,
                                             size: 18,
@@ -2162,15 +2137,12 @@ class _DetailPageState extends State<DetailPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-if (twoPane)
+                                  if (twoPane)
                                     Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          flex: 5,
-                                          child: headerSection,
-                                        ),
+                                        Expanded(flex: 5, child: headerSection),
                                         const SizedBox(width: 24),
                                         Expanded(
                                           flex: 7,

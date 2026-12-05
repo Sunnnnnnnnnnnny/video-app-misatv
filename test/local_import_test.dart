@@ -248,9 +248,7 @@ void main() {
     });
 
     test('带注释和尾逗号的宽容 JSON 配置仍可识别', () {
-      final root = Directory.systemTemp.createTempSync(
-        'juju-find-lenient-',
-      );
+      final root = Directory.systemTemp.createTempSync('juju-find-lenient-');
       try {
         final config = File(p.join(root.path, 'config.txt'))
           ..writeAsStringSync('''{

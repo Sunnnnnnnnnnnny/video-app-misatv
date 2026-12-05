@@ -224,12 +224,7 @@ class ConfigParser {
     }
     final sitesRaw = root['sites'];
     final hasConfigKeys = root.keys.any(
-      (k) => const {
-        'parses',
-        'spider',
-        'wallpaper',
-        'danmaku',
-      }.contains(k),
+      (k) => const {'parses', 'spider', 'wallpaper', 'danmaku'}.contains(k),
     );
     if (sitesRaw is! List && !hasConfigKeys) {
       throw const FormatException('返回的 JSON 不是 TVBox 订阅配置（没有 sites）');
@@ -601,9 +596,8 @@ class ConfigParser {
     final t = text.trim();
     if (!t.startsWith('{')) return false;
     final head = t.length > 4096 ? t.substring(0, 4096) : t;
-    return RegExp(
-      r'"(sites|urls|spider|parses|wallpaper|danmaku)"\s*:',
-    ).hasMatch(head);
+    return RegExp(r'"(sites|urls|spider|parses|wallpaper|danmaku)"\s*:')
+        .hasMatch(head);
   }
 
   /// 正文是否像订阅 JSON（对象或数组）。

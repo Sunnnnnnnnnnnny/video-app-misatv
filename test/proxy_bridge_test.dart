@@ -30,7 +30,10 @@ void main() {
       ),
     );
 
-    Future<String> connectAndEcho(String payload, {bool abruptClose = false}) async {
+    Future<String> connectAndEcho(
+      String payload, {
+      bool abruptClose = false,
+    }) async {
       final socket = await Socket.connect(
         InternetAddress.loopbackIPv4,
         bridge.port,

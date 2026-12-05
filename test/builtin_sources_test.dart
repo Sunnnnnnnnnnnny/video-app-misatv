@@ -205,7 +205,10 @@ void main() {
       final http = _FakeHttp(_responsesForImport());
       final app = await _newApp(http);
       await importDefaultSources(app.profiles, app.importFromUrl);
-      final second = await importDefaultSources(app.profiles, app.importFromUrl);
+      final second = await importDefaultSources(
+        app.profiles,
+        app.importFromUrl,
+      );
 
       expect(second.total, 17);
       expect(second.imported, 0);
@@ -236,8 +239,16 @@ void main() {
       final app = await _newApp(http);
       final builtinUrl = _builtinSourcesFromFile().first['url'] as String;
       app.profiles = [
-        _profile(id: 'live-guovin', name: 'Guovin 直播', url: kLegacyLiveUrls.first),
-        _profile(id: 'empty-unknown', name: '空订阅', url: 'https://example.com/empty.json'),
+        _profile(
+          id: 'live-guovin',
+          name: 'Guovin 直播',
+          url: kLegacyLiveUrls.first,
+        ),
+        _profile(
+          id: 'empty-unknown',
+          name: '空订阅',
+          url: 'https://example.com/empty.json',
+        ),
         _profile(
           id: 'mixed-fantaiying',
           name: '饭太硬',
@@ -266,13 +277,16 @@ void main() {
 
       expect(removed, 2);
       final remaining = app.profiles.map((p) => p.id).toList();
-      expect(remaining, containsAll([
-        'mixed-fantaiying',
-        'lazy-depot-child',
-        'builtin-zero',
-        'local-empty',
-        'tombstoned',
-      ]));
+      expect(
+        remaining,
+        containsAll([
+          'mixed-fantaiying',
+          'lazy-depot-child',
+          'builtin-zero',
+          'local-empty',
+          'tombstoned',
+        ]),
+      );
       expect(remaining, isNot(contains('live-guovin')));
       expect(remaining, isNot(contains('empty-unknown')));
       // 激活档案被删后回落到第一个剩余点播档案。

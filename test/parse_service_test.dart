@@ -141,29 +141,23 @@ void main() {
     final http = AppHttp();
     final service = ParseService(http);
     try {
-      final hit = await service.resolve(
-        [
-          ParseBean(
-            name: 'bad',
-            url: 'http://127.0.0.1:${server.port}/bad',
-            type: 1,
-          ),
-        ],
-        'https://a.test/play/1',
-      );
+      final hit = await service.resolve([
+        ParseBean(
+          name: 'bad',
+          url: 'http://127.0.0.1:${server.port}/bad',
+          type: 1,
+        ),
+      ], 'https://a.test/play/1');
       expect(hit, isNull);
       expect(service.lastError, contains('bad'));
 
-      final empty = await service.resolve(
-        [
-          ParseBean(
-            name: 'empty',
-            url: 'http://127.0.0.1:${server.port}/empty',
-            type: 1,
-          ),
-        ],
-        'https://a.test/play/1',
-      );
+      final empty = await service.resolve([
+        ParseBean(
+          name: 'empty',
+          url: 'http://127.0.0.1:${server.port}/empty',
+          type: 1,
+        ),
+      ], 'https://a.test/play/1');
       expect(empty, isNull);
       expect(service.lastError, contains('未返回可用地址'));
     } finally {
