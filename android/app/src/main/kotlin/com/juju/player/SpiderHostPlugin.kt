@@ -138,7 +138,10 @@ class SpiderHostPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
                 "loadNative" -> {
                     val path = call.argument<String>("path") ?: ""
-                    result.success(loadNative(path))
+                    // System.load 会做 dlopen + JNI 注册，不能占平台主线程
+                    // （其它耗时调用 loadSpider / invoke / syncDrive 都已走
+                    // runAsync；loadNative 是最后一个例外）。
+                    runAsync(result) { loadNative(path) }
                 }
                 "syncDrive" -> {
                     val cookies = mutableMapOf<String, String>()
