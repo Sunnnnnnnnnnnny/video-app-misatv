@@ -173,7 +173,16 @@ Future<void> _bootstrap(
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
   await state.init();
   // Fork：首次启动自动导入内置源（没有任何订阅档案时才执行，失败不阻塞启动）。
-  unawaited(ensureBuiltinSources(state));
+  // 错峰：首帧渲染完再延迟 2 秒启动，避免 17 条源的网络探测 + JSON 解析
+  // 与窗口创建、首屏渲染抢主线程；首启三路并发是安卓随机闪退/ANR 的
+  // 主因之一（上游 #44 同款问题）。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 2), () async {
+        await ensureBuiltinSources(state);
+      }),
+    );
+  });
   // 沉浸界面点海报时跳哪个详情页：全功能版用完整的 DetailPage，
   // TV 版让入口传入 installTvDetailOpener（见 ui/detail_tv.dart）。
   //

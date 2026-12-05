@@ -127,13 +127,24 @@ Future<void> ensureBuiltinSources(AppState state) async {
   final importable = BuiltinSources.importableTvbox(entries);
   var ok = 0;
   var failed = 0;
-  for (final entry in importable) {
-    try {
-      await state.importFromUrl(entry.url, name: entry.name);
-      ok++;
-    } catch (e) {
-      failed++;
-      AppLog.w('builtin', '内置源导入失败 ${entry.name} ${entry.url}', e);
+  // 分批导入：每批 4 条，批间歇 300ms，让主线程有喘息机会。
+  // 17 条连续网络探测 + 主 isolate JSON 解析会把主线程占满，低内存手机
+  // 上很容易 ANR / 被系统杀掉（上游 #44 同款问题）；每条单独 try/catch，
+  // 单条失败不影响其余。
+  const batchSize = 4;
+  for (var start = 0; start < importable.length; start += batchSize) {
+    final end = (start + batchSize).clamp(0, importable.length);
+    for (final entry in importable.sublist(start, end)) {
+      try {
+        await state.importFromUrl(entry.url, name: entry.name);
+        ok++;
+      } catch (e) {
+        failed++;
+        AppLog.w('builtin', '内置源导入失败 ${entry.name} ${entry.url}', e);
+      }
+    }
+    if (end < importable.length) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     }
   }
   AppLog.i(

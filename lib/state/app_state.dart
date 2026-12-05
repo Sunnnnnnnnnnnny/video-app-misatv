@@ -1983,21 +1983,30 @@ class AppState extends ChangeNotifier {
     unawaited(_autoRefreshIfDue());
     unawaited(_warmUpJarSites());
     // Fork：内置源自动更新（每 6 小时节流，开关在设置 → 内置源）。
+    // 错峰 60 秒再快照档案：等首启导入跑完，刚导入的订阅自带
+    // lastRefreshAt=now，6 小时节流会自然跳过，避免首启导入 + 刷新
+    // 双倍负载；快照在执行时现取，不取启动瞬间（那时还是空的）。
     unawaited(
-      BuiltinSourceUpdater.instance.maybeUpdate(
-        enabled: store.builtinSourceAutoUpdate,
-        profiles: profiles
-            .map(
-              (p) => BuiltinProfileRef(
-                id: p.id,
-                url: p.url,
-                lastRefreshAt: p.lastRefreshAt,
-              ),
-            )
-            .toList(),
-        refresh: refreshProfile,
-        importMirror: importFromUrl,
-      ),
+      Future<void>.delayed(const Duration(seconds: 60), () async {
+        try {
+          await BuiltinSourceUpdater.instance.maybeUpdate(
+            enabled: store.builtinSourceAutoUpdate,
+            profiles: profiles
+                .map(
+                  (p) => BuiltinProfileRef(
+                    id: p.id,
+                    url: p.url,
+                    lastRefreshAt: p.lastRefreshAt,
+                  ),
+                )
+                .toList(),
+            refresh: refreshProfile,
+            importMirror: importFromUrl,
+          );
+        } catch (e) {
+          AppLog.w('builtin', '内置源自动更新异常（忽略）', e);
+        }
+      }),
     );
   }
 
@@ -2008,24 +2017,37 @@ class AppState extends ChangeNotifier {
   /// 首屏卡顿。运行时没装时整段跳过（`jarReady == false`），不静默下载运行时。
   Future<void> _warmUpJarSites() async {
     if (!jarReady) return;
-    // 先等一会儿：启动瞬间有窗口创建、配置解析、封面加载等更急的事要做。
-    await Future<void>.delayed(const Duration(seconds: 3));
-    final sites = usableSites.where((s) => s.isJarSpider).toList();
-    if (sites.isEmpty) return;
-    // 最多预热 kWarmUpLimit 个：避免订阅里十几个 JAR 源时把启动后的几分钟
-    // 全用来开 JVM。排序用健康度（近期失败的往后）。
-    final plan = buildWarmUpPlan(
-      sites: sites,
-      runtimeReady: jarReady,
-      weightOf: (site) =>
-          searchService.breaker.failureCount(SearchService.healthKeyOf(site)),
-    );
-    for (final item in plan) {
-      final ok = await sourceService.jar.warmUpSite(
-        item.site,
+    // Fork：安卓上启动后 30 秒再预热（原 3 秒），且只预热 1 个（原 3 个）。
+    // JAR 预热要起 JVM，首启导入 + 刷新 + 预热三路并发是随机闪退/ANR 的
+    // 主因之一（上游 #44 同款问题），低内存手机上 JVM 冷启动很容易被
+    // 系统杀掉；预热只是加速，失败绝不能影响正常使用。
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    await Future<void>.delayed(Duration(seconds: isAndroid ? 30 : 3));
+    try {
+      final sites = usableSites.where((s) => s.isJarSpider).toList();
+      if (sites.isEmpty) return;
+      // 最多预热 limit 个：避免订阅里十几个 JAR 源时把启动后的几分钟
+      // 全用来开 JVM。排序用健康度（近期失败的往后）。
+      final plan = buildWarmUpPlan(
+        sites: sites,
         runtimeReady: jarReady,
+        weightOf: (site) =>
+            searchService.breaker.failureCount(SearchService.healthKeyOf(site)),
+        limit: isAndroid ? 1 : kWarmUpLimit,
       );
-      AppLog.i('jar', '启动预热 ${item.site.key} → ${ok ? '完成' : '跳过'}');
+      for (final item in plan) {
+        try {
+          final ok = await sourceService.jar.warmUpSite(
+            item.site,
+            runtimeReady: jarReady,
+          );
+          AppLog.i('jar', '启动预热 ${item.site.key} → ${ok ? '完成' : '跳过'}');
+        } catch (e) {
+          AppLog.w('jar', '启动预热失败 ${item.site.key}（忽略）', e);
+        }
+      }
+    } catch (e) {
+      AppLog.w('jar', '启动预热异常（忽略）', e);
     }
   }
 
