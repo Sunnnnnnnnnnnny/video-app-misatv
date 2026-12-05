@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
 import '../../services/jar_spider/spider_failure.dart';
@@ -533,8 +534,10 @@ class _HomePageState extends State<HomePage> {
         final columns = app.homeColumns;
         final gridPadding = isNarrow ? 18.0 : 28.0;
         const gridSpacing = 14.0;
-        var maxExtent = 188.0;
-        var mainExtent = 292.0;
+        // 平板：自动模式下卡片收窄，多排几列（用户手动固定列数时不受影响）。
+        final tablet = Responsive.isTabletContext(context);
+        var maxExtent = Responsive.homePosterMaxExtent(tablet: tablet);
+        var mainExtent = maxExtent * 292 / 188;
         final SliverGridDelegate gridDelegate;
         if (columns >= 2) {
           final gridWidth = maxContent - gridPadding * 2;
@@ -551,6 +554,7 @@ class _HomePageState extends State<HomePage> {
         } else {
           if (!kIsWeb &&
               defaultTargetPlatform == TargetPlatform.android &&
+              !tablet &&
               MediaQuery.orientationOf(context) == Orientation.portrait) {
             // 安卓手机竖屏：自动模式下至少排 3 个封面，避免一行只有两张、
             // 封面巨大且首屏只能看到两三部片。

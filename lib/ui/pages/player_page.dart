@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../app.dart';
 import '../../core/app_variant.dart';
+import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import 'player/chrome_auto_hide.dart';
 import '../../core/logging/app_log.dart';
@@ -3662,6 +3663,8 @@ class _PlayerPageState extends State<PlayerPage>
     if (_mini) return _miniBottomBar(context);
     final total = _duration.inMilliseconds <= 0 ? 1 : _duration.inMilliseconds;
     final value = _position.inMilliseconds.clamp(0, total).toDouble();
+    // 平板 / 横屏大宽：文字按钮加大点击目标（图标与字号同步放大）。
+    final tablet = Responsive.isTabletContext(context);
     return Positioned(
       left: 0,
       right: 0,
@@ -3882,6 +3885,7 @@ class _PlayerPageState extends State<PlayerPage>
                                       active: _danmakuEnabled,
                                       onTap: _toggleDanmaku,
                                       compact: compact,
+                                      largeTargets: tablet,
                                       onLongPress: _showDanmakuPanel,
                                     ),
                                   ),
@@ -3892,6 +3896,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     active: _subtitleStatus.isNotEmpty,
                                     onTap: _showSubtitlePanel,
                                     compact: compact,
+                                      largeTargets: tablet,
                                   ),
                                 // 多音轨的视频直接给入口，不用再进「播放设置」里翻。
                                 if (_mdkEnabled &&
@@ -3902,6 +3907,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     label: '音轨',
                                     onTap: _showAudioTracks,
                                     compact: compact,
+                                      largeTargets: tablet,
                                   ),
                                 if (_app.watchParty.active)
                                   _barAction(
@@ -3910,6 +3916,7 @@ class _PlayerPageState extends State<PlayerPage>
                                     active: true,
                                     onTap: _showPartyPanel,
                                     compact: compact,
+                                      largeTargets: tablet,
                                   ),
                                 if (!_live && _isMobile) ...[
                                   Tooltip(
@@ -3924,6 +3931,7 @@ class _PlayerPageState extends State<PlayerPage>
                                       active: _skipIntro > 0,
                                       onTap: _markSkipIntroFromCurrent,
                                       compact: compact,
+                                      largeTargets: tablet,
                                       onLongPress: _showSkipSettings,
                                     ),
                                   ),
@@ -3939,6 +3947,7 @@ class _PlayerPageState extends State<PlayerPage>
                                       active: _skipOutro > 0,
                                       onTap: _markSkipOutroFromCurrent,
                                       compact: compact,
+                                      largeTargets: tablet,
                                       onLongPress: _showSkipSettings,
                                     ),
                                   ),
@@ -3951,6 +3960,7 @@ class _PlayerPageState extends State<PlayerPage>
                                       active: _skipIntro > 0 || _skipOutro > 0,
                                       onTap: _showSkipSettings,
                                       compact: compact,
+                                      largeTargets: tablet,
                                     ),
                                   ),
                                 _barAction(
@@ -3959,6 +3969,7 @@ class _PlayerPageState extends State<PlayerPage>
                                   active: _detailsVisible,
                                   onTap: _toggleDetails,
                                   compact: compact,
+                                      largeTargets: tablet,
                                   onLongPress: _showDetailsSettings,
                                 ),
                                 IconButton(
@@ -4110,6 +4121,8 @@ class _PlayerPageState extends State<PlayerPage>
     VoidCallback? onLongPress,
     bool active = false,
     bool compact = false,
+    // 平板 / 横屏大宽：加大点击目标（图标与字号同步放大）。
+    bool largeTargets = false,
   }) {
     final color = active ? Colors.white : Colors.white70;
     return InkWell(
@@ -4117,11 +4130,14 @@ class _PlayerPageState extends State<PlayerPage>
       onTap: onTap,
       onLongPress: onLongPress,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 8,
+          vertical: largeTargets ? 12 : 8,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: color, size: 18),
+            Icon(icon, color: color, size: largeTargets ? 20 : 18),
             if (!compact) ...[
               const SizedBox(width: 4),
               // 「片头 12:34」这类动态文案会变长：不截断会在窄屏把整排按钮
@@ -4131,7 +4147,10 @@ class _PlayerPageState extends State<PlayerPage>
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontSize: 12),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: largeTargets ? 13 : 12,
+                  ),
                 ),
               ),
             ],

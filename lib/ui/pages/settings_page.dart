@@ -14,6 +14,7 @@ import '../../core/net/proxy_config.dart';
 import '../../core/net/proxy_runtime.dart';
 import '../../core/platform/player_window.dart';
 import '../../core/platform/window_service.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/dav.dart';
 import '../../models/player_fit.dart';
 import '../../models/site_config.dart';
@@ -355,9 +356,13 @@ class SettingsPageState extends State<SettingsPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 760;
+        // 平板：居中内容放宽（手机仍为 1000dp）。
+        final tablet = Responsive.isTabletContext(context);
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: BoxConstraints(
+              maxWidth: Responsive.settingsMaxWidth(tablet: tablet),
+            ),
             child: ListView(
               controller: _scroll,
               padding: EdgeInsets.fromLTRB(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app.dart';
+import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import '../../core/platform/window_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -1914,6 +1915,243 @@ class _DetailPageState extends State<DetailPage> {
                                 folders.isNotEmpty &&
                                 episodes.isEmpty &&
                                 detail.flags.isEmpty;
+                            final tablet = Responsive.isTabletContext(context);
+                            final twoPane = tablet && !narrow;
+                            final headerSection = _DetailHeader(
+                              detail: detail,
+                              douban: douban,
+                              narrow: narrow,
+                              // JAR 源详情偶尔缺标题 / 海报：用列表项兜底。
+                              fallbackTitle: widget.item.name,
+                              titleOverride: _displayNameOf(detail),
+                              showPlay: !folderOnly,
+                              fallbackCover: widget.item.cleanPic,
+                              fallbackCoverHeaders:
+                                  widget.item.picHeaders,
+                              introText: introText,
+                              introFromDouban: detail.des.trim().isEmpty,
+                              onExpandIntro: () => _showFullIntro(
+                                _displayNameOf(detail),
+                                introText,
+                                fromDouban: detail.des.trim().isEmpty,
+                              ),
+                              onOpenCover: () {
+                                final raw = detail.cleanPic.isNotEmpty
+                                    ? detail.cleanPic
+                                    : (douban?.coverUrl ??
+                                          widget.item.cleanPic);
+                                final isDouban = isDoubanImageUrl(raw);
+                                _openCover(
+                                  isDouban
+                                      ? doubanImageDisplayUrl(raw)
+                                      : raw,
+                                  isDouban
+                                      ? const <String, String>{}
+                                      : (detail.cleanPic.isNotEmpty
+                                            ? detail.picHeaders
+                                            : widget.item.picHeaders),
+                                );
+                              },
+                              onPlay: () {
+                                final index =
+                                    history != null &&
+                                        history.episodeIndex >= 0 &&
+                                        history.episodeIndex <
+                                            detail
+                                                .episodeList(_flag ?? '')
+                                                .length
+                                    ? history.episodeIndex
+                                    : 0;
+                                _playEpisode(
+                                  index,
+                                  startMs: history?.positionMs ?? 0,
+                                );
+                              },
+                              playLabel: history != null ? '继续播放' : '播放',
+                              progress: history?.progress ?? 0,
+                            );
+                            final episodeSection = GlassPanel(
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                16,
+                                18,
+                                18,
+                              ),
+                              borderRadius: 24,
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        folderOnly ? '网盘目录' : '选集',
+                                        style: theme.textTheme.titleLarge,
+                                      ),
+                                      const Spacer(),
+                                      if (detail.flags.length > 1)
+                                        Text(
+                                          '${detail.flags.length} 条线路',
+                                          style: theme
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurface
+                                                    .withValues(
+                                                      alpha: 0.6,
+                                                    ),
+                                              ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (folders.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final folder in folders)
+                                          OutlinedButton.icon(
+                                            onPressed: () =>
+                                                openFolderBrowse(
+                                                  context,
+                                                  folder,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.folder_rounded,
+                                              size: 18,
+                                            ),
+                                            label: ConstrainedBox(
+                                              constraints:
+                                                  const BoxConstraints(
+                                                    maxWidth: 240,
+                                                  ),
+                                              child: Text(
+                                                folder.name.trim().isEmpty
+                                                    ? '未命名目录'
+                                                    : folder.name,
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                  if (detail.flags.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    ScrollConfiguration(
+                                      behavior:
+                                          const MouseDragScrollBehavior(),
+                                      child: SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: Row(
+                                          children: [
+                                            for (final flag
+                                                in detail.flags)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.only(
+                                                      right: 8,
+                                                    ),
+                                                child: ChoiceChip(
+                                                  label: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Text(flag),
+                                                      if (_needsLogin(
+                                                        app,
+                                                        flag,
+                                                      )) ...[
+                                                        const SizedBox(
+                                                          width: 4,
+                                                        ),
+                                                        Icon(
+                                                          Icons
+                                                              .lock_outline_rounded,
+                                                          size: 14,
+                                                          color: theme
+                                                              .colorScheme
+                                                              .onSurface
+                                                              .withValues(
+                                                                alpha:
+                                                                    0.5,
+                                                              ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                  selected:
+                                                      (_flag ??
+                                                          detail
+                                                              .flags
+                                                              .first) ==
+                                                      flag,
+                                                  onSelected: (_) =>
+                                                      setState(
+                                                        () =>
+                                                            _flag = flag,
+                                                      ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (!folderOnly) ...[
+                                    const SizedBox(height: 14),
+                                    _EpisodeGrid(
+                                      episodes: episodes,
+                                      currentIndex: history?.flag == _flag
+                                          ? history?.episodeIndex
+                                          : null,
+                                      onTap: (index) =>
+                                          _playEpisode(index),
+                                    ),
+                                  ],
+                                  if (!folderOnly &&
+                                      (detail.flags.isEmpty ||
+                                          episodes.isEmpty)) ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '该源没有可播剧集，换一个源试试',
+                                            style: theme
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface
+                                                      .withValues(
+                                                        alpha: 0.55,
+                                                      ),
+                                                ),
+                                          ),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: () => _search(
+                                            _displayNameOf(detail),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.search_rounded,
+                                            size: 18,
+                                          ),
+                                          label: const Text('进入聚合搜索'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
                             return SingleChildScrollView(
                               padding: EdgeInsets.fromLTRB(
                                 narrow ? 18 : 32,
@@ -1924,242 +2162,27 @@ class _DetailPageState extends State<DetailPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _DetailHeader(
-                                    detail: detail,
-                                    douban: douban,
-                                    narrow: narrow,
-                                    // JAR 源详情偶尔缺标题 / 海报：用列表项兜底。
-                                    fallbackTitle: widget.item.name,
-                                    titleOverride: _displayNameOf(detail),
-                                    showPlay: !folderOnly,
-                                    fallbackCover: widget.item.cleanPic,
-                                    fallbackCoverHeaders:
-                                        widget.item.picHeaders,
-                                    introText: introText,
-                                    introFromDouban: detail.des.trim().isEmpty,
-                                    onExpandIntro: () => _showFullIntro(
-                                      _displayNameOf(detail),
-                                      introText,
-                                      fromDouban: detail.des.trim().isEmpty,
-                                    ),
-                                    onOpenCover: () {
-                                      final raw = detail.cleanPic.isNotEmpty
-                                          ? detail.cleanPic
-                                          : (douban?.coverUrl ??
-                                                widget.item.cleanPic);
-                                      final isDouban = isDoubanImageUrl(raw);
-                                      _openCover(
-                                        isDouban
-                                            ? doubanImageDisplayUrl(raw)
-                                            : raw,
-                                        isDouban
-                                            ? const <String, String>{}
-                                            : (detail.cleanPic.isNotEmpty
-                                                  ? detail.picHeaders
-                                                  : widget.item.picHeaders),
-                                      );
-                                    },
-                                    onPlay: () {
-                                      final index =
-                                          history != null &&
-                                              history.episodeIndex >= 0 &&
-                                              history.episodeIndex <
-                                                  detail
-                                                      .episodeList(_flag ?? '')
-                                                      .length
-                                          ? history.episodeIndex
-                                          : 0;
-                                      _playEpisode(
-                                        index,
-                                        startMs: history?.positionMs ?? 0,
-                                      );
-                                    },
-                                    playLabel: history != null ? '继续播放' : '播放',
-                                    progress: history?.progress ?? 0,
-                                  ),
-                                  const SizedBox(height: 22),
-                                  GlassPanel(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      18,
-                                      16,
-                                      18,
-                                      18,
-                                    ),
-                                    borderRadius: 24,
-                                    child: Column(
+if (twoPane)
+                                    Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              folderOnly ? '网盘目录' : '选集',
-                                              style: theme.textTheme.titleLarge,
-                                            ),
-                                            const Spacer(),
-                                            if (detail.flags.length > 1)
-                                              Text(
-                                                '${detail.flags.length} 条线路',
-                                                style: theme
-                                                    .textTheme
-                                                    .labelSmall
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurface
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                                    ),
-                                              ),
-                                          ],
+                                        Expanded(
+                                          flex: 5,
+                                          child: headerSection,
                                         ),
-                                        if (folders.isNotEmpty) ...[
-                                          const SizedBox(height: 12),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            children: [
-                                              for (final folder in folders)
-                                                OutlinedButton.icon(
-                                                  onPressed: () =>
-                                                      openFolderBrowse(
-                                                        context,
-                                                        folder,
-                                                      ),
-                                                  icon: const Icon(
-                                                    Icons.folder_rounded,
-                                                    size: 18,
-                                                  ),
-                                                  label: ConstrainedBox(
-                                                    constraints:
-                                                        const BoxConstraints(
-                                                          maxWidth: 240,
-                                                        ),
-                                                    child: Text(
-                                                      folder.name.trim().isEmpty
-                                                          ? '未命名目录'
-                                                          : folder.name,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ],
-                                        if (detail.flags.isNotEmpty) ...[
-                                          const SizedBox(height: 12),
-                                          ScrollConfiguration(
-                                            behavior:
-                                                const MouseDragScrollBehavior(),
-                                            child: SingleChildScrollView(
-                                              scrollDirection: Axis.horizontal,
-                                              child: Row(
-                                                children: [
-                                                  for (final flag
-                                                      in detail.flags)
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                            right: 8,
-                                                          ),
-                                                      child: ChoiceChip(
-                                                        label: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Text(flag),
-                                                            if (_needsLogin(
-                                                              app,
-                                                              flag,
-                                                            )) ...[
-                                                              const SizedBox(
-                                                                width: 4,
-                                                              ),
-                                                              Icon(
-                                                                Icons
-                                                                    .lock_outline_rounded,
-                                                                size: 14,
-                                                                color: theme
-                                                                    .colorScheme
-                                                                    .onSurface
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.5,
-                                                                    ),
-                                                              ),
-                                                            ],
-                                                          ],
-                                                        ),
-                                                        selected:
-                                                            (_flag ??
-                                                                detail
-                                                                    .flags
-                                                                    .first) ==
-                                                            flag,
-                                                        onSelected: (_) =>
-                                                            setState(
-                                                              () =>
-                                                                  _flag = flag,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                        if (!folderOnly) ...[
-                                          const SizedBox(height: 14),
-                                          _EpisodeGrid(
-                                            episodes: episodes,
-                                            currentIndex: history?.flag == _flag
-                                                ? history?.episodeIndex
-                                                : null,
-                                            onTap: (index) =>
-                                                _playEpisode(index),
-                                          ),
-                                        ],
-                                        if (!folderOnly &&
-                                            (detail.flags.isEmpty ||
-                                                episodes.isEmpty)) ...[
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  '该源没有可播剧集，换一个源试试',
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        color: theme
-                                                            .colorScheme
-                                                            .onSurface
-                                                            .withValues(
-                                                              alpha: 0.55,
-                                                            ),
-                                                      ),
-                                                ),
-                                              ),
-                                              TextButton.icon(
-                                                onPressed: () => _search(
-                                                  _displayNameOf(detail),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.search_rounded,
-                                                  size: 18,
-                                                ),
-                                                label: const Text('进入聚合搜索'),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                                        const SizedBox(width: 24),
+                                        Expanded(
+                                          flex: 7,
+                                          child: episodeSection,
+                                        ),
                                       ],
-                                    ),
-                                  ),
+                                    )
+                                  else ...[
+                                    headerSection,
+                                    const SizedBox(height: 22),
+                                    episodeSection,
+                                  ],
                                   if (cast.isNotEmpty) ...[
                                     const SizedBox(height: 22),
                                     GlassPanel(
