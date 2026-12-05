@@ -31,6 +31,11 @@ class JarSpiderService {
   Future<List<VodItem>> search(SourceBean site, String keyword) async =>
       const [];
 
+  /// Web 版没有 serve host：没有正在跑的搜索调用可取消、可计数。
+  int get activeSearchCount => 0;
+
+  Future<void> cancelSiteSearch(String siteKey) async {}
+
   Future<PlayResult?> play(
     SourceBean site,
     String flag,

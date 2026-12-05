@@ -392,6 +392,45 @@ class SearchProgress {
   /// 搜索页实际应展示的全部结果；旧快照没有 [allItems] 时回退到 [items]。
   List<VodItem> get aggregatedItems => allItems ?? items;
 
+  /// 按内容过滤生成展示用的快照：items / allItems / sourceItems 都过滤，
+  /// 各源计数按过滤后的 sourceItems 重算，保证「全部」计数等于各分类
+  /// 计数之和（以前 perSource 沿用过滤前的计数，内容过滤开启时两者对不上，
+  /// 上游 #46 同款问题）。
+  SearchProgress filteredByContent(bool Function(VodItem item) keep) {
+    final filteredItems = items.where(keep).toList();
+    final filteredAll = aggregatedItems.where(keep).toList();
+    final filteredSources = <String, List<VodItem>>{
+      for (final entry in sourceItems.entries)
+        entry.key: entry.value.where(keep).toList(),
+    };
+    final filteredPerSource = <SearchPerSource>[
+      for (final source in perSource)
+        SearchPerSource(
+          key: source.key,
+          name: source.name,
+          status:
+              (filteredSources[source.key]?.isEmpty ?? true) &&
+                  source.status == 'ok'
+              ? 'empty'
+              : source.status,
+          count: filteredSources[source.key]?.length ?? source.count,
+          error: source.error,
+          ms: source.ms,
+        ),
+    ];
+    return SearchProgress(
+      items: filteredItems,
+      allItems: filteredAll,
+      perSource: filteredPerSource,
+      sourceItems: filteredSources,
+      done: done,
+      total: total,
+      finished: finished,
+      timedOut: timedOut,
+      filterSummary: filterSummary,
+    );
+  }
+
   /// 结构化搜索语法的生效摘要（如 `2024 · 电影`）；空串表示没有过滤条件。
   final String filterSummary;
 }

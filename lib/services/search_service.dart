@@ -17,8 +17,13 @@ class SearchService {
     this.sourceService, {
     SourceCircuitBreaker? breaker,
     this.roundBudget = _defaultRoundBudget,
+    this.searchSlotMaxWait = _defaultSearchSlotMaxWait,
   }) : breaker = breaker ?? SourceCircuitBreaker();
   final SourceService sourceService;
+
+  /// JAR 搜索占位的最长等待（见 [_waitForSearchSlot]）。
+  static const _defaultSearchSlotMaxWait = Duration(seconds: 4);
+  final Duration searchSlotMaxWait;
 
   /// 源健康度：连续失败按阶梯冷却，成功一次自愈。
   final SourceCircuitBreaker breaker;
@@ -263,6 +268,9 @@ class SearchService {
               ? (site.timeout + 15).clamp(20, 45)
               : site.timeout + 3;
           try {
+            // 内存水位：JAR 搜索同时拉起太多 JVM host 会触发 LMK；
+            // 在跑的搜索已到水位时先等出空位，而不是无条件再起一只。
+            if (site.isJarSpider) await _waitForSearchSlot();
             // 轮次号放进 Zone：JAR 蜘蛛在排队起 JVM 前会比对当前轮次，
             // 新搜索 / 取消 / 预算到期后旧调用直接退出，不再后台跑几分钟。
             rawItems = await runZoned(
@@ -270,6 +278,12 @@ class SearchService {
               zoneValues: {searchRoundZoneKey: generation},
             ).timeout(Duration(seconds: timeoutSeconds));
           } catch (e) {
+            if (e is TimeoutException && site.isJarSpider && !stale()) {
+              // 超时后底下的蜘蛛调用还会继续跑几分钟：直接杀掉该站点的
+              // serve host 立刻释放（其它站点不受影响）。
+              AppLog.w('search', '源 ${site.key} 搜索超时，取消该源的蜘蛛调用');
+              unawaited(sourceService.cancelSiteSearch(site.key));
+            }
             // 只有真正打到源站失败才计入健康度；本地处理异常不背这个锅。
             // 已过期 / 被取消的搜索也不能写健康度：它可能属于上一轮用户已放弃
             // 的关键词，污染熔断器会让该源在后续正常搜索里被误判为冷却中。
@@ -467,6 +481,26 @@ class SearchService {
       await Future.wait([cmsRun, spiderRun]);
     }());
     return controller.stream;
+  }
+
+  /// 内存水位：安卓上同时跑搜索的 JAR host 超过 [_androidSpiderWatermark]
+  /// 只就等出空位（最多 [searchSlotMaxWait]），避免 JVM 内存尖峰触发 LMK；
+  /// 桌面放宽到 [_desktopSpiderWatermark]。没有现成的系统内存信号时，
+  /// 用「在跑的 JAR 搜索 host 数」当水位信号（见
+  /// `JarSpiderService.activeSearchCount`）。
+  static const _androidSpiderWatermark = 6;
+  static const _desktopSpiderWatermark = 12;
+  static const _slotPollInterval = Duration(milliseconds: 150);
+
+  Future<void> _waitForSearchSlot() async {
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    final watermark =
+        isAndroid ? _androidSpiderWatermark : _desktopSpiderWatermark;
+    final deadline = DateTime.now().add(searchSlotMaxWait);
+    while (sourceService.activeSearchCount >= watermark) {
+      if (DateTime.now().isAfter(deadline)) return;
+      await Future<void>.delayed(_slotPollInterval);
+    }
   }
 
   /// 同档内按健康度排：健康 / 未知（0 次失败）→ 近期单次失败 → 原顺序兜底。

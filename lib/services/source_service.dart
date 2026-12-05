@@ -56,6 +56,13 @@ class SourceService {
   /// 搜索取消 / 时间预算到期：只作废指定的轮次。
   void cancelSearchRound(int round) => jar.cancelSearchRound(round);
 
+  /// 单源搜索超时：立刻结束该站点的 JAR 搜索调用并释放蜘蛛实例。
+  Future<void> cancelSiteSearch(String siteKey) =>
+      jar.cancelSiteSearch(siteKey);
+
+  /// 当前正在跑搜索的 JAR serve host 总数（内存水位信号）。
+  int get activeSearchCount => jar.activeSearchCount;
+
   /// 统一记录一次源调用（类型 / 耗时 / 结果 / 失败堆栈），便于复盘。
   Future<T> _logged<T>(
     String op,

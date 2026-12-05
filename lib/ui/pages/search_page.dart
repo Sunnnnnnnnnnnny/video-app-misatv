@@ -518,25 +518,12 @@ class _SearchPageState extends State<SearchPage> {
         );
   }
 
-  /// 按内容过滤生成展示用的进度快照（合并结果与各源结果都过滤）。
+  /// 按内容过滤生成展示用的进度快照（合并结果与各源结果都过滤，
+  /// 各源计数按过滤后重算，见 [SearchProgress.filteredByContent]）。
   SearchProgress _filterProgress(AppState app, SearchProgress progress) {
     final filter = app.contentFilter;
     if (!filter.active) return progress;
-    List<VodItem> keep(List<VodItem> items) =>
-        items.where((item) => !filter.blocksVod(item)).toList();
-    return SearchProgress(
-      items: keep(progress.items),
-      allItems: keep(progress.aggregatedItems),
-      perSource: progress.perSource,
-      done: progress.done,
-      total: progress.total,
-      finished: progress.finished,
-      timedOut: progress.timedOut,
-      sourceItems: {
-        for (final entry in progress.sourceItems.entries)
-          entry.key: keep(entry.value),
-      },
-    );
+    return progress.filteredByContent((item) => !filter.blocksVod(item));
   }
 
   @override

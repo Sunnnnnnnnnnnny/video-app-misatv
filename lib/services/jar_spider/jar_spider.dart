@@ -296,6 +296,50 @@ class JarSpiderService {
     unawaited(_killSearchHosts());
   }
 
+  /// 正在执行搜索调用的 serve host（按站点 key 索引）：超时取消时只杀
+  /// 这一站点的 host，不影响其它站点的搜索与播放。
+  final Map<String, Set<JarServeHost>> _searchHostsBySiteKey = {};
+
+  /// 当前正在执行搜索调用的 serve host 总数（内存水位信号）。
+  int get activeSearchCount {
+    var total = 0;
+    for (final pool in _servePools.values) {
+      for (final host in pool) {
+        total += host.searchInflight;
+      }
+    }
+    return total;
+  }
+
+  /// 取消指定站点的搜索调用：直接结束正在为它跑搜索的 serve host，
+  /// 让超时的蜘蛛调用立刻停下，而不是等 JVM 侧慢慢跑完才释放。
+  ///
+  /// 只动该站点的 host：其它站点的搜索不受影响；播放 pin 住的 host 不动。
+  Future<void> cancelSiteSearch(String siteKey) async {
+    final hosts = _searchHostsBySiteKey[siteKey];
+    if (hosts == null || hosts.isEmpty) return;
+    final killed = <JarServeHost>{};
+    for (final host in hosts.toList()) {
+      if (identical(host, _playServeHost)) continue;
+      // 从池里摘掉再杀进程，避免之后又把它当健康 host 复用。
+      for (final entry in _servePools.entries.toList()) {
+        entry.value.remove(host);
+        if (entry.value.isEmpty) {
+          _servePools.remove(entry.key);
+          _serveIdleTimers.remove(entry.key)?.cancel();
+        }
+      }
+      await host.killNow();
+      killed.add(host);
+    }
+    // 只摘掉本次杀掉的 host：取消期间新一轮搜索可能已经登记了新的 host。
+    final remaining = _searchHostsBySiteKey[siteKey];
+    if (remaining != null) {
+      remaining.removeAll(killed);
+      if (remaining.isEmpty) _searchHostsBySiteKey.remove(siteKey);
+    }
+  }
+
   /// 结束仍被搜索占用的 serve host，把主机让给详情 / 播放。
   /// 播放 pin 住的 host 不动，避免正在播放的取流被误杀。
   Future<void> _killSearchHosts() async {
@@ -3540,6 +3584,7 @@ class JarSpiderService {
             timeout: Duration(seconds: site.timeout + 30),
             proxy: false,
             serveHostListener: serveHostListener,
+            searchSiteKey: site.key,
           );
         } on ServeHostException {
           // 常驻进程起不来（JVM 启动失败等）→ 退回一次性进程
@@ -3609,6 +3654,7 @@ class JarSpiderService {
             proxy: true,
             extraProps: baseProps,
             serveHostListener: serveHostListener,
+            searchSiteKey: site.key,
           );
         } on ServeHostException {
           // 常驻起不来 → 一次性
@@ -3743,6 +3789,7 @@ class JarSpiderService {
             proxy: true,
             extraProps: baseProps,
             serveHostListener: serveHostListener,
+            searchSiteKey: site.key,
           );
           if (text.trim().isNotEmpty) {
             final used = ownSet.contains(payload)
@@ -4221,6 +4268,9 @@ class JarSpiderService {
     required bool proxy,
     List<String> extraProps = const [],
     void Function(JarServeHost host, String key)? serveHostListener,
+    // 搜索调用所属的站点 key：超时取消时按它定位 host（见 cancelSiteSearch）。
+    // 非搜索调用（首页 / 详情 / 播放）不传。
+    String? searchSiteKey,
   }) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       _checkSearchRound();
@@ -4237,6 +4287,13 @@ class JarSpiderService {
       _touchServe(key);
       final searchCall = Zone.current[searchRoundZoneKey] is int;
       if (searchCall) host.searchInflight++;
+      // 超时取消用：按站点登记这只正在跑搜索的 host。
+      final siteKey = searchSiteKey;
+      if (searchCall && siteKey != null) {
+        _searchHostsBySiteKey
+            .putIfAbsent(siteKey, () => <JarServeHost>{})
+            .add(host);
+      }
       ServeReply reply;
       try {
         reply = await host.call(
@@ -4266,6 +4323,13 @@ class JarSpiderService {
         throw SourceException('常驻蜘蛛调用失败：${e.message}');
       } finally {
         if (searchCall) host.searchInflight--;
+        if (searchCall && siteKey != null) {
+          final set = _searchHostsBySiteKey[siteKey];
+          set?.remove(host);
+          if (set != null && set.isEmpty) {
+            _searchHostsBySiteKey.remove(siteKey);
+          }
+        }
       }
       _touchServe(key);
       if (!reply.ok) {
