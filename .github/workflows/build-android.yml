@@ -256,6 +256,13 @@ jobs:
           fi
           echo "APK size: $(du -h "$apk" | cut -f1)"
 
+      # 16KB 页大小：Android 15+ 的 16KB 设备上，未按 16KB 对齐的 .so
+      # 无法加载。v0.1.2 APK 已实测 22 个 .so 全过（每段 LOAD 的 p_align
+      # 都是 0x4000 或 0x10000）；这里对每个新包重验，防止某个依赖升级
+      # 后悄悄带回 4KB 对齐的库。脚本纯标准库，直接解析 ELF 程序头。
+      - name: Verify 16KB page-size alignment of native libs
+        run: python3 tool/verify_16kb_alignment.py build/app/outputs/flutter-apk/app-full-release.apk
+
       - name: Verify bundled Android Node.js runtime
         run: |
           apk=build/app/outputs/flutter-apk/app-full-release.apk
@@ -310,6 +317,22 @@ jobs:
       # Flutter 3.47 的 release 构建会跑 R8。CatVod 宿主类只被外部 jar / 加固壳
       # dex 反射引用，若 proguard keep 失效会被裁掉或混淆成短名，APK 会在加载
       # 蜘蛛时抛 ClassNotFoundException —— 这里在 CI 里直接兜住。
+      #
+      # 清单 = android/app/proguard-rules.pro 里 keep 的每一组至少一个代表，
+      # 外加同组第二个类（整组被裁时单点代表也可能恰好漏网）：
+      #   catvod.crawler.** → Spider / SpiderApi / SpiderDebug
+      #   宿主插件 → SpiderHostPlugin / NodeHostPlugin / PythonHostPlugin
+      #   MainActivity（proguard 有 keep；插件回调的入口）
+      #   okhttp3 → Request / Request$Builder / OkHttpClient
+      #   okio → Buffer / BufferedSource
+      #   gson → Gson / GsonBuilder
+      #   jsoup → Jsoup / nodes.Document
+      #   fastjson → JSON / JSONObject
+      # 校验过 v0.1.2 APK 的 dex：以上 18 个描述符全都在。
+      # 不能在这里校验的（故不列出）：com.github.catvod.spider.Proxy /
+      # Init / DexNative 与 Cloud_* 系列——它们只存在于加固壳解出的外部
+      # dex 里，APK 自身的 classes*.dex 里本来就没有（v0.1.2 dex 已核实
+      # 为 ABSENT），列出来只会误报；壳内类的 keep 靠 proguard 规则本身。
       - name: Verify CatVod host classes survived R8
         run: |
           apk="$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/app-full-release.apk"
@@ -324,12 +347,19 @@ jobs:
             'Lcom/github/catvod/crawler/SpiderDebug;'
             'Lcom/juju/player/SpiderHostPlugin;'
             'Lcom/juju/player/NodeHostPlugin;'
+            'Lcom/juju/player/PythonHostPlugin;'
+            'Lcom/juju/player/MainActivity;'
+            'Lokhttp3/Request;'
             'Lokhttp3/Request$Builder;'
             'Lokhttp3/OkHttpClient;'
             'Lokio/Buffer;'
+            'Lokio/BufferedSource;'
             'Lcom/google/gson/Gson;'
+            'Lcom/google/gson/GsonBuilder;'
             'Lorg/jsoup/Jsoup;'
+            'Lorg/jsoup/nodes/Document;'
             'Lcom/alibaba/fastjson/JSON;'
+            'Lcom/alibaba/fastjson/JSONObject;'
           )
           ok=1
           for c in "${classes[@]}"; do
