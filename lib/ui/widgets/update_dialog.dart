@@ -8,7 +8,7 @@ import '../../core/logging/app_log.dart';
 import '../../services/update/update_download.dart';
 import '../../services/update/update_service.dart';
 
-/// 弹出「发现新版本」对话框：看更新内容，然后下载 / 走网盘 / 稍后提醒。
+/// 弹出「发现新版本」对话框：看更新内容，然后下载 / 稍后提醒。
 Future<void> showUpdateDialog(BuildContext context, AppRelease release) {
   return showDialog<void>(
     context: context,
@@ -204,7 +204,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
                   '${savedPath == null ? '下载失败' : '打开更新包失败'}：${describeAppError(_error).message}\n'
-                  '可重试，或用「网盘下载」手动获取。',
+                  '可重试，或打开发布页手动获取。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
                     height: 1.5,
@@ -245,12 +245,6 @@ class _UpdateDialogState extends State<UpdateDialog> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('稍后提醒'),
-          ),
-        if (!_downloading && savedPath == null)
-          TextButton.icon(
-            onPressed: () => _open(kUpdateNetdiskUrl),
-            icon: const Icon(Icons.cloud_outlined, size: 18),
-            label: const Text('网盘下载'),
           ),
         if (savedPath != null)
           FilledButton.icon(

@@ -14,7 +14,7 @@ void main() {
     assetName: 'JuJu-0.9.1-windows-x64.zip',
   );
 
-  testWidgets('更新弹窗展示版本、更新内容与三个按钮', (tester) async {
+  testWidgets('更新弹窗展示版本、更新内容与两个按钮', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -36,7 +36,7 @@ void main() {
     expect(find.textContaining('当前版本 v$kAppVersion'), findsOneWidget);
     expect(find.textContaining('修好封面抓取'), findsOneWidget);
     expect(find.text('下载'), findsOneWidget);
-    expect(find.text('网盘下载'), findsOneWidget);
+    expect(find.text('网盘下载'), findsNothing);
     expect(find.text('稍后提醒'), findsOneWidget);
 
     // 稍后提醒只关掉弹窗，不改任何持久化状态（下次启动会再弹）。

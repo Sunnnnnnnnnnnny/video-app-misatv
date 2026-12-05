@@ -1854,17 +1854,6 @@ class SettingsPageState extends State<SettingsPage> {
                                     : null,
                               ),
                             ),
-                            const Divider(height: 24),
-                            _ActionRow(
-                              icon: Icons.extension_outlined,
-                              title: '网盘下载支持库',
-                              subtitle: '在浏览器中打开 123 云盘分享页（提取码 Misa）',
-                              onTap: () => launchUrl(
-                                Uri.parse(
-                                  'https://1824896562.share.123pan.cn/123pan/syh2jv-j1p6h?pwd=Misa#',
-                                ),
-                              ),
-                            ),
                           ],
                         ],
                       ),
