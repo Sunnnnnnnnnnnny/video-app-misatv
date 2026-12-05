@@ -95,8 +95,22 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze (non-blocking, report only)
-        run: flutter analyze --no-fatal-infos || true
+      # 版本号唯一来源是 pubspec.yaml：APK 文件名与 Actions artifact 名
+      # 都从这里派生，发版后不用再手动改名。
+      - name: Resolve versioned artifact names
+        shell: bash
+        run: |
+          ver=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)\+.*/\1/')
+          if [ -z "$ver" ]; then echo "::error::无法从 pubspec.yaml 解析版本号"; exit 1; fi
+          {
+            echo "JUJU_VERSION=$ver"
+            echo "APK_NAME=JuJu-android-v$ver-arm64.apk"
+            echo "APK_ARTIFACT_NAME=JuJu-android-v$ver-arm64"
+          } >> "$GITHUB_ENV"
+          echo "version=$ver apk=JuJu-android-v$ver-arm64.apk"
+
+      - name: Analyze
+        run: flutter analyze
 
       - name: Patch flutter_inappwebview for AGP 9.1 compat
         # AGP 9.1 移除了 proguard-android.txt，老插件 flutter_inappwebview_android
@@ -333,7 +347,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: juju-android
+          name: ${{ env.APK_ARTIFACT_NAME }}
           path: |
             build/app/outputs/flutter-apk/app-full-release.apk
             build-manifest.txt
@@ -346,9 +360,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ver=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)\+.*/\1/')
-          apk="JuJu-android-v$ver-arm64.apk"
-          cp build/app/outputs/flutter-apk/app-full-release.apk "$apk"
-          ls -lh "$apk"
+          # 包名取自 pubspec.yaml（见上方的 Resolve versioned artifact names），
+          # 与 Actions artifact 同名，发版后不用再手动改名。
+          cp build/app/outputs/flutter-apk/app-full-release.apk "$APK_NAME"
+          ls -lh "$APK_NAME"
           gh release upload "${{ github.event.release.tag_name }}" \
-            "$apk" --clobber
+            "$APK_NAME" --clobber

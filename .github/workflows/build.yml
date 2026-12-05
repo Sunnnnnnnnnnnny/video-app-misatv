@@ -1,4 +1,4 @@
-name: build
+name: JuJu build
 
 on:
   # main 也纳入：此前只监听 mod，导致合并到 main 的改动完全没有 CI 兜底
@@ -88,7 +88,7 @@ jobs:
         run: flutter doctor -v
 
   windows:
-    name: windows release
+    name: Build JuJu Windows
     # 固定在 VS 2022 镜像：windows-latest 已是 VS 2026（MSVC 14.51），
     # flutter_inappwebview_windows 依赖 <experimental/coroutine>，在 VS 2026 下是硬错误。
     runs-on: windows-2022
@@ -189,6 +189,9 @@ jobs:
           if (-not $ver) { throw "无法从 pubspec.yaml 解析版本号" }
           $zip = "JuJu-windows-v$ver-x64.zip"
           Add-Content $env:GITHUB_ENV "ZIP_NAME=$zip"
+          # Actions artifact 与 Release 资产用同一个带版本号的名字，
+          # 发版后不用再手动改名（旧流程的痛点，见 CHANGELOG 2.0.0）。
+          Add-Content $env:GITHUB_ENV "ARTIFACT_NAME=JuJu-windows-v$ver-x64"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
           # 断言：包里不能出现 userdata，防止排除逻辑失效后静默上线。
@@ -211,7 +214,7 @@ jobs:
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: JuJu-windows-x64
+          name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.ZIP_NAME }}
           if-no-files-found: error
           retention-days: 14

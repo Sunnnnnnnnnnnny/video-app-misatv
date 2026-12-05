@@ -8,6 +8,12 @@ name: Create Release on tag
 # 随后 release 事件触发 build.yml（Windows zip）与
 # build-android.yml（Android APK）把产物挂到该 Release 上。
 #
+# 关键：Release 必须用 PAT 建，不能用 GITHUB_TOKEN。
+# GitHub 刻意不让 GITHUB_TOKEN 触发其他 workflow（防递归触发），
+# 所以用 GITHUB_TOKEN 建的 Release 永远不会触发构建，
+# Release 会一直空着、挂不上包——v0.1.x 时代就是这么哑火的。
+# 需要的 secret：RELEASE_PAT（见下面步骤注释与 README「开发」一节）。
+#
 # 注意：Android 任务要求 4 个签名 secret
 # （ANDROID_KEYSTORE_BASE64 / ANDROID_STORE_PASSWORD /
 # ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD），缺失时 Android
@@ -34,8 +40,19 @@ jobs:
 
       - name: 建 Release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # 用 PAT 建 Release 才能触发 build.yml / build-android.yml。
+          # RELEASE_PAT：对本仓库有 Contents: Read and write 权限的
+          # fine-grained PAT（classic PAT 用 repo scope 也可）。
+          # 在仓库 Settings → Secrets and variables → Actions 里添加，
+          # 值只填 token 本身，不要写进代码或日志。
+          # 缺失时这里直接失败：静默建出空 Release 更糟（包永远挂不上来，
+          # 还得手动删了重建）；按 README「开发」一节补好 secret 再重新打 tag。
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
         run: |
+          if [ -z "$RELEASE_PAT" ]; then
+            echo "::error::缺少 RELEASE_PAT secret：GITHUB_TOKEN 建的 Release 不会触发构建工作流，包挂不上来。请在仓库 Settings → Secrets and variables → Actions 里添加对本仓库有 Contents 读写权限的 fine-grained PAT（见 README「开发」一节）"
+            exit 1
+          fi
           TAG="${{ github.ref_name }}"
           echo "create release: $TAG"
-          gh release create "$TAG" --title "$TAG" --generate-notes
+          GH_TOKEN="$RELEASE_PAT" gh release create "$TAG" --title "$TAG" --generate-notes
