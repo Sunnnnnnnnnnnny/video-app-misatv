@@ -74,3 +74,5 @@ flutter:
     - assets/jvm/
     - assets/jvm/shell-real/
     - assets/aria2/
+    # Fork 内置源清单：首次启动自动导入（见 lib/services/builtin_sources.dart）。
+    - assets/builtin-sources.json

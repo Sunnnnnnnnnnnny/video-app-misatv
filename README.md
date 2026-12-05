@@ -11,6 +11,16 @@ Flutter 重写，单进程、无账号、无遥测，数据只保存在本机。
 
 </div>
 
+## 本 fork 说明（带源版，自用）
+
+Fork 自 [yagami-hue/MisaTV](https://github.com/yagami-hue/MisaTV)（GPL-3.0），改动见 [FORK-NOTES.md](FORK-NOTES.md)，仅供个人学习使用，不上架、不商用。
+
+- **带源**：首次启动自动导入 `assets/builtin-sources.json` 里的 28 个内置源（TVBox 配置 22 条 + 直播源），不用手动粘地址；直播 M3U / TXT 在设置 → 直播订阅里另行导入。
+- **自动更新源**：启动时按 6 小时节流刷新内置源订阅，失效的尝试镜像补建；开关在设置 → 内置源 → 自动更新内置源（默认开），也有「立即检查更新」按钮。
+- **自动发现新源**：设置 → 内置源 → 发现新源，从 laoma528/awesome-zhuiju-free 的资源清单里找新的 TVBox 配置，逐条校验后由你确认导入；GitHub 代码搜索作补充渠道（需要 token）。
+- **换源集数不变**：看第 12 集换线路 / 换源还是第 12 集，进度留在同一秒；新源没有第 12 集时不自动跳回第 1 集（见 `test/episode12_switch_test.dart`）。
+- **下载安装包**：到 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases) 下载 `MisaTV-windows-x64.zip`（Windows 解压即用）与 `MisaTV-android-arm64.apk`（安卓）。
+
 注：
 
 - 本仓库是 Electron 版 [Win-box](https://github.com/yagami-hue/Win-box) 的 Flutter 重写（原名 Kniephos，包名与本地存储键沿用旧标识，旧版设置备份可直接导入）。

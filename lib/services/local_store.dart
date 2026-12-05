@@ -38,6 +38,9 @@ class LocalStore {
   static const kLiveFavorites = 'kniephos.liveFavorites';
   static const kShowMovieQuotes = 'kniephos.showMovieQuotes';
 
+  /// 内置源自动更新开关（fork 新增，默认开启）。
+  static const kBuiltinSourceAutoUpdate = 'kniephos.builtinSourceAutoUpdate';
+
   /// 「允许其他设备推送到本机」的持久化开关。
   ///
   /// 默认关闭（与功能页文案、DEVELOPMENT 一致）：新装应用不会占用
@@ -346,6 +349,12 @@ class LocalStore {
       !(!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
   Future<void> setShowMovieQuotes(bool value) =>
       _prefs.setBool(kShowMovieQuotes, value);
+
+  /// 内置源自动更新是否开启（fork 新增，默认开启）。
+  bool get builtinSourceAutoUpdate =>
+      _prefs.getBool(kBuiltinSourceAutoUpdate) ?? true;
+  Future<void> setBuiltinSourceAutoUpdate(bool value) =>
+      _prefs.setBool(kBuiltinSourceAutoUpdate, value);
 
   /// 是否允许其他设备通过局域网找到 / 推送到本机。
   bool get flowReceiveEnabled => _prefs.getBool(kFlowReceiveEnabled) ?? false;

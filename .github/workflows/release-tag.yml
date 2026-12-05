@@ -1,0 +1,36 @@
+name: Create Release on tag
+
+# Fork 新增：打 tag v* 即自动建 Release。
+#
+# 上游 build.yml / build-android.yml 只监听 `release: published`，
+# 不监听 tag 推送；直接 `git push origin v0.1.0` 不会出包。
+# 本 workflow 补上这一步：tag 一推上来就建 Release，
+# 随后 release 事件触发 build.yml（Windows zip）与
+# build-android.yml（Android APK）把产物挂到该 Release 上。
+#
+# 注意：Android 任务要求 4 个签名 secret
+# （ANDROID_KEYSTORE_BASE64 / ANDROID_STORE_PASSWORD /
+# ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD），缺失时 Android
+# 任务会失败，但 Windows 任务不受影响。见 PUSH_TO_GITHUB.md。
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    name: create release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          echo "create release: $TAG"
+          gh release create "$TAG" --title "$TAG" --generate-notes

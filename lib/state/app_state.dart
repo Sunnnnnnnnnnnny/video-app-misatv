@@ -23,6 +23,7 @@ import '../models/user_data.dart';
 import '../models/vod.dart';
 import '../models/xunlei_account.dart';
 import '../services/backup_data.dart';
+import '../services/builtin_source_updater.dart';
 import '../services/config_parser.dart';
 import '../services/content_filter.dart';
 import '../services/danmaku/danmaku_service.dart';
@@ -1981,6 +1982,23 @@ class AppState extends ChangeNotifier {
   void startBackgroundTasks() {
     unawaited(_autoRefreshIfDue());
     unawaited(_warmUpJarSites());
+    // Fork：内置源自动更新（每 6 小时节流，开关在设置 → 内置源）。
+    unawaited(
+      BuiltinSourceUpdater.instance.maybeUpdate(
+        enabled: store.builtinSourceAutoUpdate,
+        profiles: profiles
+            .map(
+              (p) => BuiltinProfileRef(
+                id: p.id,
+                url: p.url,
+                lastRefreshAt: p.lastRefreshAt,
+              ),
+            )
+            .toList(),
+        refresh: refreshProfile,
+        importMirror: importFromUrl,
+      ),
+    );
   }
 
   /// 启动后台预热 JAR 源：把 JRE 下载 / dex 转换 / JVM 冷启动 / `init()` 解挑战

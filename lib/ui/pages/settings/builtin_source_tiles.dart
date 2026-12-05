@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../services/builtin_source_updater.dart';
+import '../../../services/source_discovery.dart';
+import '../../../state/app_state.dart';
+
+/// Fork「内置源」设置区：自动更新开关 + 立即检查更新 + 发现新源。
+///
+/// 放在设置页「订阅配置」分组前面（见 settings_page.dart）。
+/// 开关持久化在 LocalStore.builtinSourceAutoUpdate（默认开）；
+/// 上次检查结果来自 BuiltinSourceUpdater.instance（ChangeNotifier）。
+class BuiltinSourceTiles extends StatefulWidget {
+  const BuiltinSourceTiles({super.key, required this.app});
+
+  final AppState app;
+
+  @override
+  State<BuiltinSourceTiles> createState() => _BuiltinSourceTilesState();
+}
+
+class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
+  bool _discovering = false;
+  List<DiscoveredSource> _candidates = const [];
+
+  Future<String> _fetchText(Uri url) async {
+    final res = await http.get(url).timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
+    return res.body;
+  }
+
+  Future<void> _checkNow() async {
+    final updater = BuiltinSourceUpdater.instance;
+    final app = widget.app;
+    await updater.checkNow(
+      profiles: app.profiles
+          .map(
+            (p) => BuiltinProfileRef(
+              id: p.id,
+              url: p.url,
+              lastRefreshAt: p.lastRefreshAt,
+            ),
+          )
+          .toList(),
+      refresh: app.refreshProfile,
+      importMirror: app.importFromUrl,
+      force: true,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(updater.lastResult)));
+  }
+
+  Future<void> _discover() async {
+    setState(() => _discovering = true);
+    try {
+      final found = await SourceDiscoveryService(
+        _fetchText,
+      ).discoverFromZhuiju();
+      if (!mounted) return;
+      setState(() => _candidates = found);
+      await _showCandidates(found);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('发现新源失败：$e')));
+    } finally {
+      if (mounted) setState(() => _discovering = false);
+    }
+  }
+
+  Future<void> _showCandidates(List<DiscoveredSource> found) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(found.isEmpty ? '没有发现新源' : '发现新源（${found.length}）'),
+          content: found.isEmpty
+              ? const Text('追剧清单里没有新的可用 TVBox 配置。')
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: found.length,
+                    itemBuilder: (context, index) {
+                      final item = found[index];
+                      return ListTile(
+                        title: Text(item.name),
+                        subtitle: Text(item.url),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            Navigator.of(context).pop();
+                            try {
+                              await widget.app.importFromUrl(
+                                item.url,
+                                name: item.name,
+                              );
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('已导入 ${item.name}')),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('导入失败：$e')),
+                              );
+                            }
+                          },
+                          child: const Text('导入'),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final updater = BuiltinSourceUpdater.instance;
+    return Column(
+      children: [
+        SwitchListTile(
+          title: const Text('自动更新内置源'),
+          subtitle: const Text('每 6 小时刷新一次内置源订阅，失效的尝试镜像补建'),
+          value: widget.app.store.builtinSourceAutoUpdate,
+          onChanged: (value) async {
+            await widget.app.store.setBuiltinSourceAutoUpdate(value);
+            if (mounted) setState(() {});
+          },
+        ),
+        AnimatedBuilder(
+          animation: updater,
+          builder: (context, _) {
+            return ListTile(
+              title: const Text('立即检查更新'),
+              subtitle: Text(updater.lastResult),
+              trailing: updater.isChecking
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+              onTap: updater.isChecking ? null : _checkNow,
+            );
+          },
+        ),
+        ListTile(
+          title: const Text('发现新源'),
+          subtitle: Text(
+            _candidates.isEmpty
+                ? '从追剧清单（awesome-zhuiju-free）找新的 TVBox 配置'
+                : '上次发现 ${_candidates.length} 条候选',
+          ),
+          trailing: _discovering
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.explore_outlined),
+          onTap: _discovering ? null : _discover,
+        ),
+      ],
+    );
+  }
+}

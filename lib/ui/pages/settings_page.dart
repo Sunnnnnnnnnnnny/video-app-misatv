@@ -55,6 +55,7 @@ import '../widgets/xunlei_login_dialog.dart';
 import 'dav_browse_page.dart';
 import 'downloads_page.dart';
 import 'media_library_page.dart';
+import 'settings/builtin_source_tiles.dart';
 import 'sync_page.dart';
 import 'video_downloads_page.dart';
 
@@ -346,6 +347,15 @@ class SettingsPageState extends State<SettingsPage> {
                 _SettingsPager(index: _pageIndex, onChanged: _selectPage),
                 const SizedBox(height: 16),
                 if (_pageIndex == _contentPage) ...[
+                  // Fork：内置源（首次启动自动导入、每 6 小时自动更新、发现新源）。
+                  _Section(
+                    title: '内置源',
+                    icon: Icons.auto_awesome_rounded,
+                    collapsible: true,
+                    initiallyExpanded: false,
+                    summary: const Text('首次启动自动导入，自动更新，自动发现新源'),
+                    child: BuiltinSourceTiles(app: app),
+                  ),
                   _Section(
                     title: '订阅配置',
                     icon: Icons.playlist_add_check_rounded,

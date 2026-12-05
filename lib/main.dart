@@ -19,6 +19,7 @@ import 'player_window.dart';
 import 'models/site_config.dart';
 import 'models/vod.dart';
 import 'services/boss_key/boss_key_service.dart';
+import 'services/builtin_sources.dart';
 import 'services/cms_source.dart';
 import 'services/fonts/hero_fonts.dart';
 import 'services/jar_spider_service.dart';
@@ -171,6 +172,8 @@ Future<void> _bootstrap(
   // 播放失败时由 AppState 按需刷新网盘会话（夸克 `/member` 补发新 `__puus`）。
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
   await state.init();
+  // Fork：首次启动自动导入内置源（没有任何订阅档案时才执行，失败不阻塞启动）。
+  unawaited(ensureBuiltinSources(state));
   // 沉浸界面点海报时跳哪个详情页：全功能版用完整的 DetailPage，
   // TV 版让入口传入 installTvDetailOpener（见 ui/detail_tv.dart）。
   //
