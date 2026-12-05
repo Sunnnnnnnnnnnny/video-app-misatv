@@ -119,4 +119,56 @@ void main() {
     http.close();
     await server.close(force: true);
   });
+
+  test('resolve：JSON 接口全部失败时 lastError 留下原因，不静默吞掉', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      if (req.uri.path == '/bad') {
+        req.response.statusCode = 500;
+        req.response.write('boom');
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '/empty') {
+        req.response.write('{}');
+        await req.response.close();
+        return;
+      }
+      req.response.statusCode = 404;
+      await req.response.close();
+    });
+
+    final http = AppHttp();
+    final service = ParseService(http);
+    try {
+      final hit = await service.resolve(
+        [
+          ParseBean(
+            name: 'bad',
+            url: 'http://127.0.0.1:${server.port}/bad',
+            type: 1,
+          ),
+        ],
+        'https://a.test/play/1',
+      );
+      expect(hit, isNull);
+      expect(service.lastError, contains('bad'));
+
+      final empty = await service.resolve(
+        [
+          ParseBean(
+            name: 'empty',
+            url: 'http://127.0.0.1:${server.port}/empty',
+            type: 1,
+          ),
+        ],
+        'https://a.test/play/1',
+      );
+      expect(empty, isNull);
+      expect(service.lastError, contains('未返回可用地址'));
+    } finally {
+      http.close();
+      await server.close(force: true);
+    }
+  });
 }

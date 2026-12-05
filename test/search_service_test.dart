@@ -530,6 +530,94 @@ void main() {
     });
   });
 
+  group('超时取消与内存水位（Phase 4A）', () {
+    test('JAR 源搜索超时后立即取消该源的蜘蛛调用', () async {
+      final jar = _ScriptedJar(
+        searchBehavior: {
+          'jar1': () => Future<List<VodItem>>.error(
+            const TimeoutException('test timeout'),
+          ),
+        },
+      );
+      final service = SearchService(_serviceWithJar(_FakeCms({}), jar));
+      final sites = [
+        const SourceBean(key: 'jar1', name: 'JAR', type: 3, api: 'csp_J'),
+      ];
+
+      final events = await service.search('片', sites).toList();
+      final last = events.last;
+      expect(last.finished, isTrue);
+      expect(jar.cancelledKeys, ['jar1']);
+      expect(last.perSource.single.status, 'error');
+    });
+
+    test('内存水位：JAR 搜索在跑的数量到水位时先等空位再发', () async {
+      final jar = _ScriptedJar()..activeSearches = 99;
+      final service = SearchService(
+        _serviceWithJar(_FakeCms({}), jar),
+        searchSlotMaxWait: const Duration(milliseconds: 600),
+      );
+      final sites = [
+        const SourceBean(key: 'jar1', name: 'JAR', type: 3, api: 'csp_J'),
+      ];
+
+      final sw = Stopwatch()..start();
+      final events = await service.search('片', sites).toList();
+      sw.stop();
+      expect(events.last.finished, isTrue);
+      expect(events.last.items.length, 1);
+      // 等满水位等待上限才继续：不能无条件再起一只，也不能卡死。
+      expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(400));
+    });
+
+    test('全部计数等于各分类之和：视频站 + JAR 站混合', () async {
+      final cms = _FakeCms({'a': [_siteItem('a', '热门剧')]});
+      final jar = _ScriptedJar();
+      final service = SearchService(_serviceWithJar(cms, jar));
+      final sites = [
+        const SourceBean(key: 'a', name: '视频站A', type: 0, api: 'https://e.com/a'),
+        const SourceBean(key: 'j', name: 'JAR站', type: 3, api: 'csp_J'),
+      ];
+
+      final events = await service.search('热门剧', sites).toList();
+      final last = events.last;
+      expect(last.finished, isTrue);
+      final sum = last.perSource.fold<int>(0, (acc, s) => acc + s.count);
+      expect(last.aggregatedItems.length, sum);
+      // 视频站源必须出现在切换列表里，不能只剩网盘源（上游 #46）。
+      expect({for (final s in last.perSource) s.key}, containsAll(['a', 'j']));
+      expect(
+        last.perSource.where((s) => s.status == 'ok').length,
+        2,
+      );
+    });
+
+    test('文件夹站端到端：搜索 → 文件夹展开 → 详情选集', () async {
+      final cms = _FolderCms();
+      final source = _service(cms);
+      const site = SourceBean(
+        key: 'gy',
+        name: '观影',
+        type: 0,
+        api: 'https://e.com/gy',
+      );
+
+      final found = await source.search(site, '观影');
+      expect(found.length, 1);
+      expect(found.single.isFolder, isTrue);
+
+      final page = await source.category(site, found.single.id, '1', const {});
+      expect(page.items.map((e) => e.name), contains('影片A'));
+
+      final detail = await source.detail(site, page.items.first.id);
+      expect(detail, isNotNull);
+      expect(
+        detail!.episodeList('线路1').map((e) => e.name),
+        ['第1集', '第2集'],
+      );
+    });
+  });
+
   group('蜘蛛池并发', () {
     test('多个蜘蛛源同时发出，总耗时接近最慢的一个而不是累加', () async {
       const keys = ['s1', 's2', 's3', 's4', 's5'];
@@ -609,4 +697,75 @@ class _SlowFirstCms extends CmsSource {
     }
     return [_siteItem(site.key, '新词结果')];
   }
+}
+
+SourceService _serviceWithJar(CmsSource cms, JarSpiderService jar) =>
+    SourceService(cms, JsSpiderService(), PySpiderService(), jar);
+
+/// 超时 / 水位测试用的 JAR 蜘蛛：search 按剧本走，cancelSiteSearch 只记录。
+class _ScriptedJar extends JarSpiderService {
+  _ScriptedJar({this.searchBehavior});
+
+  /// 每个站点 key 对应的 search 行为。
+  final Map<String, Future<List<VodItem>> Function()>? searchBehavior;
+  final List<String> cancelledKeys = [];
+
+  /// 测试用脚本值：当前在跑的 JAR 搜索 host 数。
+  int activeSearches = 0;
+
+  @override
+  int get activeSearchCount => activeSearches;
+
+  @override
+  Future<void> cancelSiteSearch(String siteKey) async {
+    cancelledKeys.add(siteKey);
+  }
+
+  @override
+  Future<List<VodItem>> search(SourceBean site, String keyword) async {
+    final fn = searchBehavior?[site.key];
+    if (fn != null) return fn();
+    return [_siteItem(site.key, '${site.key} 结果')];
+  }
+}
+
+/// 文件夹站 fixture：搜索返回一个 folder 条目，分类展开给影片，
+/// 详情给两集（上游 #21 文件夹站端到端）。
+class _FolderCms extends _FakeCms {
+  _FolderCms() : super({});
+
+  @override
+  Future<List<VodItem>> search(SourceBean site, String keyword) async => [
+    VodItem(id: 'folder-1', name: '观影', sourceKey: site.key, tag: 'folder'),
+  ];
+
+  @override
+  Future<CmsResult> category(
+    SourceBean site,
+    String tid,
+    String pg,
+    Map<String, String> filters,
+  ) async => CmsResult(
+    items: [
+      VodItem(id: 'v-1', name: '影片A', sourceKey: site.key),
+      VodItem(id: 'v-2', name: '影片B', sourceKey: site.key),
+    ],
+    page: 1,
+    pagecount: 1,
+    total: 2,
+  );
+
+  @override
+  Future<VodDetail?> detail(SourceBean site, String id) async => VodDetail(
+    id: id,
+    name: '影片A',
+    flags: const ['线路1'],
+    episodes: const {
+      '线路1': [
+        Episode(name: '第1集', url: 'https://e.com/1.m3u8'),
+        Episode(name: '第2集', url: 'https://e.com/2.m3u8'),
+      ],
+    },
+    sourceKey: site.key,
+  );
 }

@@ -253,6 +253,14 @@ void main() {
         await req.response.close();
         return;
       }
+      // 模拟 JVM 也解不了只有 fileId 的百度分享：上下文 404 + 转发 500，
+      // 中继应报缺 shareId，而不是把它当本人盘文件查 filemetas。
+      if (req.uri.queryParameters['fileId'] == '100000000000001') {
+        req.response.statusCode = 500;
+        req.response.write('jvm cannot resolve fileId-only pan');
+        await req.response.close();
+        return;
+      }
       req.response.headers.set('content-type', 'application/vnd.apple.mpegurl');
       req.response.write(
         'jvm:${req.uri.query}|range=${req.headers.value(HttpHeaders.rangeHeader) ?? ''}',
@@ -577,6 +585,18 @@ void main() {
     final body = await get('${relay.baseUrl}/proxy?$query');
     expect(body, startsWith('jvm:'));
     expect(body, contains('site=quark'));
+  });
+
+  test('do=pan 只有 fileId：JVM 也解不了时报缺 shareId，不误诊 Cookie', () async {
+    // 上下文 404（假 JVM 只认 852327516701174）+ 转发 500：
+    // 不能再按本人盘 filemetas 查，更不能报「Cookie 缺失」。
+    final result = await fetch(
+      '${relay.baseUrl}/proxy?do=pan&site=baidu&fileId=100000000000001',
+    );
+    expect(result.status, 400);
+    final body = utf8.decode(result.bytes);
+    expect(body, contains('shareId'));
+    expect(body, isNot(contains('Cookie')));
   });
 
   test('JVM 明确处理不了 do=pan 时回落到本地解链的错误', () async {

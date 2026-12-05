@@ -1,8 +1,18 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:juju/core/net/app_http.dart';
 import 'package:juju/services/backup_data.dart';
+import 'package:juju/services/cms_source.dart';
 import 'package:juju/services/config_parser.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('原生备份可以原样解析', () {
@@ -107,5 +117,47 @@ void main() {
     expect(merged.sites.first.jar, isEmpty);
     expect(merged.sites[2].jar, 'https://b/spider.jar');
     expect(merged.flags, containsAll(['qq', 'iqiyi']));
+  });
+
+  test('备份导出路径往返：buildBackupData 产物可被 parse 原样读回', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final tokens = <String, String>{};
+    final http = AppHttp();
+    final source = SourceService(
+      CmsSource(http),
+      JsSpiderService(driveTokens: () => tokens, localSeed: () => {}),
+      PySpiderService(driveTokens: () => tokens),
+      JarSpiderService(
+        driveTokens: () => tokens,
+        driveSeed: () => {},
+        http: http,
+      ),
+    );
+    final app = AppState(
+      store: await LocalStore.create(),
+      http: http,
+      sourceService: source,
+      searchService: SearchService(source),
+      driveTokens: tokens,
+    );
+    // 先导入一份订阅，再导出：导出的 rawJson 必须能重新解析出同样的源。
+    await app.importFromJson(
+      jsonEncode({
+        'sites': [
+          {'key': 'a', 'name': 'A', 'type': 1, 'api': 'https://a'},
+        ],
+      }),
+      name: '测试档案',
+    );
+    final text = jsonEncode(app.buildBackupData());
+    final parsed = BackupData.parse(text);
+    expect(parsed['kind'], 'juju-backup');
+    final profiles = parsed['profiles'] as List;
+    expect(profiles.length, 1);
+    expect((profiles.first as Map)['name'], '测试档案');
+    final raw = jsonDecode((profiles.first as Map)['rawJson'] as String) as Map;
+    expect((raw['sites'] as List).length, 1);
+    expect(parsed['activeProfileId'], app.activeProfileId);
   });
 }
