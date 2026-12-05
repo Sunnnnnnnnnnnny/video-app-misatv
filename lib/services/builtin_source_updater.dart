@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/logging/app_log.dart';
+import 'builtin_sources.dart';
 
 /// 内置源自动更新。
 ///
@@ -65,6 +66,31 @@ class BuiltinSourceUpdater extends ChangeNotifier {
   BuiltinSourceUpdater._();
 
   static final BuiltinSourceUpdater instance = BuiltinSourceUpdater._();
+
+  /// 内置源订阅地址集合（随包清单，唯一事实来源）：读一次后缓存。
+  ///
+  /// 这份缓存原先放在 AppState._builtinSubscriptionUrls 里，导致
+  /// app_state.dart 必须 import builtin_sources.dart，而后者又需要
+  /// AppState 类型，形成循环依赖。缓存挪到这里、且 importDefaultSources
+  /// 改为只取档案列表与导入方法后，依赖只有单向：
+  /// app_state -> updater -> builtin_sources（不再回指 app_state）。
+  static Set<String>? _cachedBuiltinUrls;
+
+  static Future<Set<String>> builtinUrls() async {
+    final cached = _cachedBuiltinUrls;
+    if (cached != null) return cached;
+    try {
+      final entries = await BuiltinSources.load();
+      final urls = {
+        for (final e in BuiltinSources.importableTvbox(entries)) e.url.trim(),
+      };
+      _cachedBuiltinUrls = urls;
+      return urls;
+    } catch (e) {
+      AppLog.w('builtin', '内置源清单读取失败，跳过本次自动更新', e);
+      return const {};
+    }
+  }
 
   /// 两次自动更新之间的最小间隔。
   static const updateInterval = Duration(hours: 6);

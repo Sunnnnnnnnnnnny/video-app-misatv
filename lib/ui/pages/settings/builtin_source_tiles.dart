@@ -37,11 +37,9 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
   Future<void> _checkNow() async {
     final updater = BuiltinSourceUpdater.instance;
     final app = widget.app;
-    // 内置源 URL 集合来自随包清单（唯一事实来源），不在此硬编码。
-    final entries = await BuiltinSources.load();
-    final builtinUrls = {
-      for (final e in BuiltinSources.importableTvbox(entries)) e.url.trim(),
-    };
+    // 内置源 URL 集合来自随包清单（唯一事实来源），不在此硬编码；
+    // 读一次后由 BuiltinSourceUpdater 缓存。
+    final builtinUrls = await BuiltinSourceUpdater.builtinUrls();
     await updater.checkNow(
       builtinUrls: builtinUrls,
       profiles: app.profiles
@@ -76,7 +74,8 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
     ImportDefaultSourcesResult result;
     try {
       result = await importDefaultSources(
-        widget.app,
+        widget.app.profiles,
+        widget.app.importFromUrl,
         onProgress: (current, total, name) {
           if (!mounted) return;
           setState(() {

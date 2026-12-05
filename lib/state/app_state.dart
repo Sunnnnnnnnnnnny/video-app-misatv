@@ -23,7 +23,6 @@ import '../models/vod.dart';
 import '../models/xunlei_account.dart';
 import '../services/backup_data.dart';
 import '../services/builtin_source_updater.dart';
-import '../services/builtin_sources.dart';
 import '../services/config_parser.dart';
 import '../services/content_filter.dart';
 import '../services/danmaku/danmaku_service.dart';
@@ -1458,7 +1457,7 @@ class AppState extends ChangeNotifier {
         try {
           await BuiltinSourceUpdater.instance.maybeUpdate(
             enabled: store.builtinSourceAutoUpdate,
-            builtinUrls: await _builtinSubscriptionUrls(),
+            builtinUrls: await BuiltinSourceUpdater.builtinUrls(),
             profiles: profiles
                 .map(
                   (p) => BuiltinProfileRef(
@@ -1476,27 +1475,6 @@ class AppState extends ChangeNotifier {
         }
       }),
     );
-  }
-
-  /// 内置源订阅地址集合：从随包清单（唯一事实来源）读一次后缓存。
-  ///
-  /// v2.0.0 起不再硬编码 URL 表；失败时返回空集（本次不更新，不阻塞启动）。
-  Set<String>? _cachedBuiltinUrls;
-
-  Future<Set<String>> _builtinSubscriptionUrls() async {
-    final cached = _cachedBuiltinUrls;
-    if (cached != null) return cached;
-    try {
-      final entries = await BuiltinSources.load();
-      final urls = {
-        for (final e in BuiltinSources.importableTvbox(entries)) e.url.trim(),
-      };
-      _cachedBuiltinUrls = urls;
-      return urls;
-    } catch (e) {
-      AppLog.w('builtin', '内置源清单读取失败，跳过本次自动更新', e);
-      return const {};
-    }
   }
 
   /// 启动后台预热 JAR 源：把 JRE 下载 / dex 转换 / JVM 冷启动 / `init()` 解挑战

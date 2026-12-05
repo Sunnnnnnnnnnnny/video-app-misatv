@@ -182,7 +182,8 @@ void main() {
       final app = await _newApp(http);
       final progress = <String>[];
       final result = await importDefaultSources(
-        app,
+        app.profiles,
+        app.importFromUrl,
         onProgress: (current, total, name) =>
             progress.add('$current/$total:$name'),
       );
@@ -203,8 +204,8 @@ void main() {
     test('第二遍全部跳过（按订阅地址 + 多仓仓库地址去重），失败仍上报', () async {
       final http = _FakeHttp(_responsesForImport());
       final app = await _newApp(http);
-      await importDefaultSources(app);
-      final second = await importDefaultSources(app);
+      await importDefaultSources(app.profiles, app.importFromUrl);
+      final second = await importDefaultSources(app.profiles, app.importFromUrl);
 
       expect(second.total, 17);
       expect(second.imported, 0);
@@ -216,7 +217,7 @@ void main() {
     test('多仓只加载第一个子仓，其余保持未加载（上游 #44 懒加载）', () async {
       final http = _FakeHttp(_responsesForImport());
       final app = await _newApp(http);
-      await importDefaultSources(app);
+      await importDefaultSources(app.profiles, app.importFromUrl);
 
       final children = app.profiles
           .where((p) => p.depotId == 'http://xhztv.top/dc')

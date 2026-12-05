@@ -126,7 +126,8 @@ class SettingsPageState extends State<SettingsPage> {
     ImportDefaultSourcesResult result;
     try {
       result = await importDefaultSources(
-        app,
+        app.profiles,
+        app.importFromUrl,
         onProgress: (current, total, name) {
           if (!mounted) return;
           setState(() {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../core/logging/app_log.dart';
-import '../state/app_state.dart';
+import '../models/site_config.dart';
 
 /// 内置源：手动导入默认源（v2.0.0 起不再自动导入）。
 ///
@@ -139,8 +139,13 @@ class ImportDefaultSourcesResult {
 /// 分批导入：每批 4 条，批间歇 300ms，让主线程有喘息机会。
 /// 多仓只启用第一个子仓，其余子仓保持未加载、切换时才拉取（见
 /// AppState._importDepot，原项目 #44 的 ANR 根因：一次性展开全部子仓）。
+///
+/// 刻意不直接拿 AppState：只取导入需要的档案列表与导入方法，
+/// 让本文件不 import app_state.dart，避免与之循环依赖
+/// （app_state.dart -> builtin_source_updater.dart -> 本文件）。
 Future<ImportDefaultSourcesResult> importDefaultSources(
-  AppState state, {
+  List<ConfigProfile> profiles,
+  Future<void> Function(String url, {String? name}) importFromUrl, {
   void Function(int current, int total, String name)? onProgress,
 }) async {
   final entries = await BuiltinSources.load();
@@ -150,10 +155,10 @@ Future<ImportDefaultSourcesResult> importDefaultSources(
   // 去重依据：已存在订阅的地址，以及已导入多仓的仓库地址
   //（多仓导入后档案里只有子仓地址，仓库地址本身不在档案 url 里）。
   final existingUrls = <String>{
-    for (final p in state.profiles) p.url.trim(),
+    for (final p in profiles) p.url.trim(),
   };
   final existingDepotIds = <String>{
-    for (final p in state.profiles)
+    for (final p in profiles)
       if (p.depotId.trim().isNotEmpty) p.depotId.trim(),
   };
 
@@ -172,7 +177,7 @@ Future<ImportDefaultSourcesResult> importDefaultSources(
         continue;
       }
       try {
-        await state.importFromUrl(entry.url, name: entry.name);
+        await importFromUrl(entry.url, name: entry.name);
         imported++;
       } catch (e) {
         // 失败逐条记日志、逐条进结果：王二小这类已知易失败的源
