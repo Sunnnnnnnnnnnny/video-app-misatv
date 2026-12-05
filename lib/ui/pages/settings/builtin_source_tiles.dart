@@ -88,19 +88,20 @@ class _BuiltinSourceTilesState extends State<BuiltinSourceTiles> {
                         subtitle: Text(item.url),
                         trailing: TextButton(
                           onPressed: () async {
+                            // 先在同步段取好 messenger：await 之后 dialog 的
+                            // context 已失效，不能再用它（use_build_context_synchronously）。
+                            final messenger = ScaffoldMessenger.of(context);
                             Navigator.of(context).pop();
                             try {
                               await widget.app.importFromUrl(
                                 item.url,
                                 name: item.name,
                               );
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              messenger.showSnackBar(
                                 SnackBar(content: Text('已导入 ${item.name}')),
                               );
                             } catch (e) {
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              messenger.showSnackBar(
                                 SnackBar(content: Text('导入失败：$e')),
                               );
                             }
