@@ -90,7 +90,7 @@ class HymsNative {
       }
       // 防御：上面已判过空，这里再守一次，避免空列表抛 StateError。
       final firstEpisode = episodes.isNotEmpty ? episodes.first : null;
-      episode ??= firstEpisode is Map ? firstEpisode as Map : null;
+      episode ??= firstEpisode is Map ? firstEpisode : null;
       final freshToken = '${episode?['vod_token'] ?? ''}'.trim();
       final freshTime = '${episode?['cur_time'] ?? ''}'.trim();
       if (freshToken.isEmpty || freshTime.isEmpty) {
