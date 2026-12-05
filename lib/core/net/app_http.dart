@@ -214,11 +214,10 @@ class AppHttp {
     return {'authorization': 'Basic $token'};
   }
 
-  /// 只读响应体开头的 [maxBytes] 字节，用于「先鉴定这是不是直播单」。
+  /// 只读响应体开头的 [maxBytes] 字节，用于先鉴定响应形态再决定怎么处理。
   ///
-  /// 有的直播单很大（`live.catvod.com` 一份约 1.4MB，生成还慢），导入时整份
-  /// 下完再判断会让用户等几十秒；只要开头是 `#EXTM3U` / `#genre#` 之类标记，
-  /// 就足以认定是直播源，剩下的交给直播页按需加载。
+  /// 有的响应体很大，整份下完再判断会让用户等几十秒；只要开头是
+  /// `#EXTM3U` / `#genre#` 之类标记，就足以认定形态。
   ///
   /// 失败 / 超时返回 null，由调用方回落到整份下载。
   Future<HttpResponseText?> probeText(

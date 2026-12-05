@@ -734,7 +734,6 @@ class _SiteSummary extends StatelessWidget {
   }
 }
 
-/// 直播源区块折叠时的摘要：当前使用的线路。
 /// 播放区块折叠时的摘要：两个开关的状态。
 class _PlaySummary extends StatelessWidget {
   const _PlaySummary({required this.app});
