@@ -11,7 +11,7 @@ name: Create Release on tag
 # 注意：Android 任务要求 4 个签名 secret
 # （ANDROID_KEYSTORE_BASE64 / ANDROID_STORE_PASSWORD /
 # ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD），缺失时 Android
-# 任务会失败，但 Windows 任务不受影响。见 PUSH_TO_GITHUB.md。
+# 任务会失败，但 Windows 任务不受影响。见 README.md「开发」一节。
 
 on:
   push:

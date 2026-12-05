@@ -308,12 +308,8 @@ jobs:
             'Lcom/github/catvod/crawler/Spider;'
             'Lcom/github/catvod/crawler/SpiderApi;'
             'Lcom/github/catvod/crawler/SpiderDebug;'
-            'Lcom/juju/juju/SpiderHostPlugin;'
-            'Lcom/juju/juju/NodeHostPlugin;'
-            'Lcom/juju/juju/TvBusPlugin;'
-            'Lcom/tvbus/engine/TVCore;'
-            'Lcom/tvbus/engine/Listener;'
-            'Lcom/fongmi/hook/Hook;'
+            'Lcom/juju/player/SpiderHostPlugin;'
+            'Lcom/juju/player/NodeHostPlugin;'
             'Lokhttp3/Request$Builder;'
             'Lokhttp3/OkHttpClient;'
             'Lokio/Buffer;'
@@ -350,7 +346,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-full-release.apk JuJu-android-arm64.apk
-          ls -lh JuJu-android-arm64.apk
+          ver=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)\+.*/\1/')
+          apk="JuJu-android-v$ver-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-full-release.apk "$apk"
+          ls -lh "$apk"
           gh release upload "${{ github.event.release.tag_name }}" \
-            JuJu-android-arm64.apk --clobber
+            "$apk" --clobber

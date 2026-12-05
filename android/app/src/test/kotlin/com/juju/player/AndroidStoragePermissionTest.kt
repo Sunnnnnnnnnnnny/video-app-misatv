@@ -22,7 +22,7 @@ class AndroidStoragePermissionTest {
             )
         }
 
-        val sourceText = File(moduleDir, "src/main/kotlin/com/juju/juju/MainActivity.kt").readText()
+        val sourceText = File(moduleDir, "src/main/kotlin/com/juju/player/MainActivity.kt").readText()
         assertFalse(sourceText.contains("Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"))
         assertFalse(sourceText.contains("Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION"))
         assertFalse(sourceText.contains("Environment.isExternalStorageManager"))
