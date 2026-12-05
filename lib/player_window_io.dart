@@ -18,7 +18,6 @@ import 'core/theme/app_theme.dart';
 import 'services/cms_source.dart';
 import 'services/jar_spider_service.dart';
 import 'services/js_spider_service.dart';
-import 'services/live_service.dart';
 import 'services/local_store.dart';
 import 'services/player/external_playlist.dart';
 import 'services/player/player_window_session.dart';
@@ -29,7 +28,6 @@ import 'services/search_service.dart';
 import 'services/source_service.dart';
 import 'services/support_dir_migration.dart';
 import 'state/app_state.dart';
-import 'ui/pages/live_player_page.dart';
 import 'ui/pages/player_page.dart';
 
 /// 独立播放器子窗口的完整启动流程。
@@ -91,7 +89,6 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
     http: http,
     sourceService: sourceService,
     searchService: SearchService(sourceService),
-    liveService: LiveService(http, sourceService),
     driveTokens: driveTokens,
   );
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
@@ -148,9 +145,7 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
   }
 
   await registerPlayerWindowControls(onClose: close);
-  final title = payload.kind == 'vod'
-      ? 'MisaTV · ${payload.vod?.detail.name ?? ''}'
-      : 'MisaTV · ${payload.live?.channel.name ?? ''}';
+  final title = 'MisaTV · ${payload.vod?.detail.name ?? ''}';
   await setupStandalonePlayerWindow(title: _clipTitle(title));
   runApp(
     AppScope(
@@ -276,19 +271,6 @@ class _StandalonePlayerAppState extends State<_StandalonePlayerApp>
         onExit: widget.onExit,
         onSwitchSource: _switchSource,
         onVideoAspect: fitAppWindowToVideo,
-      );
-    }
-    final live = payload.live;
-    if (live != null) {
-      return LivePlayerPage(
-        bean: live.bean,
-        channel: live.channel,
-        initialLine: live.initialLine,
-        epg: live.epg,
-        groups: live.groups,
-        epgEntries: live.epgEntries,
-        initialGroup: live.initialGroup,
-        onExit: widget.onExit,
       );
     }
     return const Scaffold(

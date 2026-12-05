@@ -12,7 +12,6 @@ import 'package:kniephos/models/vod.dart';
 import 'package:kniephos/services/cms_source.dart';
 import 'package:kniephos/services/jar_spider_service.dart';
 import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/live_service.dart';
 import 'package:kniephos/services/local_store.dart';
 import 'package:kniephos/services/py_spider_service.dart';
 import 'package:kniephos/services/search_service.dart';
@@ -74,7 +73,6 @@ Future<AppState> _app() async {
     http: http,
     sourceService: source,
     searchService: SearchService(source),
-    liveService: LiveService(http, source),
     driveTokens: tokens,
   );
 }

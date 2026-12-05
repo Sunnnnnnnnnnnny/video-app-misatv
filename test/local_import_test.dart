@@ -220,7 +220,7 @@ void main() {
       }
     });
 
-    test('没有 sites / urls / lives 的 JSON 不误选', () {
+    test('没有 sites / urls 的 JSON 不误选', () {
       final root = Directory.systemTemp.createTempSync('kniephos-find-');
       try {
         File(p.join(root.path, 'version.json'))
@@ -237,7 +237,7 @@ void main() {
         File(p.join(root.path, 'config.txt'))
             .writeAsStringSync('{"sites":"不是订阅列表"}');
         final config = File(p.join(root.path, 'index.txt'))
-          ..writeAsStringSync('{"lives":[]}');
+          ..writeAsStringSync('{"sites":[]}');
         expect(
           LocalImportService.findSubscriptionJson(root)?.path,
           config.path,

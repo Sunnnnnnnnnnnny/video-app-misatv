@@ -592,13 +592,6 @@ void main() {
     expect(result.status, 502);
   });
 
-  test('/proxy?do=live 解 base64url 并原样回传', () async {
-    final liveUrl = 'http://127.0.0.1:${upstream.port}/live.txt';
-    final ext = base64Url.encode(utf8.encode(liveUrl)).replaceAll('=', '');
-    final body = await get('${relay.baseUrl}/proxy?do=live&type=txt&ext=$ext');
-    expect(body, contains('CCTV1'));
-  });
-
   test('/play?dav= 注入 Basic Authorization', () async {
     final target = 'http://127.0.0.1:${upstream.port}/dav-only';
     final wrapped = wrapDavPlayUrl(relay.baseUrl, target, 'srv-1');

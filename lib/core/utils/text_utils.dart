@@ -28,15 +28,6 @@ String normalizeGroupName(String? name) {
   return t;
 }
 
-bool isLiveUrl(String url) {
-  return url.isNotEmpty &&
-      (url.startsWith('http') ||
-          url.startsWith('rtp') ||
-          url.startsWith('rtsp') ||
-          url.startsWith('rtmp') ||
-          url.startsWith('tvbus://'));
-}
-
 /// 取 #EXTINF 最后一个逗号后的频道名，兼容引号内逗号。
 String extractM3uName(String line) {
   var inQuote = false;

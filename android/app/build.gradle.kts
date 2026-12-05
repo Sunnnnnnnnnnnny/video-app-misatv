@@ -45,8 +45,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // hook-release.aar 用了 java.time 等新 API，AGP 的 AAR 元数据检查要求
-        // 必须开启核心库脱糖，否则 checkReleaseAarMetadata 直接失败。
+        // 核心库脱糖：部分依赖用了 java.time 等新 API。
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -104,22 +103,13 @@ android {
         }
     }
 
-    // 两个构建变体：
-    //   full —— 现有全功能版（沉浸 + 常规 UI + 一起看 + 外部播放器）
-    //   tv   —— TV 精简版（只有沉浸界面；砍掉一起看 / 外部播放器 / JVM 资源）
-    //
-    // Dart 侧通过 --dart-define=MISA_TV=true 配合，让不用的页面被 tree-shake；
-    // 这里只负责「资源与清单层面」的裁剪（字体、assets）。
+    // 单一构建变体：全功能版（沉浸 + 常规 UI + 一起看 + 外部播放器）。
+    // TV 精简版已随直播功能移除（v2.0.0 重构）。
     flavorDimensions += "edition"
     productFlavors {
         create("full") {
             dimension = "edition"
             applicationId = "com.kniephos.kniephos"
-        }
-        create("tv") {
-            dimension = "edition"
-            // 独立包名：可与全功能版并存安装，互不覆盖。
-            applicationId = "com.kniephos.kniephos.tv"
         }
     }
 
@@ -238,12 +228,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
 
     // 核心库脱糖运行时（与 compileOptions.isCoreLibraryDesugaringEnabled 配套）。
-    // hook-release.aar 的 AAR 元数据要求 nio flavor 且 >= 2.1.5，普通 flavor 会被拒。
+    // 核心库脱糖运行时。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
-    // TVBus（Go 引擎）启动时按 core.pkg / core.sign 伪造 PackageManager。
-    // 适配自 FongMi/TV 的 hook-release.aar（GPL-3.0），仅 5KB。
-    implementation(files("libs/hook-release.aar"))
     // CatVod / wex 加固壳解密出的「真实蜘蛛」运行在宿主 ClassLoader 的 parent 链上，
     // 会直接引用 TVBox 宿主自带的 Java 库。Flutter 侧一个都没有，缺了就在
     // homeContent 抛 `NoClassDefFoundError: Failed resolution of: Lokhttp3/Request$Builder;`。

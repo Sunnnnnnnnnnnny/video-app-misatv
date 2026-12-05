@@ -326,7 +326,7 @@ class _ProfileOption extends StatelessWidget {
     final theme = Theme.of(context);
     final subtitle = profile.isLazy
         ? '未加载 · 切换时拉取'
-        : '${profile.siteCount} 站点 · ${profile.liveCount} 直播';
+        : '${profile.siteCount} 站点';
     return Padding(
       padding: EdgeInsets.only(bottom: large ? 10 : 6),
       child: InkWell(

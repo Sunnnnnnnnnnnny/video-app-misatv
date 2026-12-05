@@ -24,8 +24,6 @@ import 'services/cms_source.dart';
 import 'services/fonts/hero_fonts.dart';
 import 'services/jar_spider_service.dart';
 import 'services/js_spider_service.dart';
-import 'services/live/tvbus.dart';
-import 'services/live_service.dart';
 import 'services/local_store.dart';
 import 'services/player/external_playlist.dart';
 import 'services/player/player_window_session.dart';
@@ -45,10 +43,10 @@ void main(List<String> args) {
   });
 }
 
-/// TV 精简版的启动入口，由 `main_tv.dart` 调用。
+/// 备用启动入口（历史：曾由 TV 风味入口 `main_tv.dart` 调用；TV 风味已在
+/// v2.0.0 移除，`main_tv.dart` 已删除，目前无调用方，保留以备后续需要）。
 ///
-/// [rootBuilder] 决定根界面：TV 版传 `TvShell`，且 `main_tv.dart`
-/// **不 import app_shell.dart**，于是常规 UI 页面不会进编译产物。
+/// [rootBuilder] 决定根界面。
 void runKniephosTv(
   List<String> args,
   Widget Function() rootBuilder, {
@@ -166,7 +164,6 @@ Future<void> _bootstrap(
     http: http,
     sourceService: sourceService,
     searchService: SearchService(sourceService),
-    liveService: LiveService(http, sourceService),
     driveTokens: driveTokens,
   );
   // 播放失败时由 AppState 按需刷新网盘会话（夸克 `/member` 补发新 `__puus`）。
@@ -304,7 +301,6 @@ Future<void> _bootstrap(
       if (bossKey != null) await step('tray', bossKey.shutdown);
       // 再关独立播放器窗口：它有自己的 JVM/中继，必须在进程退出前收尾。
       await step('close-player-windows', closeAllStandalonePlayerWindows);
-      await step('tvbus', TvBusService.instance.shutdown);
       await step('spiders', sourceService.shutdown);
       try {
         state.watchParty.leave();

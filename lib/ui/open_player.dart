@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../core/platform/player_window.dart';
-import '../models/live.dart';
 import '../models/site_config.dart';
-import '../services/live/epg.dart';
 import '../services/player/player_window_session.dart';
 import '../state/app_state.dart';
 import 'default_external_player.dart';
-import 'pages/live_player_page.dart';
 import 'pages/player_page.dart';
 
 /// 内置播放器是否应该开在独立窗口里。
@@ -84,48 +81,5 @@ void _showPlayerMessage(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.showSnackBar(
     SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-  );
-}
-
-Future<void> openLivePlayer(
-  BuildContext context,
-  AppState app, {
-  required LiveBean bean,
-  required LiveChannel channel,
-  required LiveLine initialLine,
-  EpgEntry? epg,
-  List<LiveGroup> groups = const [],
-  Map<String, EpgEntry> epgEntries = const {},
-  String initialGroup = '',
-}) async {
-  if (shouldUseStandalonePlayer(app)) {
-    final opened = await openStandalonePlayerWindow(
-      payload: PlayerWindowPayload.live(
-        LiveWindowSession(
-          bean: bean,
-          channel: channel,
-          initialLine: initialLine,
-          epg: epg,
-          groups: groups,
-          epgEntries: epgEntries,
-          initialGroup: initialGroup,
-        ),
-      ),
-    );
-    if (opened) return;
-  }
-  if (!context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => LivePlayerPage(
-        bean: bean,
-        channel: channel,
-        initialLine: initialLine,
-        epg: epg,
-        groups: groups,
-        epgEntries: epgEntries,
-        initialGroup: initialGroup,
-      ),
-    ),
   );
 }

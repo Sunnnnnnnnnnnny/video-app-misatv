@@ -26,16 +26,12 @@ class LocalStore {
   static const kKazumiRules = 'kniephos.kazumiRules';
   static const kActiveProfile = 'kniephos.activeProfile';
   static const kActiveSite = 'kniephos.activeSite';
-  static const kActiveLive = 'kniephos.activeLive';
-  static const kActiveLiveProfile = 'kniephos.activeLiveProfile';
   static const kThemeMode = 'kniephos.themeMode';
   static const kAccentIndex = 'kniephos.accentIndex';
   static const kNavBarSize = 'kniephos.navBarSize';
   static const kNavBarAutoHide = 'kniephos.navBarAutoHide';
   static const kHomeColumns = 'kniephos.homeColumns';
   static const kHomeBrowseMode = 'kniephos.homeBrowseMode';
-  static const kLiveLayoutMode = 'kniephos.liveLayoutMode';
-  static const kLiveFavorites = 'kniephos.liveFavorites';
   static const kShowMovieQuotes = 'kniephos.showMovieQuotes';
 
   /// 内置源自动更新开关（fork 新增，默认开启）。
@@ -65,10 +61,8 @@ class LocalStore {
   static const kVideoDownloads = 'kniephos.videoDownloads';
   static const kDriveAccounts = 'kniephos.driveAccounts';
   static const kXunleiAccount = 'kniephos.xunleiAccount';
-  static const kLocalLives = 'kniephos.localLives';
   static const kAssrtToken = 'kniephos.assrtToken';
   static const kCustomSubtitleApis = 'kniephos.customSubtitleApis';
-  static const kLiveUaPolicy = 'kniephos.liveUaPolicy';
   static const kDanmakuSettings = 'kniephos.danmakuSettings';
   static const kContentFilter = 'kniephos.contentFilter';
   static const kMovieQuotes = 'kniephos.movieQuotes';
@@ -221,27 +215,6 @@ class LocalStore {
     }
   }
 
-  /// 本地导入的直播线路（独立于订阅，切档案/刷新订阅都不丢）。
-  List<LiveBean> loadLocalLives() {
-    final raw = _prefs.getString(kLocalLives);
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return decoded
-          .whereType<Map>()
-          .map((e) => LiveBean.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> saveLocalLives(List<LiveBean> lives) => _prefs.setString(
-    kLocalLives,
-    jsonEncode(lives.map((e) => e.toJson()).toList()),
-  );
-
   /// 弹幕显示偏好（JSON 字符串；由 DanmakuSettings 负责宽容解析）。
   String get danmakuSettingsJson => _prefs.getString(kDanmakuSettings) ?? '';
   Future<void> saveDanmakuSettingsJson(String json) =>
@@ -276,29 +249,6 @@ class LocalStore {
   Future<void> setCustomSubtitleApis(String text) =>
       _prefs.setString(kCustomSubtitleApis, text.trim());
 
-  /// 自定义直播 UA（JSON 字符串；由 LiveUaPolicy 负责宽容解析）。
-  String get liveUaPolicyJson => _prefs.getString(kLiveUaPolicy) ?? '';
-  Future<void> saveLiveUaPolicyJson(String json) =>
-      _prefs.setString(kLiveUaPolicy, json);
-
-  /// 当前直播订阅（独立于点播档案）。
-  String? get activeLiveProfileId => _prefs.getString(kActiveLiveProfile);
-  Future<void> setActiveLiveProfileId(String? id) async {
-    if (id == null || id.isEmpty) {
-      await _prefs.remove(kActiveLiveProfile);
-    } else {
-      await _prefs.setString(kActiveLiveProfile, id);
-    }
-  }
-
-  String? get activeLiveKey => _prefs.getString(kActiveLive);
-  Future<void> setActiveLiveKey(String? key) async {
-    if (key == null || key.isEmpty) {
-      await _prefs.remove(kActiveLive);
-    } else {
-      await _prefs.setString(kActiveLive, key);
-    }
-  }
 
   /// 首次启动的用户协议是否已同意。
   bool get eulaAccepted => _prefs.getBool(kEulaAccepted) ?? false;
@@ -328,17 +278,6 @@ class LocalStore {
   int get homeBrowseMode => _prefs.getInt(kHomeBrowseMode) ?? 0;
   Future<void> setHomeBrowseMode(int value) =>
       _prefs.setInt(kHomeBrowseMode, value);
-
-  /// 直播页频道布局：0 = 网格（一行多个），1 = 平铺（一行一个，完整显示标题）。
-  int get liveLayoutMode => _prefs.getInt(kLiveLayoutMode) ?? 0;
-  Future<void> setLiveLayoutMode(int value) =>
-      _prefs.setInt(kLiveLayoutMode, value);
-
-  /// 收藏的直播频道（`直播源|分组|频道名`）。
-  List<String> loadLiveFavorites() =>
-      _prefs.getStringList(kLiveFavorites) ?? const [];
-  Future<void> saveLiveFavorites(List<String> keys) =>
-      _prefs.setStringList(kLiveFavorites, keys);
 
   /// 首页顶部是否显示影视台词轮换。
   ///

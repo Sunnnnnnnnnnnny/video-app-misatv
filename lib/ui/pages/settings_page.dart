@@ -34,8 +34,6 @@ import '../../services/fonts/hero_fonts.dart';
 import '../../services/jvm/arm_bridge_runtime.dart';
 import '../../services/kazumi/kazumi_rule.dart';
 import '../../services/local_import_service.dart';
-import '../../services/local_live_service.dart';
-import '../../services/live/live_ua_policy.dart';
 import '../../services/jvm/jvm_runtime.dart';
 import '../../services/mpv_extension.dart';
 import '../../services/player/external_players.dart';
@@ -127,7 +125,7 @@ class SettingsPageState extends State<SettingsPage> {
                         title: Text(snapshot.name),
                         subtitle: Text(
                           '${_formatSnapshotTime(snapshot.savedAt)} · '
-                          '${snapshot.siteCount} 源 / ${snapshot.liveCount} 直播',
+                          '${snapshot.siteCount} 源',
                         ),
                         trailing: TextButton(
                           onPressed: () async {
@@ -545,91 +543,6 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                             ],
                           ),
-                  ),
-                  const SizedBox(height: 16),
-                  _Section(
-                    title: '直播源',
-                    icon: Icons.live_tv_rounded,
-                    collapsible: true,
-                    initiallyExpanded: false,
-                    trailing: Text(
-                      '${app.lives.length} 条',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                    summary: _LiveSummary(app: app),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (app.liveProfiles.isNotEmpty) ...[
-                          Text(
-                            '直播订阅',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          for (final profile in app.liveProfiles) ...[
-                            _ProfileTile(
-                              profile: profile,
-                              app: app,
-                              asLive: true,
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          const SizedBox(height: 2),
-                        ],
-                        if (!kIsWeb) ...[
-                          TextButton.icon(
-                            onPressed: () => showImportConfigSheet(context),
-                            icon: const Icon(Icons.link_rounded, size: 17),
-                            label: const Text('导入直播订阅（M3U / TXT 地址）'),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _importLocalLive(context),
-                            icon: const Icon(
-                              Icons.playlist_add_rounded,
-                              size: 17,
-                            ),
-                            label: const Text('导入本地直播源（TXT / M3U）'),
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        if (app.lives.isEmpty)
-                          EmptyState(
-                            icon: Icons.live_tv_outlined,
-                            title: '当前没有直播源',
-                            message: '导入 M3U / TXT 直播订阅，或使用含 lives 的 JSON 订阅',
-                            compact: true,
-                            action: kIsWeb
-                                ? null
-                                : TextButton.icon(
-                                    onPressed: () => _importLocalLive(context),
-                                    icon: const Icon(
-                                      Icons.playlist_add_rounded,
-                                    ),
-                                    label: const Text('导入本地直播源'),
-                                  ),
-                          )
-                        else
-                          _LiveSourceList(lives: app.lives, app: app),
-                        const SizedBox(height: 14),
-                        Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.35,
-                          ),
-                        ),
-                        _ActionRow(
-                          icon: Icons.badge_outlined,
-                          title: '自定义直播 UA',
-                          subtitle: _liveUaSubtitle(app),
-                          onTap: () => _editLiveUaPolicy(context, app),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
                 if (_pageIndex == _accountPage && !kIsWeb) ...[
@@ -1243,31 +1156,6 @@ class SettingsPageState extends State<SettingsPage> {
                                 label: Text(item.$2),
                                 selected: app.homeColumns == item.$1,
                                 onSelected: (_) => app.setHomeColumns(item.$1),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        Text('直播页布局', style: theme.textTheme.labelMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          '网格：一行显示多个频道；平铺：一行一个频道，长标题最多显示两行',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.55,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final item in const [(0, '网格'), (1, '平铺')])
-                              ChoiceChip(
-                                label: Text(item.$2),
-                                selected: app.liveLayoutMode == item.$1,
-                                onSelected: (_) =>
-                                    app.setLiveLayoutMode(item.$1),
                               ),
                           ],
                         ),

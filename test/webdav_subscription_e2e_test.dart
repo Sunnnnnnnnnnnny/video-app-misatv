@@ -27,7 +27,6 @@ void main() {
     // ignore: avoid_print
     print(
       'sites=${parsed.config.sites.length} '
-      'lives=${parsed.config.lives.length} '
       'spider=${parsed.config.spider}',
     );
 

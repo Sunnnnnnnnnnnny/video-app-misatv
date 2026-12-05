@@ -1,9 +1,7 @@
 import 'dart:convert';
 
-import '../../models/live.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
-import '../live/epg.dart';
 
 /// 交给独立播放器窗口的一次点播会话快照。
 ///
@@ -74,71 +72,6 @@ class VodWindowSession {
       );
 }
 
-/// 交给独立播放器窗口的一次直播会话快照。
-class LiveWindowSession {
-  const LiveWindowSession({
-    required this.bean,
-    required this.channel,
-    required this.initialLine,
-    this.epg,
-    this.groups = const [],
-    this.epgEntries = const {},
-    this.initialGroup = '',
-  });
-
-  final LiveBean bean;
-  final LiveChannel channel;
-  final LiveLine initialLine;
-  final EpgEntry? epg;
-  final List<LiveGroup> groups;
-  final Map<String, EpgEntry> epgEntries;
-  final String initialGroup;
-
-  Map<String, dynamic> toJson() => {
-    'bean': bean.toJson(),
-    'channel': channel.toJson(),
-    'initialLine': initialLine.toJson(),
-    if (epg != null) 'epg': epg!.toJson(),
-    'groups': groups.map((e) => e.toJson()).toList(),
-    'epgEntries': {
-      for (final entry in epgEntries.entries) entry.key: entry.value.toJson(),
-    },
-    'initialGroup': initialGroup,
-  };
-
-  factory LiveWindowSession.fromJson(
-    Map<String, dynamic> json,
-  ) => LiveWindowSession(
-    bean: LiveBean.fromJson(
-      Map<String, dynamic>.from(json['bean'] as Map? ?? const {}),
-    ),
-    channel: LiveChannel.fromJson(
-      Map<String, dynamic>.from(json['channel'] as Map? ?? const {}),
-    ),
-    initialLine: LiveLine.fromJson(
-      Map<String, dynamic>.from(json['initialLine'] as Map? ?? const {}),
-    ),
-    epg: json['epg'] is Map
-        ? EpgEntry.fromJson(Map<String, dynamic>.from(json['epg'] as Map))
-        : null,
-    groups: [
-      for (final item
-          in (json['groups'] is List ? json['groups'] as List : const []))
-        if (item is Map) LiveGroup.fromJson(Map<String, dynamic>.from(item)),
-    ],
-    epgEntries: {
-      for (final entry
-          in (json['epgEntries'] is Map ? json['epgEntries'] as Map : const {})
-              .entries)
-        if (entry.value is Map)
-          entry.key.toString(): EpgEntry.fromJson(
-            Map<String, dynamic>.from(entry.value as Map),
-          ),
-    },
-    initialGroup: (json['initialGroup'] ?? '').toString(),
-  );
-}
-
 /// 独立播放器窗口的启动参数前缀；后面跟载荷 JSON 文件的绝对路径。
 const standalonePlayerWindowArgPrefix = 'misa-player:';
 
@@ -154,24 +87,19 @@ String? standalonePlayerPayloadPath(String? raw) {
   return path.isEmpty ? null : path;
 }
 
-/// 独立播放器窗口的载荷：`kind` 决定子窗口渲染点播还是直播播放器。
+/// 独立播放器窗口的载荷：只承载点播播放器。
 class PlayerWindowPayload {
-  const PlayerWindowPayload._({required this.kind, this.vod, this.live});
+  const PlayerWindowPayload._({required this.kind, this.vod});
 
   factory PlayerWindowPayload.vod(VodWindowSession session) =>
       PlayerWindowPayload._(kind: 'vod', vod: session);
 
-  factory PlayerWindowPayload.live(LiveWindowSession session) =>
-      PlayerWindowPayload._(kind: 'live', live: session);
-
   final String kind;
   final VodWindowSession? vod;
-  final LiveWindowSession? live;
 
   String encode() => jsonEncode({
     'kind': kind,
     if (vod != null) 'vod': vod!.toJson(),
-    if (live != null) 'live': live!.toJson(),
   });
 
   static PlayerWindowPayload? decode(String raw) {
@@ -183,13 +111,6 @@ class PlayerWindowPayload {
         return PlayerWindowPayload.vod(
           VodWindowSession.fromJson(
             Map<String, dynamic>.from(decoded['vod'] as Map),
-          ),
-        );
-      }
-      if (kind == 'live' && decoded['live'] is Map) {
-        return PlayerWindowPayload.live(
-          LiveWindowSession.fromJson(
-            Map<String, dynamic>.from(decoded['live'] as Map),
           ),
         );
       }

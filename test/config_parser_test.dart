@@ -42,7 +42,6 @@ void main() {
           {"key": "e", "type": 1, "api": "http://e"},
           {"key": "f", "type": 1}
         ],
-        "lives": [{"name": "L1", "api": "http://l1.txt"}],
         "parses": [{"name": "p", "url": "http://p"}],
         "flags": ["qq"],
         "hosts": ["a.com=1.2.3.4"],
@@ -70,8 +69,6 @@ void main() {
 
       expect(parsed.config.hosts['a.com'], '1.2.3.4');
       expect(parsed.config.flags, ['qq']);
-      expect(parsed.config.lives.length, 1);
-      expect(parsed.config.lives.first.timeout, 15);
     });
 
     test('多仓订阅识别', () {
@@ -113,7 +110,6 @@ void main() {
           {"key":"a","type":3,"api":"csp_PushShare","ext":"./lib/token.json$$$./json/a.txt$$$db"},
           {"key":"b","type":3,"api":"csp_Youtube","ext":"{'token': './lib/token.json', 'json': './json/y.json'}"}
         ],
-        "lives":[{"name":"l","type":0,"url":"./listx.txt"}]
       }
       ''';
       final parsed = ConfigParser.parse(
@@ -136,10 +132,6 @@ void main() {
         b.ext,
         "{'token': 'https://cdn.example.com/sub/lib/token.json', "
         "'json': 'https://cdn.example.com/sub/json/y.json'}",
-      );
-      expect(
-        parsed.config.lives.single.url,
-        'https://cdn.example.com/sub/listx.txt',
       );
     });
 
@@ -184,13 +176,16 @@ void main() {
       expect(site.style, contains('rect'));
     });
 
-    test('live 别名：没有 sites 的直播配置也能导入', () {
+    test('纯直播配置（只有 live / lives）不再是有效订阅', () {
       const json =
           '{"live":[{"name":"L1","url":"http://l1.m3u8"},{"name":"L2","url":"http://l2.txt"}]}';
-      final parsed = ConfigParser.parse(json);
-      expect(parsed.config.sites, isEmpty);
-      expect(parsed.config.lives.length, 2);
-      expect(parsed.config.lives.first.url, 'http://l1.m3u8');
+      expect(() => ConfigParser.parse(json), throwsFormatException);
+      expect(
+        () => ConfigParser.parse(
+          '{"lives":[{"name":"L1","url":"http://l1.m3u"}]}',
+        ),
+        throwsFormatException,
+      );
     });
 
     test('py_ 前缀强制 filterable', () {
@@ -208,9 +203,9 @@ void main() {
       expect(parsed.config.sites.length, 1);
     });
 
-    test('直播文本与非 base64 文本保持原样', () {
-      const live = '#genre#\nCCTV1,http://a.m3u8';
-      expect(ConfigParser.decodeBase64Payload(live), live);
+    test('M3U 文本与非 base64 文本保持原样', () {
+      const m3u = '#genre#\nCCTV1,http://a.m3u8';
+      expect(ConfigParser.decodeBase64Payload(m3u), m3u);
       const plain = 'not-json-random-text';
       expect(ConfigParser.decodeBase64Payload(plain), plain);
     });
@@ -263,7 +258,7 @@ void main() {
           {"host": "live.ottiptv.cc", "header": {"User-Agent": "okHttp/1.5", "Referer": "https://live.ottiptv.cc/"}},
           {"host": "mgtv.ottiptv.cc", "header": {"User-Agent": "okHttp/1.5"}}
         ],
-        "lives": [{"name": "L1", "url": "http://l1.m3u"}]
+        "sites": [{"key": "a", "type": 1, "api": "http://a"}]
       }
       ''';
       final listParsed = ConfigParser.parse(listForm);
@@ -277,7 +272,7 @@ void main() {
       const objectForm = '''
       {
         "headers": {"host": "mgtv.ottiptv.cc", "header": {"user-agent": "okHttp/1.5"}},
-        "lives": [{"name": "L1", "url": "http://l1.m3u"}]
+        "sites": [{"key": "a", "type": 1, "api": "http://a"}]
       }
       ''';
       final objectParsed = ConfigParser.parse(objectForm);
@@ -288,22 +283,17 @@ void main() {
       );
     });
 
-    test('分组标题不算坏源，空直播线路被忽略', () {
+    test('分组标题不算坏源', () {
       const json = '''
       {
         "sites": [
           {"key": "1", "name": "--- 1 ---"},
           {"key": "a", "type": 1, "api": "http://a"}
-        ],
-        "lives": [
-          {"name": "空线路"},
-          {"name": "L1", "url": "http://l1.m3u"}
         ]
       }
       ''';
       final parsed = ConfigParser.parse(json);
       expect(parsed.config.sites.length, 1);
-      expect(parsed.config.lives.length, 1);
       final separator = parsed.report.items.first;
       expect(separator.status, 'SKIP');
       expect(separator.reason, 'SEPARATOR');

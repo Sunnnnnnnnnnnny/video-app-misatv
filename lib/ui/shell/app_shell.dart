@@ -10,7 +10,6 @@ import '../../core/theme/app_theme.dart';
 import '../pages/features_page.dart';
 import '../pages/home_page.dart';
 import '../pages/library_page.dart';
-import '../pages/live_page.dart';
 import '../pages/search_page.dart';
 import '../pages/settings_page.dart';
 import '../immersive/immersive_shell.dart';
@@ -59,11 +58,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       icon: Icons.search_rounded,
       outline: Icons.search_rounded,
       label: '搜索',
-    ),
-    _NavItem(
-      icon: Icons.live_tv_rounded,
-      outline: Icons.live_tv_outlined,
-      label: '直播',
     ),
     // 历史与收藏合并成「追片」一个 Tab：两者是同一件事的两面
     // （看过的 / 想看的），拆成两个 Tab 只是让底部横条多一格。
@@ -246,7 +240,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       children: [
         const HomePage(),
         const SearchPage(),
-        const LivePage(),
         const LibraryPage(),
         const FeaturesPage(),
         SettingsPage(key: _settingsKey),

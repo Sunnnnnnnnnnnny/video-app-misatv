@@ -14,7 +14,6 @@ import '../core/net/url_utils.dart';
 import '../core/utils/json_utils.dart';
 import '../models/dav.dart';
 import '../models/drive_account.dart';
-import '../models/live.dart';
 import '../models/media_server.dart';
 import '../models/site_config.dart';
 import '../models/source_health.dart';
@@ -48,15 +47,12 @@ import '../services/media/media_server_service.dart';
 import '../services/party/watch_party.dart';
 import '../services/py_spider/py_runtime.dart';
 import '../services/kazumi/kazumi_rule.dart';
-import '../services/live/epg_service.dart';
-import '../services/live/live_ua_policy.dart';
 import '../services/player/external_playlist.dart';
 import '../services/player/external_players.dart';
 import '../services/player/skip_segments.dart';
 import '../services/relay/local_relay.dart';
 import '../services/relay/relay_access.dart';
 import '../services/relay/proxy_rules.dart';
-import '../services/live_service.dart';
 import '../services/local_store.dart';
 import '../services/parse/parse_service.dart';
 import '../services/play_page_unwrap.dart';
@@ -101,7 +97,6 @@ class ImportPreview {
     required this.baseUrl,
     required this.name,
     required this.siteCount,
-    required this.liveCount,
     required this.added,
     required this.removed,
     required this.changed,
@@ -114,14 +109,12 @@ class ImportPreview {
   final String baseUrl;
   final String name;
   final int siteCount;
-  final int liveCount;
   final int added;
   final int removed;
   final int changed;
   final List<String> warnings;
   final List<MultiConfigEntry> depotEntries;
 
-  bool get isLiveOnly => siteCount == 0 && liveCount > 0;
   bool get isDepot => depotEntries.isNotEmpty;
 }
 
@@ -138,7 +131,6 @@ class AppState extends ChangeNotifier {
     required this.http,
     required this.sourceService,
     required this.searchService,
-    required this.liveService,
     required this.driveTokens,
   });
 
@@ -146,7 +138,6 @@ class AppState extends ChangeNotifier {
   final AppHttp http;
   final SourceService sourceService;
   final SearchService searchService;
-  final LiveService liveService;
   late final ParseService parseService = ParseService(http);
   late final SubtitleService subtitleService = SubtitleService(
     tokens: () => {'assrt': assrtToken},
@@ -164,7 +155,6 @@ class AppState extends ChangeNotifier {
     () => playerSettings,
     store: store,
   );
-  late final EpgService epgService = EpgService();
   late final DavService davService = DavService(store);
 
   /// 多端同步设置（设备名 / WebDAV 目标 / 局域网配对码）。
@@ -335,7 +325,6 @@ class AppState extends ChangeNotifier {
     final merged = SiteConfig(
       sites: sites,
       parses: base.parses,
-      lives: base.lives,
       flags: base.flags,
       spider: base.spider,
       jarCache: base.jarCache,
@@ -358,14 +347,6 @@ class AppState extends ChangeNotifier {
 
   String? activeSiteKey;
 
-  /// 当前直播订阅（独立于点播档案，切换点播不会改变它）。
-  String? activeLiveProfileId;
-
-  /// 当前直播订阅解析后的配置（只取 lives；点播的 config 仍是 activeProfile）。
-  SiteConfig? liveConfig;
-
-  /// 当前直播源（按 `名称|地址` 记录），直播页与设置页共用。
-  String? activeLiveKey;
   ThemeMode themeMode = ThemeMode.system;
   int accentIndex = 0;
 
@@ -381,11 +362,6 @@ class AppState extends ChangeNotifier {
   /// 首页分类浏览方式：0 = 换页（上一页 / 下一页），1 = 瀑布（滑到底自动加载）。
   int homeBrowseMode = 0;
 
-  /// 直播页频道布局：0 = 网格（一行多个），1 = 平铺（一行一个，完整显示标题）。
-  int liveLayoutMode = 0;
-
-  /// 收藏的直播频道（`直播源|分组|频道名`），跨启动保留。
-  Set<String> liveFavorites = <String>{};
 
   /// 首页顶部是否显示影视台词轮换。
   bool showMovieQuotes = true;
@@ -464,13 +440,9 @@ class AppState extends ChangeNotifier {
   /// 源健康度落盘防抖：一轮搜索会连续触发几十次成功/失败回调。
   Timer? _sourceHealthSaveTimer;
 
-  /// 本地导入的直播线路：独立于订阅，切档案 / 刷新订阅都不会丢。
-  List<LiveBean> localLives = [];
   String assrtToken = '';
   String customSubtitleApis = '';
 
-  /// 自定义直播 UA 设置（默认 UA + 按接口的例外规则）；空 = 沿用自动探测。
-  LiveUaPolicy liveUaPolicy = LiveUaPolicy.none;
   DanmakuSettings danmakuSettings = DanmakuSettings.defaults();
   ContentFilterSettings contentFilter = ContentFilterSettings.defaults();
 
@@ -496,20 +468,8 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  ConfigProfile? get activeLiveProfile {
-    for (final p in profiles) {
-      if (p.id == activeLiveProfileId) return p;
-    }
-    return null;
-  }
-
-  /// 点播订阅：过滤掉纯直播订阅，避免它把点播配置清空。
-  List<ConfigProfile> get vodProfiles =>
-      profiles.where((p) => !p.isLiveOnly).toList();
-
-  /// 可作为直播订阅的档案（含 lives 的 JSON 或纯 M3U/TXT 订阅）。
-  List<ConfigProfile> get liveProfiles =>
-      profiles.where((p) => p.liveCount > 0).toList();
+  /// 点播订阅档案。
+  List<ConfigProfile> get vodProfiles => profiles;
 
   /// 非多仓的点播档案：选源弹层里仍用芯片快捷切换。
   List<ConfigProfile> get standaloneVodProfiles =>
@@ -585,316 +545,6 @@ class AppState extends ChangeNotifier {
 
   List<SourceBean> get usableSites =>
       config?.sites.where(isSiteUsable).toList() ?? const [];
-
-  /// 直播播放要用的 host → 请求头规则。
-  ///
-  /// 直播订阅和点播订阅可能是两份档案：先取直播订阅自己的，再补充点播
-  /// 订阅里的规则（同一 host 以直播订阅为准）。
-  List<HeaderRule> get liveHeaderRules {
-    final out = <HeaderRule>[];
-    final seen = <String>{};
-    for (final rule in <HeaderRule>[
-      ...?liveConfig?.headers,
-      ...?config?.headers,
-    ]) {
-      if (seen.add(rule.host.toLowerCase())) out.add(rule);
-    }
-    return out;
-  }
-
-  List<LiveBean> get lives {
-    final subscription = liveConfig?.lives ?? const <LiveBean>[];
-    if (localLives.isEmpty) return subscription;
-    final out = <LiveBean>[...subscription];
-    final seen = <String>{for (final bean in subscription) liveKeyOf(bean)};
-    for (final bean in localLives) {
-      if (seen.add(liveKeyOf(bean))) out.add(bean);
-    }
-    return out;
-  }
-
-  String liveKeyOf(LiveBean bean) => '${bean.name}|${bean.url}';
-
-  /// 原始 JSON 条目的直播 key；与 ConfigParser 一样，url 为空时回落到 api。
-  static String rawLiveKeyOf(Object? item, [int index = 0]) {
-    if (item is! Map) return '';
-    final rawUrl = (item['url'] ?? '').toString();
-    final url = rawUrl.trim().isNotEmpty
-        ? rawUrl
-        : (item['api'] ?? '').toString();
-    final rawName = (item['name'] ?? '').toString();
-    final name = rawName.trim().isEmpty ? '线路${index + 1}' : rawName;
-    return '$name|$url';
-  }
-
-  static int _rawLiveIndex(List<dynamic> lives, String key) {
-    for (var i = 0; i < lives.length; i++) {
-      if (rawLiveKeyOf(lives[i], i) == key) return i;
-    }
-    return -1;
-  }
-
-  /// 当前直播源的下标：没设置或配置里已不存在时回落到第一条。
-  int get activeLiveIndex {
-    final list = lives;
-    if (list.isEmpty) return 0;
-    final index = list.indexWhere((b) => liveKeyOf(b) == activeLiveKey);
-    return index < 0 ? 0 : index;
-  }
-
-  LiveBean? get activeLive => lives.isEmpty ? null : lives[activeLiveIndex];
-
-  Future<void> setActiveLive(LiveBean bean) async {
-    final key = liveKeyOf(bean);
-    if (key == activeLiveKey) return;
-    activeLiveKey = key;
-    await store.setActiveLiveKey(key);
-    notifyListeners();
-  }
-
-  int get _subscriptionLiveCount => liveConfig?.lives.length ?? 0;
-
-  /// 编辑一条直播源：订阅线路写回原始 JSON，本地线路写回本地列表。
-  Future<bool> updateLiveSource(int index, LiveBean bean) async {
-    final list = lives;
-    if (index < 0 || index >= list.length) return false;
-    final oldKey = liveKeyOf(list[index]);
-    final newKey = liveKeyOf(bean);
-    final wasActive = activeLiveKey == oldKey;
-    if (index >= _subscriptionLiveCount) {
-      final localIndex = index - _subscriptionLiveCount;
-      if (localIndex < 0 || localIndex >= localLives.length) return false;
-      localLives[localIndex] = bean;
-      await store.saveLocalLives(localLives);
-      if (wasActive) {
-        activeLiveKey = newKey;
-        await store.setActiveLiveKey(activeLiveKey);
-      }
-      notifyListeners();
-      return true;
-    }
-    final profile = activeLiveProfile;
-    final ok = await _editRawLives(
-      (rawLives) {
-        final rawIndex = _rawLiveIndex(rawLives, oldKey);
-        if (rawIndex < 0) return;
-        final old = rawLives[rawIndex];
-        final entry = old is Map
-            ? Map<String, dynamic>.from(old)
-            : <String, dynamic>{};
-        entry['name'] = bean.name;
-        final type = bean.type.trim();
-        entry['type'] = int.tryParse(type) ?? (type.isEmpty ? 0 : type);
-        // 有的源只写 `api` 不写 `url`：沿用原字段，避免凭空多出一个 url。
-        final hasUrl = (entry['url'] ?? '').toString().trim().isNotEmpty;
-        if (hasUrl || entry['api'] == null) {
-          entry['url'] = bean.url;
-        } else {
-          entry['api'] = bean.url;
-        }
-        if (bean.epg.trim().isEmpty) {
-          entry.remove('epg');
-        } else {
-          entry['epg'] = bean.epg.trim();
-        }
-        if (bean.timeZone.trim().isEmpty) {
-          entry.remove('timeZone');
-        } else {
-          entry['timeZone'] = bean.timeZone.trim();
-        }
-        // 自定义 UA：留空就删掉该字段，让加载时回落到自动探测
-        // （已知服务用其指定 UA，其余用 okhttp/3.12.0）。
-        if (bean.ua.trim().isEmpty) {
-          entry.remove('ua');
-        } else {
-          entry['ua'] = bean.ua.trim();
-        }
-        rawLives[rawIndex] = entry;
-      },
-      markRestored: {newKey},
-      removeAdded: {oldKey},
-      markAdded: profile?.addedLiveKeys.contains(oldKey) == true
-          ? {newKey}
-          : const {},
-    );
-    if (ok && wasActive) {
-      activeLiveKey = newKey;
-      await store.setActiveLiveKey(activeLiveKey);
-      notifyListeners();
-    }
-    return ok;
-  }
-
-  /// 删除一条直播源；删掉的正好是当前线路时回落到第一条。
-  ///
-  /// 订阅线路同时写入 tombstone，刷新订阅时不会重新出现。
-  Future<bool> removeLiveSource(int index) async {
-    final list = lives;
-    if (index < 0 || index >= list.length) return false;
-    if (index >= _subscriptionLiveCount) {
-      final localIndex = index - _subscriptionLiveCount;
-      if (localIndex < 0 || localIndex >= localLives.length) return false;
-      final removed = localLives.removeAt(localIndex);
-      if (activeLiveKey == liveKeyOf(removed)) {
-        activeLiveKey = lives.isNotEmpty ? liveKeyOf(lives.first) : null;
-        await store.setActiveLiveKey(activeLiveKey);
-      }
-      await store.saveLocalLives(localLives);
-      notifyListeners();
-      return true;
-    }
-    final key = liveKeyOf(list[index]);
-    final removed = await _editRawLives((rawLives) {
-      for (var i = rawLives.length - 1; i >= 0; i--) {
-        if (rawLiveKeyOf(rawLives[i], i) == key) rawLives.removeAt(i);
-      }
-    }, markDeleted: {key});
-    if (removed) return true;
-    final profile = activeLiveProfile;
-    if (profile == null) return false;
-    return _removeLiveByTombstone(profile, key);
-  }
-
-  /// 新增一条本地直播线路（已复制到应用数据目录）。
-  Future<void> addLocalLive(LiveBean bean, {bool activate = true}) async {
-    localLives = [
-      ...localLives.where((e) => liveKeyOf(e) != liveKeyOf(bean)),
-      bean,
-    ];
-    await store.saveLocalLives(localLives);
-    if (activate) {
-      activeLiveKey = liveKeyOf(bean);
-      await store.setActiveLiveKey(activeLiveKey);
-    }
-    notifyListeners();
-  }
-
-  /// 非标准订阅（无法改写原文）也能删直播：只记墓碑并从可见配置里过滤。
-  Future<bool> _removeLiveByTombstone(ConfigProfile profile, String key) async {
-    final SiteConfig parsed;
-    try {
-      parsed = ConfigParser.parse(
-        profile.rawJson,
-        baseUrl: profile.resolveBaseUrl,
-        jarReady: jarReady,
-      ).config;
-    } catch (_) {
-      return false;
-    }
-    if (!parsed.lives.any((live) => liveKeyOf(live) == key)) return false;
-    return _commitLiveConfig(
-      profile,
-      rawJson: profile.rawJson,
-      config: parsed,
-      markDeleted: {key},
-    );
-  }
-
-  /// 在当前配置的 rawJson 里改 `lives`，重新解析后落盘。
-  ///
-  /// 只有 JSON 订阅能这样改；解析失败或没有 `lives` / `live` 数组时返回 false。
-  /// 两个字段名都要认：有的订阅只写 `live`，[addLivesToProfile] 也是同一套判断，
-  /// 否则会出现「加得进去、却删不掉 / 改不了」的割裂。
-  Future<bool> _editRawLives(
-    void Function(List<dynamic> rawLives) mutate, {
-    Set<String> markDeleted = const {},
-    Set<String> markRestored = const {},
-    Set<String> markAdded = const {},
-    Set<String> removeAdded = const {},
-  }) async {
-    final profile = activeLiveProfile;
-    if (profile == null) return false;
-    final Map<String, dynamic> root;
-    try {
-      final decoded = parseJsonLenient(profile.rawJson);
-      if (decoded is! Map) return false;
-      root = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return false;
-    }
-    final field = root['lives'] is List
-        ? 'lives'
-        : (root['live'] is List ? 'live' : 'lives');
-    final rawLives = root[field];
-    if (rawLives is! List) return false;
-
-    mutate(rawLives);
-    final rawJson = const JsonEncoder.withIndent('  ').convert(root);
-    final parsed = ConfigParser.parse(
-      rawJson,
-      baseUrl: profile.resolveBaseUrl,
-      jarReady: jarReady,
-    ).config;
-    return _commitLiveConfig(
-      profile,
-      rawJson: rawJson,
-      config: parsed,
-      markDeleted: markDeleted,
-      markRestored: markRestored,
-      markAdded: markAdded,
-      removeAdded: removeAdded,
-    );
-  }
-
-  /// 统一提交直播档案变更，确保删除墓碑和本地线路标记不会在重建档案时丢失。
-  Future<bool> _commitLiveConfig(
-    ConfigProfile profile, {
-    required String rawJson,
-    required SiteConfig config,
-    Set<String> markDeleted = const {},
-    Set<String> markRestored = const {},
-    Set<String> markAdded = const {},
-    Set<String> removeAdded = const {},
-  }) async {
-    final deletedLiveKeys = <String>{...profile.deletedLiveKeys, ...markDeleted}
-      ..removeAll(markRestored);
-    final addedLiveKeys = <String>{...profile.addedLiveKeys}
-      ..removeAll(markDeleted)
-      ..removeAll(removeAdded)
-      ..addAll(markAdded);
-    final effective = _withoutDeletedLives(config, deletedLiveKeys.toList());
-    profiles = [
-      for (final p in profiles)
-        if (p.id == profile.id)
-          ConfigProfile(
-            id: p.id,
-            name: p.name,
-            url: p.url,
-            baseUrl: p.baseUrl,
-            rawJson: rawJson,
-            importedAt: p.importedAt,
-            report: profile.report,
-            siteCount: p.siteCount,
-            liveCount: effective.lives.length,
-            lastRefreshAt: p.lastRefreshAt,
-            deletedSiteKeys: p.deletedSiteKeys,
-            deletedLiveKeys: deletedLiveKeys.toList(),
-            addedSiteKeys: p.addedSiteKeys,
-            addedLiveKeys: addedLiveKeys.toList(),
-            depotId: p.depotId,
-            depotName: p.depotName,
-            depotOrder: p.depotOrder,
-          )
-        else
-          p,
-    ];
-    if (profile.id == activeLiveProfileId) {
-      liveConfig = effective;
-      final remaining = lives;
-      if (remaining.isEmpty) {
-        activeLiveKey = null;
-      } else if (!remaining.any((b) => liveKeyOf(b) == activeLiveKey)) {
-        activeLiveKey = liveKeyOf(remaining.first);
-      }
-      await store.setActiveLiveKey(activeLiveKey);
-    }
-    if (profile.id == activeProfileId) {
-      _setConfig(effective);
-    }
-    await _persistProfiles();
-    notifyListeners();
-    return true;
-  }
 
   ImportReport get activeReport => activeProfile?.report ?? ImportReport.empty;
 
@@ -1067,12 +717,9 @@ class AppState extends ChangeNotifier {
             importedAt: p.importedAt,
             report: parsed.report,
             siteCount: p.siteCount,
-            liveCount: p.liveCount,
             lastRefreshAt: p.lastRefreshAt,
             deletedSiteKeys: p.deletedSiteKeys,
-            deletedLiveKeys: p.deletedLiveKeys,
             addedSiteKeys: p.addedSiteKeys,
-            addedLiveKeys: p.addedLiveKeys,
             depotId: p.depotId,
             depotName: p.depotName,
             depotOrder: p.depotOrder,
@@ -1122,8 +769,6 @@ class AppState extends ChangeNotifier {
     searchService.onHealthChanged = _scheduleSourceHealthSave;
     activeProfileId = store.activeProfileId;
     activeSiteKey = store.activeSiteKey;
-    activeLiveProfileId = store.activeLiveProfileId;
-    activeLiveKey = store.activeLiveKey;
     themeMode = switch (store.themeMode) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
@@ -1134,8 +779,6 @@ class AppState extends ChangeNotifier {
     navBarAutoHide = store.navBarAutoHide;
     homeColumns = store.homeColumns <= 0 ? 0 : store.homeColumns.clamp(4, 8);
     homeBrowseMode = store.homeBrowseMode == 1 ? 1 : 0;
-    liveLayoutMode = store.liveLayoutMode == 1 ? 1 : 0;
-    liveFavorites = store.loadLiveFavorites().toSet();
     showMovieQuotes = store.showMovieQuotes;
     rememberedWindowSize = store.loadWindowSize();
     eulaAccepted = store.eulaAccepted;
@@ -1170,11 +813,8 @@ class AppState extends ChangeNotifier {
       syncSettings = syncSettings.ensureDeviceId();
       unawaited(store.saveSyncSettings(syncSettings));
     }
-    localLives = store.loadLocalLives();
     assrtToken = store.assrtToken;
     customSubtitleApis = store.customSubtitleApis;
-    liveUaPolicy = LiveUaPolicy.fromJsonString(store.liveUaPolicyJson);
-    LiveUaPolicy.current = liveUaPolicy;
     danmakuSettings = DanmakuSettings.fromJsonString(store.danmakuSettingsJson);
     contentFilter = ContentFilterSettings.fromJsonString(
       store.contentFilterJson,
@@ -1197,27 +837,9 @@ class AppState extends ChangeNotifier {
       unawaited(_refreshDriveSession('bili'));
     }
     final active = activeProfile;
-    // 老版本把纯直播订阅当成点播档案：启动时把点播切回第一个真正含站点的档案。
-    if (active != null && active.isLiveOnly && activeLiveProfileId == null) {
-      activeLiveProfileId = active.id;
-    }
-    if (active == null || active.isLiveOnly) {
+    if (active == null) {
       final vod = vodProfiles;
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
-    }
-    if (activeLiveProfileId == null) {
-      final preferred = activeProfile;
-      if (preferred != null && preferred.liveCount > 0) {
-        activeLiveProfileId = preferred.id;
-      } else if (liveProfiles.isNotEmpty) {
-        activeLiveProfileId = liveProfiles.first.id;
-      }
-    } else if (!profiles.any(
-      (p) => p.id == activeLiveProfileId && p.liveCount > 0,
-    )) {
-      activeLiveProfileId = liveProfiles.isNotEmpty
-          ? liveProfiles.first.id
-          : null;
     }
     jarReady = await JvmRuntime.jarSpiderReady();
     if (!playerWindow &&
@@ -1228,11 +850,9 @@ class AppState extends ChangeNotifier {
       await _refreshReports();
     }
     _loadActiveConfig();
-    _loadActiveLiveConfig();
     _syncGlobalJar();
     if (!playerWindow) {
       await store.setActiveProfileId(activeProfileId);
-      await store.setActiveLiveProfileId(activeLiveProfileId);
       await _purgeUnusedJars();
     }
     ready = true;
@@ -1240,7 +860,6 @@ class AppState extends ChangeNotifier {
     AppLog.i(
       'state',
       '初始化完成 档案=${profiles.length} 源=${config?.sites.length ?? 0} '
-          '直播订阅=${activeLiveProfile?.name ?? '-'} 直播线路=${lives.length} '
           '收藏=${favorites.length} 历史=${history.length} jarReady=$jarReady',
     );
   }
@@ -1268,8 +887,6 @@ class AppState extends ChangeNotifier {
     _syncDriveTokens();
     assrtToken = store.assrtToken;
     customSubtitleApis = store.customSubtitleApis;
-    liveUaPolicy = LiveUaPolicy.fromJsonString(store.liveUaPolicyJson);
-    LiveUaPolicy.current = liveUaPolicy;
     danmakuSettings = DanmakuSettings.fromJsonString(store.danmakuSettingsJson);
     contentFilter = ContentFilterSettings.fromJsonString(
       store.contentFilterJson,
@@ -1366,7 +983,6 @@ class AppState extends ChangeNotifier {
     return SiteConfig(
       sites: keep,
       parses: config.parses,
-      lives: config.lives,
       flags: config.flags,
       spider: config.spider,
       jarCache: config.jarCache,
@@ -1379,62 +995,6 @@ class AppState extends ChangeNotifier {
       proxy: config.proxy,
       headers: config.headers,
     );
-  }
-
-  /// 去掉用户已删除的直播线路（档案里的 tombstone 随备份持久化）。
-  static SiteConfig _withoutDeletedLives(
-    SiteConfig config,
-    List<String> deletedKeys,
-  ) {
-    if (deletedKeys.isEmpty || config.lives.isEmpty) return config;
-    final deleted = deletedKeys.toSet();
-    final keep = [
-      for (final live in config.lives)
-        if (!deleted.contains('${live.name}|${live.url}')) live,
-    ];
-    if (keep.length == config.lives.length) return config;
-    return SiteConfig(
-      sites: config.sites,
-      parses: config.parses,
-      lives: keep,
-      flags: config.flags,
-      spider: config.spider,
-      jarCache: config.jarCache,
-      danmaku: config.danmaku,
-      wallpaper: config.wallpaper,
-      hosts: config.hosts,
-      rules: config.rules,
-      doh: config.doh,
-      ads: config.ads,
-      proxy: config.proxy,
-      headers: config.headers,
-    );
-  }
-
-  /// 解析当前直播订阅（与点播档案完全独立）；本地直播线路追加在最后。
-  void _loadActiveLiveConfig() {
-    final profile = activeLiveProfile;
-    liveConfig = null;
-    if (profile != null) {
-      try {
-        liveConfig = _withoutDeletedLives(
-          ConfigParser.parse(
-            profile.rawJson,
-            baseUrl: profile.resolveBaseUrl,
-            jarReady: jarReady,
-          ).config,
-          profile.deletedLiveKeys,
-        );
-      } catch (_) {
-        liveConfig = null;
-      }
-    }
-    final availableLives = lives;
-    if (availableLives.isEmpty) {
-      activeLiveKey = null;
-    } else if (!availableLives.any((b) => liveKeyOf(b) == activeLiveKey)) {
-      activeLiveKey = liveKeyOf(availableLives.first);
-    }
   }
 
   Future<void> setActiveSite(String key) async {
@@ -1545,42 +1105,11 @@ class AppState extends ChangeNotifier {
       );
       if (probe != null) break;
     }
-    final probeHead = (probe?.body ?? '').trimLeft();
-    final probedLive =
-        probeHead.startsWith('#EXTM3U') ||
-        probeHead.startsWith('#EXTINF') ||
-        (!probeHead.startsWith('{') &&
-            !probeHead.startsWith('[') &&
-            probeHead.isNotEmpty &&
-            _looksLikeLiveList(probeHead));
-    if (probedLive) {
-      final label = (name ?? '').trim().isNotEmpty
-          ? name!.trim()
-          : _nameFromUrl(trimmed, profiles.length + 1);
-      final liveJson = jsonEncode({
-        'lives': [
-          {'name': label, 'api': trimmed, 'type': 0, 'timeout': 30},
-        ],
-      });
-      return (text: liveJson, url: trimmed, baseUrl: '', name: label);
-    }
     final res = await _fetchSubscription(trimmed);
     final raw = res.body;
     _ensureTextResponse(raw, res.contentType);
     // 有的订阅把 JSON 包成 base64 / CBC 密文，先解一层再判断形态。
     final body = ConfigParser.decodePayload(raw);
-    if (_looksLikeLiveList(body)) {
-      // 直播列表不是 TVBox 配置：包成只含 live 的配置，直播页即可直接使用。
-      final label = (name ?? '').trim().isNotEmpty
-          ? name!.trim()
-          : _nameFromUrl(trimmed, profiles.length + 1);
-      final liveJson = jsonEncode({
-        'lives': [
-          {'name': label, 'api': trimmed, 'type': 0, 'timeout': 30},
-        ],
-      });
-      return (text: liveJson, url: trimmed, baseUrl: '', name: label);
-    }
     if (!body.contains('{') && !body.contains('[')) {
       throw AppException('返回内容不是 TVBox 订阅配置（可能是加密、图片或已失效的接口）');
     }
@@ -1615,7 +1144,6 @@ class AppState extends ChangeNotifier {
         baseUrl: baseUrl,
         name: label,
         siteCount: 0,
-        liveCount: 0,
         added: 0,
         removed: 0,
         changed: 0,
@@ -1654,18 +1182,6 @@ class AppState extends ChangeNotifier {
     for (final key in oldSites.keys) {
       if (!newSites.containsKey(key)) removed++;
     }
-    final newLives = {
-      for (final live in parsed.config.lives) '${live.name}|${live.url}': live,
-    };
-    final oldLives = {
-      for (final live in currentConfig.lives) '${live.name}|${live.url}': live,
-    };
-    for (final key in newLives.keys) {
-      if (!oldLives.containsKey(key)) added++;
-    }
-    for (final key in oldLives.keys) {
-      if (!newLives.containsKey(key)) removed++;
-    }
     final label = (name ?? '').trim().isNotEmpty
         ? name!.trim()
         : (url.isEmpty ? '本地配置' : _nameFromUrl(url, profiles.length + 1));
@@ -1675,7 +1191,6 @@ class AppState extends ChangeNotifier {
       baseUrl: baseUrl,
       name: label,
       siteCount: parsed.config.sites.length,
-      liveCount: parsed.config.lives.length,
       added: added,
       removed: removed,
       changed: changed,
@@ -1806,7 +1321,6 @@ class AppState extends ChangeNotifier {
     }
     final head = body.trimLeft().replaceFirst('\uFEFF', '').trimLeft();
     if (head.startsWith('<')) return true;
-    if (_looksLikeLiveList(body)) return false;
     return !body.contains('{') && !body.contains('[');
   }
 
@@ -1842,38 +1356,6 @@ class AppState extends ChangeNotifier {
         throw AppException('该地址返回的是二进制内容，不是 TVBox 配置（源可能已失效）');
       }
     }
-  }
-
-  /// m3u / TVBox 直播文本（`频道名,地址`）。
-  ///
-  /// 只看开头：TVBox JSON 配置里也可能出现 `#EXTINF`（去广告正则里常带
-  /// `#EXT-X-DISCONTINUITY…#EXTINF:3,…`），按「正文任意位置包含标记」判断
-  /// 会把 JSON 订阅误当成直播单，导致点播站点一条都导不进去。
-  bool _looksLikeLiveList(String body) {
-    final text = body.trimLeft().replaceFirst('\uFEFF', '').trimLeft();
-    if (text.isEmpty) return false;
-    if (text.startsWith('{') || text.startsWith('[')) return false;
-    final firstLine = text.split('\n').first.trim().toUpperCase();
-    if (firstLine.startsWith('#EXTM3U') || firstLine.startsWith('#EXTINF')) {
-      return true;
-    }
-    if (text.contains('#genre#')) return true;
-    var hits = 0;
-    var total = 0;
-    for (final line
-        in text
-            .split('\n')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .take(40)) {
-      if (line.startsWith('#')) continue;
-      total++;
-      if (line.contains(',') &&
-          RegExp(r'https?://|rtmp://|rtsp://|p3p://|mitv://').hasMatch(line)) {
-        hits++;
-      }
-    }
-    return total >= 3 && hits / total > 0.6;
   }
 
   Future<ImportOutcome> importFromJson(String text, {String? name}) async {
@@ -1924,22 +1406,6 @@ class AppState extends ChangeNotifier {
       final raw = res.body;
       _ensureTextResponse(raw, res.contentType);
       final body = ConfigParser.decodePayload(raw);
-      if (_looksLikeLiveList(body)) {
-        final liveJson = jsonEncode({
-          'lives': [
-            {'name': profile.name, 'api': url, 'type': 0},
-          ],
-        });
-        return await _importText(
-          liveJson,
-          url: url,
-          baseUrl: res.url,
-          name: profile.name,
-          replaceProfileId: id,
-          activate: activate,
-          requireContent: true,
-        );
-      }
       if (!body.contains('{') && !body.contains('[')) {
         throw AppException('返回内容不是 TVBox 订阅配置（可能是加密、图片或已失效的接口）');
       }
@@ -2077,7 +1543,6 @@ class AppState extends ChangeNotifier {
       rawJson: profile.rawJson,
       savedAt: DateTime.now(),
       siteCount: profile.siteCount,
-      liveCount: profile.liveCount,
     );
     final list = [
       snapshot,
@@ -2150,9 +1615,7 @@ class AppState extends ChangeNotifier {
       );
     }
 
-    if (requireContent &&
-        parsed.config.sites.isEmpty &&
-        parsed.config.lives.isEmpty) {
+    if (requireContent && parsed.config.sites.isEmpty) {
       throw AppException('订阅刷新结果为空，已保留原配置');
     }
 
@@ -2169,12 +1632,7 @@ class AppState extends ChangeNotifier {
       }
     }
     final deletedKeys = existing?.deletedSiteKeys ?? const <String>[];
-    final deletedLiveKeys = existing?.deletedLiveKeys ?? const <String>[];
     final addedKeys = existing?.addedSiteKeys ?? const <String>[];
-    final addedLiveKeys = [
-      for (final key in existing?.addedLiveKeys ?? const <String>[])
-        if (!deletedLiveKeys.contains(key)) key,
-    ];
     final merged = mergeAddedSites(rawJson, existing, addedKeys);
     if (merged != rawJson) {
       rawJson = merged;
@@ -2184,18 +1642,7 @@ class AppState extends ChangeNotifier {
         jarReady: jarReady,
       );
     }
-    // 本地并入的直播线路同样要保活：否则刷新一次就被远端内容冲掉。
-    final mergedLives = mergeAddedLives(rawJson, existing, addedLiveKeys);
-    if (mergedLives != rawJson) {
-      rawJson = mergedLives;
-      parsed = ConfigParser.parse(
-        rawJson,
-        baseUrl: baseUrl ?? url,
-        jarReady: jarReady,
-      );
-    }
     var prunedAll = _pruneDeletedSites(rawJson, deletedKeys);
-    prunedAll = _pruneDeletedLives(prunedAll, deletedLiveKeys);
     if (prunedAll != rawJson) {
       rawJson = prunedAll;
       parsed = ConfigParser.parse(
@@ -2204,10 +1651,7 @@ class AppState extends ChangeNotifier {
         jarReady: jarReady,
       );
     }
-    final effective = _withoutDeletedLives(
-      _withoutDeletedSites(parsed.config, deletedKeys),
-      deletedLiveKeys,
-    );
+    final effective = _withoutDeletedSites(parsed.config, deletedKeys);
 
     final now = DateTime.now();
     final profileName = (name ?? '').trim().isNotEmpty
@@ -2222,12 +1666,9 @@ class AppState extends ChangeNotifier {
       importedAt: existing?.importedAt ?? now,
       report: parsed.report,
       siteCount: effective.sites.length,
-      liveCount: effective.lives.length,
       lastRefreshAt: url.isEmpty ? null : now,
       deletedSiteKeys: deletedKeys,
-      deletedLiveKeys: deletedLiveKeys,
       addedSiteKeys: addedKeys,
-      addedLiveKeys: addedLiveKeys,
       depotId: existing?.depotId ?? '',
       depotName: existing?.depotName ?? '',
       depotOrder: existing?.depotOrder ?? 0,
@@ -2247,13 +1688,7 @@ class AppState extends ChangeNotifier {
       ];
     }
 
-    final liveOnly = effective.sites.isEmpty && effective.lives.isNotEmpty;
-    final wasActiveLive =
-        activeLiveProfileId == profile.id ||
-        (existing != null && activeLiveProfileId == existing.id);
-
-    // 点播：纯直播订阅（M3U / TXT / 只有 lives 的 JSON）不碰点播档案。
-    if (!liveOnly && (activate || activeProfileId == profile.id)) {
+    if (activate || activeProfileId == profile.id) {
       activeProfileId = profile.id;
       _setConfig(effective);
       _syncGlobalJar();
@@ -2263,30 +1698,9 @@ class AppState extends ChangeNotifier {
       await store.setActiveProfileId(activeProfileId);
       await store.setActiveSiteKey(activeSiteKey);
     }
-
-    // 直播：独立选择。导入普通 JSON 时，若用户已有直播订阅则保持不动；
-    // 只有纯直播订阅导入、或该档案本来就是当前直播订阅（刷新）时才更新。
-    final takeLive = liveOnly
-        ? (activate || wasActiveLive || activeLiveProfileId == null)
-        : (wasActiveLive ||
-              (activeLiveProfileId == null && parsed.config.lives.isNotEmpty));
-    if (takeLive) {
-      activeLiveProfileId = profile.id;
-      liveConfig = effective;
-      final availableLives = lives;
-      if (availableLives.isEmpty) {
-        activeLiveKey = null;
-      } else if (!availableLives.any((b) => liveKeyOf(b) == activeLiveKey)) {
-        activeLiveKey = liveKeyOf(availableLives.first);
-      }
-      await store.setActiveLiveProfileId(activeLiveProfileId);
-      await store.setActiveLiveKey(activeLiveKey);
-    }
     await _persistProfiles();
-    if (!liveOnly) {
-      searchService.clearCache();
-    }
-    if (activate && !liveOnly && config != null) await _purgeUnusedJars();
+    searchService.clearCache();
+    if (activate && config != null) await _purgeUnusedJars();
     notifyListeners();
     AppLog.i(
       'import',
@@ -2294,7 +1708,6 @@ class AppState extends ChangeNotifier {
           'total=${parsed.report.total} ok=${parsed.report.ok} '
           'skip=${parsed.report.skipped} degrade=${parsed.report.degraded} '
           'merged=$mergedCount warnings=${warnings.length} '
-          'liveOnly=$liveOnly liveProfile=$activeLiveProfileId',
     );
 
     return ImportOutcome(
@@ -2362,12 +1775,9 @@ class AppState extends ChangeNotifier {
             importedAt: existing.importedAt,
             report: existing.report,
             siteCount: existing.siteCount,
-            liveCount: existing.liveCount,
             lastRefreshAt: existing.lastRefreshAt,
             deletedSiteKeys: existing.deletedSiteKeys,
-            deletedLiveKeys: existing.deletedLiveKeys,
             addedSiteKeys: existing.addedSiteKeys,
-            addedLiveKeys: existing.addedLiveKeys,
             depotId: depotId,
             depotName: depotName,
             depotOrder: i,
@@ -2383,12 +1793,9 @@ class AppState extends ChangeNotifier {
             rawJson: '',
             importedAt: existing?.importedAt ?? now,
             siteCount: 0,
-            liveCount: 0,
             lastRefreshAt: existing?.lastRefreshAt,
             deletedSiteKeys: existing?.deletedSiteKeys ?? const [],
-            deletedLiveKeys: existing?.deletedLiveKeys ?? const [],
             addedSiteKeys: existing?.addedSiteKeys ?? const [],
-            addedLiveKeys: existing?.addedLiveKeys ?? const [],
             depotId: depotId,
             depotName: depotName,
             depotOrder: i,
@@ -2551,7 +1958,6 @@ class AppState extends ChangeNotifier {
     };
     if (ids.isEmpty) return;
     final wasActive = ids.contains(activeProfileId);
-    final wasLive = ids.contains(activeLiveProfileId);
     profiles = profiles.where((p) => !ids.contains(p.id)).toList();
     if (wasActive) {
       final vod = vodProfiles;
@@ -2559,14 +1965,6 @@ class AppState extends ChangeNotifier {
       _loadActiveConfig();
       await store.setActiveProfileId(activeProfileId);
       await store.setActiveSiteKey(activeSiteKey);
-    }
-    if (wasLive) {
-      activeLiveProfileId = liveProfiles.isNotEmpty
-          ? liveProfiles.first.id
-          : null;
-      _loadActiveLiveConfig();
-      await store.setActiveLiveProfileId(activeLiveProfileId);
-      await store.setActiveLiveKey(activeLiveKey);
     }
     await _persistProfiles();
     await _purgeUnusedJars();
@@ -2629,70 +2027,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 刷新时把用户手动并入的直播线路补回订阅 JSON。
-  ///
-  /// 与 [mergeAddedSites] 同一个用途，作用于 `lives`：本地 TXT / M3U 并入某个
-  /// 线上订阅后，刷新会用远端内容覆盖 rawJson，不带这层保活就会被冲掉。
-  @visibleForTesting
-  static String mergeAddedLives(
-    String rawJson,
-    ConfigProfile? existing,
-    List<String> addedKeys,
-  ) {
-    if (existing == null || addedKeys.isEmpty) return rawJson;
-    try {
-      final decoded = parseJsonLenient(rawJson);
-      if (decoded is! Map) return rawJson;
-      final root = Map<String, dynamic>.from(decoded);
-      final field = root['lives'] is List
-          ? 'lives'
-          : (root['live'] is List ? 'live' : 'lives');
-      final current = root[field];
-      if (current is! List && current != null) return rawJson;
-      final lives = current is List ? current : <dynamic>[];
-
-      final old = parseJsonLenient(existing.rawJson);
-      if (old is! Map) return rawJson;
-      final oldLives = old['lives'] ?? old['live'];
-      if (oldLives is! List) return rawJson;
-
-      // 线路没有 key 字段，用 `name|url` 定位（与 liveKeyOf 一致）。
-      final localByKey = <String, Map<String, dynamic>>{};
-      for (var i = 0; i < oldLives.length; i++) {
-        final item = oldLives[i];
-        final key = rawLiveKeyOf(item, i);
-        if (key == '|' || !addedKeys.contains(key)) continue;
-        localByKey[key] = Map<String, dynamic>.from(item as Map);
-      }
-      if (localByKey.isEmpty) return rawJson;
-
-      var changed = false;
-      for (final entry in localByKey.entries) {
-        var index = -1;
-        for (var i = 0; i < lives.length; i++) {
-          if (rawLiveKeyOf(lives[i], i) == entry.key) {
-            index = i;
-            break;
-          }
-        }
-        if (index >= 0) {
-          if (jsonEncode(lives[index]) != jsonEncode(entry.value)) {
-            lives[index] = entry.value;
-            changed = true;
-          }
-        } else {
-          lives.add(entry.value);
-          changed = true;
-        }
-      }
-      if (!changed) return rawJson;
-      root[field] = lives;
-      return const JsonEncoder.withIndent('  ').convert(root);
-    } catch (_) {
-      return rawJson;
-    }
-  }
-
   /// 按「已删除源」墓碑过滤订阅 JSON 里的 `sites`。
   static String _pruneDeletedSites(String rawJson, List<String> deletedKeys) {
     if (deletedKeys.isEmpty) return rawJson;
@@ -2715,38 +2049,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 按「已删除直播线路」墓碑过滤订阅 JSON 里的 `lives` / `live`。
-  static String _pruneDeletedLives(String rawJson, List<String> deletedKeys) {
-    if (deletedKeys.isEmpty) return rawJson;
-    try {
-      final decoded = parseJsonLenient(rawJson);
-      if (decoded is! Map) return rawJson;
-      final root = Map<String, dynamic>.from(decoded);
-      final field = root['lives'] is List
-          ? 'lives'
-          : (root['live'] is List ? 'live' : null);
-      if (field == null) return rawJson;
-      final lives = root[field] as List;
-      final deleted = deletedKeys.toSet();
-      final keep = <dynamic>[];
-      var changed = false;
-      for (var i = 0; i < lives.length; i++) {
-        final item = lives[i];
-        final key = rawLiveKeyOf(item, i);
-        if (key.isNotEmpty && deleted.contains(key)) {
-          changed = true;
-          continue;
-        }
-        keep.add(item);
-      }
-      if (!changed) return rawJson;
-      root[field] = keep;
-      return const JsonEncoder.withIndent('  ').convert(root);
-    } catch (_) {
-      return rawJson;
-    }
-  }
-
   String _nameFromUrl(String url, int index) {
     if (url.isEmpty) return '本地配置 $index';
     try {
@@ -2757,14 +2059,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 切换点播订阅：只换 sites / parses / 全局 jar，**不动直播订阅**。
+  /// 切换点播订阅：只换 sites / parses / 全局 jar。
   Future<void> activateProfile(String id) async {
     final profile = _profileById(id);
     if (profile == null) return;
-    if (profile.isLiveOnly) {
-      await setActiveLiveProfile(id);
-      return;
-    }
     if (profile.isLazy) {
       await refreshProfile(id, activate: true);
       return;
@@ -2780,39 +2078,14 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// 切换直播订阅：只换 lives，不动点播档案。
-  Future<void> setActiveLiveProfile(String id) async {
-    final profile = _profileById(id);
-    if (profile == null || profile.liveCount <= 0) return;
-    activeLiveProfileId = id;
-    await store.setActiveLiveProfileId(id);
-    _loadActiveLiveConfig();
-    await store.setActiveLiveKey(activeLiveKey);
-    notifyListeners();
-    AppLog.i(
-      'live',
-      '切换直播订阅 id=$id name=${profile.name} lines=${lives.length}',
-    );
-  }
-
   Future<void> removeProfile(String id) async {
-    final wasLive = activeLiveProfileId == id;
     profiles = profiles.where((p) => p.id != id).toList();
-    final current = activeProfile;
-    if (activeProfileId == id || (current != null && current.isLiveOnly)) {
+    if (activeProfileId == id) {
       final vod = vodProfiles;
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
       _loadActiveConfig();
       await store.setActiveProfileId(activeProfileId);
       await store.setActiveSiteKey(activeSiteKey);
-    }
-    if (wasLive) {
-      activeLiveProfileId = liveProfiles.isNotEmpty
-          ? liveProfiles.first.id
-          : null;
-      _loadActiveLiveConfig();
-      await store.setActiveLiveProfileId(activeLiveProfileId);
-      await store.setActiveLiveKey(activeLiveKey);
     }
     await _persistProfiles();
     await _purgeUnusedJars();
@@ -2832,12 +2105,9 @@ class AppState extends ChangeNotifier {
                   importedAt: p.importedAt,
                   report: p.report,
                   siteCount: p.siteCount,
-                  liveCount: p.liveCount,
                   lastRefreshAt: p.lastRefreshAt,
                   deletedSiteKeys: p.deletedSiteKeys,
-                  deletedLiveKeys: p.deletedLiveKeys,
                   addedSiteKeys: p.addedSiteKeys,
-                  addedLiveKeys: p.addedLiveKeys,
                   depotId: p.depotId,
                   depotName: p.depotName,
                   depotOrder: p.depotOrder,
@@ -2929,73 +2199,6 @@ class AppState extends ChangeNotifier {
     return addSitesToProfile(id, entries);
   }
 
-  /// 把本地导入的直播线路并入指定直播订阅；同 name+url 就地合并。
-  ///
-  /// 与 [addSitesToProfile] 对应：本地 TXT / M3U 以前只能进 `localLives`
-  /// （一条独立线路），现在也可以并入某个已有的直播订阅里当新线路。
-  /// 目标订阅必须能宽松解析成 JSON（纯 M3U / TXT 订阅无法插入）。
-  Future<bool> addLivesToProfile(
-    String profileId,
-    List<Map<String, dynamic>> entries,
-  ) async {
-    if (entries.isEmpty) return false;
-    final profile = _profileById(profileId);
-    if (profile == null) return false;
-    final Map<String, dynamic> root;
-    try {
-      final decoded = parseJsonLenient(profile.rawJson);
-      if (decoded is! Map) return false;
-      root = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return false;
-    }
-    // 有的订阅只写 `live` 不写 `lives`，与解析器保持同一套字段名。
-    final field = root['lives'] is List
-        ? 'lives'
-        : (root['live'] is List ? 'live' : 'lives');
-    final rawLives = root[field];
-    if (rawLives is! List && rawLives != null) return false;
-    final lives = rawLives is List ? rawLives : <dynamic>[];
-
-    final keys = <String>{};
-    for (final entry in entries) {
-      final url = (entry['url'] ?? '').toString();
-      final target = url.trim().isNotEmpty
-          ? url
-          : (entry['api'] ?? '').toString();
-      if (target.trim().isEmpty) continue;
-      final key = rawLiveKeyOf(entry);
-      keys.add(key);
-      final index = _rawLiveIndex(lives, key);
-      if (index >= 0) {
-        final old = lives[index];
-        final merged = old is Map
-            ? Map<String, dynamic>.from(old)
-            : <String, dynamic>{};
-        merged.addAll(entry);
-        lives[index] = merged;
-      } else {
-        lives.add(Map<String, dynamic>.from(entry));
-      }
-    }
-    if (keys.isEmpty) return false;
-    root[field] = lives;
-
-    final rawJson = const JsonEncoder.withIndent('  ').convert(root);
-    final parsed = ConfigParser.parse(
-      rawJson,
-      baseUrl: profile.resolveBaseUrl,
-      jarReady: jarReady,
-    );
-    return _commitLiveConfig(
-      profile,
-      rawJson: rawJson,
-      config: parsed.config,
-      markRestored: keys,
-      markAdded: keys,
-    );
-  }
-
   /// 把站点并入指定订阅；同 key 条目就地合并。
   ///
   /// 目标订阅可以是当前正在使用的，也可以是另一个点播订阅。只要求它的原文
@@ -3063,12 +2266,9 @@ class AppState extends ChangeNotifier {
             importedAt: p.importedAt,
             report: parsed.report,
             siteCount: effective.sites.length,
-            liveCount: effective.lives.length,
             lastRefreshAt: p.lastRefreshAt,
             deletedSiteKeys: tombstones,
-            deletedLiveKeys: p.deletedLiveKeys,
             addedSiteKeys: addedKeys,
-            addedLiveKeys: p.addedLiveKeys,
             depotId: p.depotId,
             depotName: p.depotName,
             depotOrder: p.depotOrder,
@@ -3196,12 +2396,9 @@ class AppState extends ChangeNotifier {
             importedAt: p.importedAt,
             report: parsed.report,
             siteCount: parsed.config.sites.length,
-            liveCount: parsed.config.lives.length,
             lastRefreshAt: p.lastRefreshAt,
             deletedSiteKeys: tombstones,
-            deletedLiveKeys: p.deletedLiveKeys,
             addedSiteKeys: addedKeys,
-            addedLiveKeys: p.addedLiveKeys,
             depotId: p.depotId,
             depotName: p.depotName,
             depotOrder: p.depotOrder,
@@ -3258,12 +2455,9 @@ class AppState extends ChangeNotifier {
             importedAt: p.importedAt,
             report: p.report,
             siteCount: effective.sites.length,
-            liveCount: p.liveCount,
             lastRefreshAt: p.lastRefreshAt,
             deletedSiteKeys: tombstones,
-            deletedLiveKeys: p.deletedLiveKeys,
             addedSiteKeys: addedKeys,
-            addedLiveKeys: p.addedLiveKeys,
             depotId: p.depotId,
             depotName: p.depotName,
             depotOrder: p.depotOrder,
@@ -3337,12 +2531,9 @@ class AppState extends ChangeNotifier {
             importedAt: p.importedAt,
             report: parsed.report,
             siteCount: parsed.config.sites.length,
-            liveCount: parsed.config.lives.length,
             lastRefreshAt: p.lastRefreshAt,
             deletedSiteKeys: p.deletedSiteKeys,
-            deletedLiveKeys: p.deletedLiveKeys,
             addedSiteKeys: addedKeys,
-            addedLiveKeys: p.addedLiveKeys,
             depotId: p.depotId,
             depotName: p.depotName,
             depotOrder: p.depotOrder,
@@ -3609,8 +2800,6 @@ class AppState extends ChangeNotifier {
     'profiles': profiles.map((p) => p.toJson()).toList(),
     'activeProfileId': activeProfileId ?? '',
     'activeSiteKey': activeSiteKey ?? '',
-    'activeLiveProfileId': activeLiveProfileId ?? '',
-    'activeLiveKey': activeLiveKey ?? '',
     'favorites': favorites.map((e) => e.toJson()).toList(),
     'history': history.map((e) => e.toJson()).toList(),
     // 墓碑要跟历史一起备份：只恢复正文的话，用户在另一台机器上删掉的条目
@@ -3620,11 +2809,9 @@ class AppState extends ChangeNotifier {
     'playerSettings': playerSettings.toJson(),
     'proxy': proxy.toJson(),
     'driveAccounts': driveAccounts.values.map((e) => e.toJson()).toList(),
-    'localLives': localLives.map((e) => e.toJson()).toList(),
     'kazumiRules': [for (final rule in kazumiRules) rule.raw],
     'assrtToken': assrtToken,
     'customSubtitleApis': customSubtitleApis,
-    'liveUaPolicy': liveUaPolicy.toJson(),
     'danmakuSettings': danmakuSettings.toJson(),
     'contentFilter': contentFilter.toJson(),
     'themeMode': switch (themeMode) {
@@ -3637,7 +2824,6 @@ class AppState extends ChangeNotifier {
     'navBarAutoHide': navBarAutoHide,
     'homeColumns': homeColumns,
     'homeBrowseMode': homeBrowseMode,
-    'liveLayoutMode': liveLayoutMode,
     'showMovieQuotes': showMovieQuotes,
   };
 
@@ -3654,21 +2840,7 @@ class AppState extends ChangeNotifier {
           if (profile.id.trim().isEmpty || profile.rawJson.trim().isEmpty) {
             continue;
           }
-          final previous = _profileById(profile.id);
-          if (previous != null && previous.deletedLiveKeys.isNotEmpty) {
-            final tombstones = <String>{
-              ...previous.deletedLiveKeys,
-              ...profile.deletedLiveKeys,
-            }.toList();
-            incomingProfiles.add(
-              ConfigProfile.fromJson({
-                ...profile.toJson(),
-                'deletedLiveKeys': tombstones,
-              }),
-            );
-          } else {
-            incomingProfiles.add(profile);
-          }
+          incomingProfiles.add(profile);
         } catch (_) {
           // 单份坏档案跳过
         }
@@ -3686,19 +2858,6 @@ class AppState extends ChangeNotifier {
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
     }
     activeSiteKey = (data['activeSiteKey'] ?? '').toString();
-    final wantedLive = (data['activeLiveProfileId'] ?? '').toString();
-    activeLiveProfileId =
-        profiles.any((p) => p.id == wantedLive && p.liveCount > 0)
-        ? wantedLive
-        : null;
-    if (activeLiveProfileId == null) {
-      final preferred = activeProfile;
-      activeLiveProfileId = preferred != null && preferred.liveCount > 0
-          ? preferred.id
-          : (liveProfiles.isNotEmpty ? liveProfiles.first.id : null);
-    }
-    activeLiveKey = (data['activeLiveKey'] ?? '').toString();
-
     if (data['favorites'] is List) {
       favorites =
           (data['favorites'] as List)
@@ -3767,22 +2926,11 @@ class AppState extends ChangeNotifier {
       }
       driveAccounts = accounts;
     }
-    if (data['localLives'] is List) {
-      localLives = (data['localLives'] as List)
-          .whereType<Map>()
-          .map((e) => LiveBean.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
     if (data.containsKey('assrtToken')) {
       assrtToken = (data['assrtToken'] ?? '').toString();
     }
     if (data.containsKey('customSubtitleApis')) {
       customSubtitleApis = (data['customSubtitleApis'] ?? '').toString();
-    }
-    if (data['liveUaPolicy'] is Map) {
-      liveUaPolicy = LiveUaPolicy.fromJson(
-        Map<String, dynamic>.from(data['liveUaPolicy'] as Map),
-      );
     }
     if (data['danmakuSettings'] is Map) {
       danmakuSettings = DanmakuSettings.fromJson(
@@ -3815,10 +2963,6 @@ class AppState extends ChangeNotifier {
         ((data['homeBrowseMode'] as num?)?.toInt() ?? homeBrowseMode) == 1
         ? 1
         : 0;
-    liveLayoutMode =
-        ((data['liveLayoutMode'] as num?)?.toInt() ?? liveLayoutMode) == 1
-        ? 1
-        : 0;
     showMovieQuotes = data['showMovieQuotes'] as bool? ?? showMovieQuotes;
 
     if (data['kazumiRules'] is List) {
@@ -3836,15 +2980,12 @@ class AppState extends ChangeNotifier {
     if (activeSiteKey == null || activeSiteKey!.isEmpty) {
       activeSiteKey = fallbackSite?.key;
     }
-    _loadActiveLiveConfig();
 
     _syncGlobalJar();
     _syncDriveTokens();
     await _persistProfiles();
     await store.setActiveProfileId(activeProfileId);
     await store.setActiveSiteKey(activeSiteKey);
-    await store.setActiveLiveProfileId(activeLiveProfileId);
-    await store.setActiveLiveKey(activeLiveKey);
     await store.saveFavorites(favorites);
     await store.saveHistory(history);
     await store.saveSearchHistory(searchHistory);
@@ -3853,11 +2994,8 @@ class AppState extends ChangeNotifier {
     await ProxyRuntime.instance.apply(proxy);
     await sourceService.jar.resetForNetworkChange();
     await store.saveDriveAccounts(driveAccounts);
-    await store.saveLocalLives(localLives);
     await store.setAssrtToken(assrtToken);
     await store.setCustomSubtitleApis(customSubtitleApis);
-    LiveUaPolicy.current = liveUaPolicy;
-    await store.saveLiveUaPolicyJson(liveUaPolicy.toJsonString());
     await store.saveDanmakuSettingsJson(danmakuSettings.toJsonString());
     await store.saveContentFilterJson(contentFilter.toJsonString());
     await store.saveKazumiRules([for (final rule in kazumiRules) rule.raw]);
@@ -3871,7 +3009,6 @@ class AppState extends ChangeNotifier {
     await store.setNavBarAutoHide(navBarAutoHide);
     await store.setHomeColumns(homeColumns);
     await store.setHomeBrowseMode(homeBrowseMode);
-    await store.setLiveLayoutMode(liveLayoutMode);
     await store.setShowMovieQuotes(showMovieQuotes);
     await _purgeUnusedJars();
     notifyListeners();
@@ -3934,27 +3071,6 @@ class AppState extends ChangeNotifier {
     if (next == homeBrowseMode) return;
     homeBrowseMode = next;
     await store.setHomeBrowseMode(next);
-    notifyListeners();
-  }
-
-  /// 切换直播页频道布局：0 = 网格，1 = 平铺（一行一个频道）。
-  Future<void> setLiveLayoutMode(int value) async {
-    final next = value == 1 ? 1 : 0;
-    if (next == liveLayoutMode) return;
-    liveLayoutMode = next;
-    await store.setLiveLayoutMode(next);
-    notifyListeners();
-  }
-
-  /// 直播频道的收藏键：源名 + 分组 + 频道名，订阅地址变动后仍能命中。
-  String liveChannelKey(LiveBean bean, String group, LiveChannel channel) =>
-      '${bean.name}|$group|${channel.name}';
-
-  bool isLiveFavorite(String key) => liveFavorites.contains(key);
-
-  Future<void> toggleLiveFavorite(String key) async {
-    if (!liveFavorites.remove(key)) liveFavorites.add(key);
-    await store.saveLiveFavorites(liveFavorites.toList()..sort());
     notifyListeners();
   }
 
@@ -4349,14 +3465,6 @@ class AppState extends ChangeNotifier {
   Future<void> setCustomSubtitleApis(String text) async {
     customSubtitleApis = text.trim();
     await store.setCustomSubtitleApis(customSubtitleApis);
-    notifyListeners();
-  }
-
-  /// 保存自定义直播 UA 设置，并立刻登记到静态策略（LiveService 与中继都读它）。
-  Future<void> setLiveUaPolicy(LiveUaPolicy policy) async {
-    liveUaPolicy = policy;
-    LiveUaPolicy.current = policy;
-    await store.saveLiveUaPolicyJson(policy.toJsonString());
     notifyListeners();
   }
 

@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/live.dart';
 import 'package:kniephos/models/site_config.dart';
 import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/live/epg.dart';
 import 'package:kniephos/services/player/player_window_session.dart';
 
 void main() {
@@ -59,57 +57,6 @@ void main() {
     expect(vod.loadFullDetail, isTrue);
   });
 
-  test('直播独立窗口载荷往返保留频道、分组与 EPG', () {
-    const channel = LiveChannel(
-      name: 'CCTV1',
-      urls: ['http://live/1.m3u8\$线路A', 'http://live/2.m3u8'],
-      logo: 'http://logo.png',
-      epg: 'http://epg.xml',
-      header: {'Referer': 'http://live/'},
-    );
-    const bean = LiveBean(
-      name: '直播源',
-      api: '',
-      type: '0',
-      url: 'http://live.txt',
-    );
-    const group = LiveGroup(group: '央视', channels: [channel]);
-    const epg = EpgEntry(
-      current: EpgProgram(
-        title: '新闻联播',
-        start: '19:00',
-        end: '19:30',
-        startTime: 100,
-        endTime: 200,
-      ),
-    );
-    final payload = PlayerWindowPayload.live(
-      LiveWindowSession(
-        bean: bean,
-        channel: channel,
-        initialLine: channelLines(channel).first,
-        epg: epg,
-        groups: const [group],
-        epgEntries: const {'CCTV1': epg},
-        initialGroup: '央视',
-      ),
-    );
-
-    final decoded = PlayerWindowPayload.decode(payload.encode());
-    expect(decoded, isNotNull);
-    expect(decoded!.kind, 'live');
-    final live = decoded.live!;
-    expect(live.bean.name, '直播源');
-    expect(live.channel.name, 'CCTV1');
-    expect(live.channel.urls.length, 2);
-    expect(live.channel.header?['Referer'], 'http://live/');
-    expect(live.initialLine.url, 'http://live/1.m3u8');
-    expect(live.initialLine.name, '线路A');
-    expect(live.groups.single.group, '央视');
-    expect(live.groups.single.channels.single.name, 'CCTV1');
-    expect(live.epgEntries['CCTV1']!.current!.title, '新闻联播');
-    expect(live.initialGroup, '央视');
-  });
   test('窗口参数里的载荷路径：必须解掉 misa-player: 前缀', () {
     // 子窗口是 `multi_window <id> <argument>` 重跑同一入口的，参数带前缀；
     // 不解前缀就会拿它当文件路径，子窗口只会显示「播放会话已失效」。

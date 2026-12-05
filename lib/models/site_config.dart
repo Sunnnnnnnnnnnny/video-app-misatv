@@ -161,229 +161,6 @@ class ParseBean {
   );
 }
 
-/// 直播 UA 输入框的说明文案（设置页与文档共用同一措辞）。
-///
-/// 有些直播服务按 UA 下发**不同内容**：不带指定 UA 时列表会指向广告流，
-/// 表现为「能打开但播的是广告」。留空时程序按 host 自动选择已知 UA，
-/// 其余回落 `okhttp/3.12.0`；填了则只对这一个直播源生效。
-///
-/// 「设置 → 直播源 → 自定义直播 UA」里针对具体接口的例外规则会覆盖这里的值；
-/// 那里的全局默认 UA 不会（订阅自带的 ua 优先级更高）。
-const String kLiveUaHelper =
-    '只作用于当前这一条直播源。留空 = 自动：已知服务（如 live.ottiptv.cc）用其指定 UA，'
-    '其余用 okhttp/3.12.0。列表与频道流都会带上它。';
-
-/// 直播源的 TVBus（Go 引擎）配置。
-///
-/// 字段对齐 FongMi/TV 的 `Core`：`so` 是引擎 `.so` 的下载地址（每个源不同，
-/// 因此不能随 APK 分发），`resp` 非空时主程序在 `/tvbus` 暴露它给引擎取配置。
-class TvBusCore {
-  const TvBusCore({
-    this.auth = '',
-    this.name = '',
-    this.pass = '',
-    this.broker = '',
-    this.domain = '',
-    this.resp = '',
-    this.sign = '',
-    this.pkg = '',
-    this.so = '',
-    this.key = '',
-    this.options = const [],
-  });
-
-  final String auth;
-  final String name;
-  final String pass;
-  final String broker;
-  final String domain;
-  final String resp;
-  final String sign;
-  final String pkg;
-  final String so;
-  final String key;
-  final List<TvBusOption> options;
-
-  bool get hasEngine => so.trim().isNotEmpty;
-
-  Map<String, dynamic> toJson() => {
-    'auth': auth,
-    'name': name,
-    'pass': pass,
-    'broker': broker,
-    'domain': domain,
-    'resp': resp,
-    'sign': sign,
-    'pkg': pkg,
-    'so': so,
-    'key': key,
-    if (options.isNotEmpty)
-      'option': [for (final option in options) option.toJson()],
-  };
-
-  factory TvBusCore.fromJson(Map<String, dynamic> json) => TvBusCore(
-    auth: (json['auth'] ?? '').toString(),
-    name: (json['name'] ?? '').toString(),
-    pass: (json['pass'] ?? '').toString(),
-    broker: (json['broker'] ?? '').toString(),
-    domain: (json['domain'] ?? '').toString(),
-    resp: (json['resp'] ?? '').toString(),
-    sign: (json['sign'] ?? '').toString(),
-    pkg: (json['pkg'] ?? '').toString(),
-    so: (json['so'] ?? '').toString(),
-    key: (json['key'] ?? '').toString(),
-    options: [
-      if (json['option'] is List)
-        for (final item in json['option'] as List)
-          if (item is Map)
-            TvBusOption.fromJson(Map<String, dynamic>.from(item)),
-    ],
-  );
-}
-
-class TvBusOption {
-  const TvBusOption({required this.key, this.values = const []});
-
-  final String key;
-  final List<String> values;
-
-  Map<String, dynamic> toJson() => {'key': key, 'values': values};
-
-  factory TvBusOption.fromJson(Map<String, dynamic> json) => TvBusOption(
-    key: (json['key'] ?? '').toString(),
-    values: [
-      if (json['values'] is List)
-        for (final value in json['values'] as List) value.toString(),
-    ],
-  );
-}
-
-class LiveBean {
-  const LiveBean({
-    required this.name,
-    required this.api,
-    required this.type,
-    required this.url,
-    this.jar = '',
-    this.ext = '',
-    this.epg = '',
-    this.playerType = '',
-    this.timeZone = '',
-    this.timeout = 15,
-    this.header,
-    this.ua = '',
-    this.core,
-  });
-
-  final String name;
-  final String api;
-  final String type;
-  final String url;
-  final String jar;
-  final String ext;
-  final String epg;
-  final String playerType;
-
-  /// EPG 时区（IANA，如 `Asia/Shanghai`）；空 = 本机时区。
-  final String timeZone;
-  final int timeout;
-  final Map<String, String>? header;
-  final String ua;
-  final TvBusCore? core;
-
-  /// type=1 与 0 一样是普通 txt/m3u 直播源（很多订阅用它标注线路）。
-  bool get supported => type == '0' || type == '1' || type == '3' || isSpider;
-
-  /// 带蜘蛛 `api` 的直播源和 type=3 一样交给蜘蛛：订阅里常见
-  /// `{"url": "清单地址", "api": "xxx.py", "ext": "快照"}` 而完全不写 type。
-  bool get isSpider {
-    if (type == '3') return true;
-    final a = api.trim();
-    if (a.isEmpty) return false;
-    return a.contains('.py') || a.contains('.js') || a.startsWith('csp_');
-  }
-
-  /// 蜘蛛脚本地址：`api` 优先，纯 type=3 老写法把脚本写在 `url`。
-  String get spiderApi => api.trim().isNotEmpty ? api.trim() : url.trim();
-
-  /// 交给 `liveContent()` 的参数：清单/页面地址（上游同样传 url）。
-  String get spiderInput => url.trim();
-
-  /// 合成一个 type=3 的点播源，复用现有的 PY / JS / JAR 蜘蛛链路。
-  SourceBean? get spiderSite {
-    if (!isSpider) return null;
-    final api = spiderApi;
-    if (api.isEmpty) return null;
-    if (!api.contains('.py') &&
-        !api.contains('.js') &&
-        !api.startsWith('csp_')) {
-      return null;
-    }
-    return SourceBean(
-      key: api,
-      name: displayName,
-      type: 3,
-      api: api,
-      jar: jar,
-      ext: ext,
-      timeout: timeout,
-    );
-  }
-
-  String get displayName => name.trim().isEmpty ? '线路' : name;
-
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'api': api,
-    'type': type,
-    'url': url,
-    'jar': jar,
-    'ext': ext,
-    'epg': epg,
-    'playerType': playerType,
-    'timeZone': timeZone,
-    'timeout': timeout,
-    if (header != null) 'header': header,
-    'ua': ua,
-    if (core != null) 'core': core!.toJson(),
-  };
-
-  factory LiveBean.fromJson(Map<String, dynamic> json) => LiveBean(
-    name: (json['name'] ?? '').toString(),
-    api: (json['api'] ?? '').toString(),
-    type: (json['type'] ?? '0').toString(),
-    url: (json['url'] ?? '').toString(),
-    jar: (json['jar'] ?? '').toString(),
-    ext: _extOf(json['ext']),
-    epg: (json['epg'] ?? '').toString(),
-    playerType: (json['playerType'] ?? '').toString(),
-    timeZone: (json['timeZone'] ?? '').toString(),
-    timeout: int.tryParse(json['timeout']?.toString() ?? '') ?? 15,
-    header: (json['header'] as Map?)?.map(
-      (k, v) => MapEntry(k.toString(), v.toString()),
-    ),
-    ua: (json['ua'] ?? '').toString(),
-    core: coreOf(json['core']),
-  );
-
-  static TvBusCore? coreOf(dynamic raw) {
-    if (raw is Map) {
-      return TvBusCore.fromJson(Map<String, dynamic>.from(raw));
-    }
-    if (raw is String && raw.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          return TvBusCore.fromJson(Map<String, dynamic>.from(decoded));
-        }
-      } catch (_) {
-        // 非 JSON 的 core 忽略，不影响直播列表
-      }
-    }
-    return null;
-  }
-}
-
 /// 订阅根部的 `headers`：按 host 给播放请求补固定请求头。
 ///
 /// 部分 IPTV 服务要求列表和频道流都带同一个 UA / Referer（`self.json`：
@@ -434,7 +211,6 @@ class SiteConfig {
   const SiteConfig({
     this.sites = const [],
     this.parses = const [],
-    this.lives = const [],
     this.flags = const [],
     this.spider = '',
     this.jarCache = 'true',
@@ -450,7 +226,6 @@ class SiteConfig {
 
   final List<SourceBean> sites;
   final List<ParseBean> parses;
-  final List<LiveBean> lives;
   final List<String> flags;
   final String spider;
   final String jarCache;
@@ -470,7 +245,6 @@ class SiteConfig {
   Map<String, dynamic> toJson() => {
     'sites': sites.map((e) => e.toJson()).toList(),
     'parses': parses.map((e) => e.toJson()).toList(),
-    'lives': lives.map((e) => e.toJson()).toList(),
     'flags': flags,
     'spider': spider,
     'jarCache': jarCache,
@@ -580,7 +354,6 @@ class ConfigSnapshot {
     required this.rawJson,
     required this.savedAt,
     this.siteCount = 0,
-    this.liveCount = 0,
   });
 
   final String profileId;
@@ -588,7 +361,6 @@ class ConfigSnapshot {
   final String rawJson;
   final DateTime savedAt;
   final int siteCount;
-  final int liveCount;
 
   Map<String, dynamic> toJson() => {
     'profileId': profileId,
@@ -596,7 +368,6 @@ class ConfigSnapshot {
     'rawJson': rawJson,
     'savedAt': savedAt.toIso8601String(),
     'siteCount': siteCount,
-    'liveCount': liveCount,
   };
 
   factory ConfigSnapshot.fromJson(Map<String, dynamic> json) => ConfigSnapshot(
@@ -607,7 +378,6 @@ class ConfigSnapshot {
         DateTime.tryParse((json['savedAt'] ?? '').toString()) ??
         DateTime.fromMillisecondsSinceEpoch(0),
     siteCount: (json['siteCount'] as num?)?.toInt() ?? 0,
-    liveCount: (json['liveCount'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -621,12 +391,9 @@ class ConfigProfile {
     this.baseUrl = '',
     this.report = ImportReport.empty,
     this.siteCount = 0,
-    this.liveCount = 0,
     this.lastRefreshAt,
     this.deletedSiteKeys = const [],
-    this.deletedLiveKeys = const [],
     this.addedSiteKeys = const [],
-    this.addedLiveKeys = const [],
     this.depotId = '',
     this.depotName = '',
     this.depotOrder = 0,
@@ -646,7 +413,6 @@ class ConfigProfile {
   final DateTime importedAt;
   final ImportReport report;
   final int siteCount;
-  final int liveCount;
 
   /// 解析相对路径的基准：优先实际地址，旧档案回落到用户填的订阅地址。
   String get resolveBaseUrl =>
@@ -655,24 +421,11 @@ class ConfigProfile {
   /// 最近一次成功刷新订阅的时间（本地导入为空）。
   final DateTime? lastRefreshAt;
 
-  /// 只含直播（没有点播站点）：来自 M3U / TXT 直播订阅或纯 lives 的 JSON。
-  bool get isLiveOnly => siteCount == 0 && liveCount > 0;
-
   /// 用户手动删除过的源 key：订阅刷新时按它过滤，避免删掉的源又回来。
   final List<String> deletedSiteKeys;
 
-  /// 用户手动删除过的直播线路 key（`name|url`）：订阅刷新时过滤，避免复活。
-  final List<String> deletedLiveKeys;
-
   /// 用户手动导入 / 移动到该订阅的源 key：刷新时保留这些本地条目。
   final List<String> addedSiteKeys;
-
-  /// 用户手动导入到该订阅的直播线路 key（`name|url`）：刷新时保留。
-  ///
-  /// 与 [addedSiteKeys] 同一个用途，只是作用于 `lives`。本地 TXT / M3U 并入
-  /// 某个线上订阅后，若不带这层标记，下次刷新会用远端内容覆盖 rawJson，
-  /// 用户加进来的线路就消失了。
-  final List<String> addedLiveKeys;
 
   /// 多仓分组标识：在线多仓用仓库地址，本地多仓用生成的 id；单仓为空。
   final String depotId;
@@ -697,13 +450,10 @@ class ConfigProfile {
     'importedAt': importedAt.toIso8601String(),
     'report': report.toJson(),
     'siteCount': siteCount,
-    'liveCount': liveCount,
     if (lastRefreshAt != null)
       'lastRefreshAt': lastRefreshAt!.toIso8601String(),
     if (deletedSiteKeys.isNotEmpty) 'deletedSiteKeys': deletedSiteKeys,
-    if (deletedLiveKeys.isNotEmpty) 'deletedLiveKeys': deletedLiveKeys,
     if (addedSiteKeys.isNotEmpty) 'addedSiteKeys': addedSiteKeys,
-    if (addedLiveKeys.isNotEmpty) 'addedLiveKeys': addedLiveKeys,
     if (depotId.isNotEmpty) 'depotId': depotId,
     if (depotName.isNotEmpty) 'depotName': depotName,
     if (depotOrder != 0) 'depotOrder': depotOrder,
@@ -721,19 +471,12 @@ class ConfigProfile {
         ? ImportReport.fromJson(Map<String, dynamic>.from(j['report'] as Map))
         : ImportReport.empty,
     siteCount: (j['siteCount'] as num?)?.toInt() ?? 0,
-    liveCount: (j['liveCount'] as num?)?.toInt() ?? 0,
     lastRefreshAt: DateTime.tryParse((j['lastRefreshAt'] ?? '').toString()),
     deletedSiteKeys:
         (j['deletedSiteKeys'] as List?)?.map((e) => e.toString()).toList() ??
         const [],
-    deletedLiveKeys:
-        (j['deletedLiveKeys'] as List?)?.map((e) => e.toString()).toList() ??
-        const [],
     addedSiteKeys:
         (j['addedSiteKeys'] as List?)?.map((e) => e.toString()).toList() ??
-        const [],
-    addedLiveKeys:
-        (j['addedLiveKeys'] as List?)?.map((e) => e.toString()).toList() ??
         const [],
     depotId: (j['depotId'] ?? '').toString(),
     depotName: (j['depotName'] ?? '').toString(),

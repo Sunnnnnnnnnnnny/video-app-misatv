@@ -9,7 +9,7 @@ import '../models/site_config.dart';
 /// `{ kind: "kniephos-backup", version: 1, profiles: [...], ... }`
 ///
 /// 同时兼容旧版 Electron Win-Box 的 `win-box-backup`（v1）以及它的
-/// `user-config.json`：把其中的 `sources/lives/parses/global` 或 `profiles[].json`
+/// `user-config.json`：把其中的 `sources/parses/global` 或 `profiles[].json`
 /// 转成当前 `ConfigProfile`，网盘 Cookie 转成 `DriveAccount`。
 class BackupData {
   const BackupData._();
@@ -90,9 +90,6 @@ class BackupData {
         final sites = rawJson['sites'] is List
             ? rawJson['sites'] as List
             : const [];
-        final lives = rawJson['lives'] is List
-            ? rawJson['lives'] as List
-            : const [];
         final name = (map['name'] ?? '').toString().trim();
         profiles.add(
           ConfigProfile(
@@ -106,7 +103,6 @@ class BackupData {
                 DateTime.tryParse((map['importedAt'] ?? '').toString()) ??
                 DateTime.now(),
             siteCount: sites.length,
-            liveCount: lives.length,
           ).toJson(),
         );
       }
@@ -116,16 +112,12 @@ class BackupData {
       final sites = userConfig['sources'] is List
           ? userConfig['sources'] as List
           : const [];
-      final lives = userConfig['lives'] is List
-          ? userConfig['lives'] as List
-          : const [];
-      if (sites.isNotEmpty || lives.isNotEmpty) {
+      if (sites.isNotEmpty) {
         final global = userConfig['global'] is Map
             ? Map<String, dynamic>.from(userConfig['global'] as Map)
             : const <String, dynamic>{};
         final rawJson = {
           'sites': sites,
-          'lives': lives,
           'parses': userConfig['parses'] is List
               ? userConfig['parses']
               : const [],
@@ -140,7 +132,6 @@ class BackupData {
             rawJson: jsonEncode(rawJson),
             importedAt: DateTime.now(),
             siteCount: sites.length,
-            liveCount: lives.length,
           ).toJson(),
         );
       }
@@ -160,7 +151,6 @@ class BackupData {
       'profiles': profiles,
       'activeProfileId': active,
       'activeSiteKey': ui['activeSourceKey'] ?? '',
-      'activeLiveKey': '',
       'favorites': const [],
       'history': const [],
       'searchHistory': const [],

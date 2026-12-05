@@ -11,7 +11,6 @@ import '../pages/features_page.dart';
 import '../pages/settings_page.dart';
 import 'immersive_home_page.dart';
 import 'immersive_library_page.dart';
-import 'immersive_live_page.dart';
 import 'immersive_metrics.dart';
 import 'immersive_search_page.dart';
 import 'immersive_widgets.dart';
@@ -51,7 +50,6 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
   static const _items = <({IconData icon, String label})>[
     (icon: Icons.home_rounded, label: '首页'),
     (icon: Icons.search_rounded, label: '搜索'),
-    (icon: Icons.live_tv_rounded, label: '直播'),
     // 历史与收藏合并成「追片」：两者是同一件事的两面（看过的 / 想看的）。
     (icon: Icons.video_library_rounded, label: '追片'),
     // 功能：一次设置、长期生效的开关（如内容过滤）。
@@ -228,10 +226,9 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
     return switch (index) {
       0 => const ImmersiveHomePage(),
       1 => const ImmersiveSearchPage(),
-      2 => const ImmersiveLivePage(),
-      3 => const ImmersiveLibraryPage(),
+      2 => const ImmersiveLibraryPage(),
       // 功能页与设置页一样用常规页面：它是表单式的开关列表，
-      4 => Padding(
+      3 => Padding(
         padding: EdgeInsets.only(top: ImmersiveMetrics.of(context).contentTop),
         child: const FeaturesPage(),
       ),

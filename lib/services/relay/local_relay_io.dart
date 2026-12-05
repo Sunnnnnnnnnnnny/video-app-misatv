@@ -11,7 +11,6 @@ import '../../core/logging/app_log.dart';
 import '../../core/logging/log_redact.dart';
 import '../artwork/tmdb_network.dart';
 import '../drive/baidu_native.dart';
-import '../live/live_ua_policy.dart';
 import '../drive/drive_descriptor.dart';
 import '../drive/quark_native.dart';
 import '../drive/uc_native.dart';
@@ -24,7 +23,7 @@ import 'relay_access.dart';
 import 'relay_origin.dart';
 import 'stream_cache_io.dart';
 
-/// 本地 9978 中继：`/play` / `/file` / `/pkg` / `/img` / `/bt` / `/proxy?do=live`。
+/// 本地 9978 中继：`/play` / `/file` / `/pkg` / `/img` / `/bt` / `/proxy`。
 ///
 /// 与旧版 Electron 版保持同端口、同路由口径。播放时：
 ///   · 有 header / 防盗链 / 网盘 Cookie / WebDAV 凭据的地址经 `/play` 注入；
@@ -52,8 +51,6 @@ class LocalRelay {
   String _fileRoot = '';
   Map<String, String> Function() _driveTokens = () => const {};
 
-  /// TVBus Go 引擎的 `/tvbus` 配置内容（直播源的 `core.resp`）。
-  String Function()? tvbusConfig;
   List<dynamic> Function() _rules = () => const [];
   bool Function() _purifyEnabled = () => false;
   String Function(String id) _davAuth = (_) => '';
@@ -642,27 +639,10 @@ class LocalRelay {
         return await _handleSpiderDebug(request);
       }
       if (path == '/proxy') {
-        return await _handleLiveProxy(request, guardPrivate: browserRequest);
+        return await _handleHostProxy(request, guardPrivate: browserRequest);
       }
       if (path.startsWith('/proxy/')) {
         return await _handleJvmProxyPath(request);
-      }
-      // TVBus（Go 引擎）在 core.resp 非空时会来取这份配置；内容由
-      // TvBusService 在启动引擎前设置。没有配置时返回空串（HTTP 200）。
-      if (path == '/tvbus') {
-        final body = tvbusConfig?.call() ?? '';
-        final json =
-            body.trimLeft().startsWith('{') || body.trimLeft().startsWith('[');
-        res.statusCode = 200;
-        res.headers.set(
-          'content-type',
-          json
-              ? 'application/json; charset=utf-8'
-              : 'text/plain; charset=utf-8',
-        );
-        res.add(utf8.encode(body));
-        await res.close();
-        return;
       }
       if (path == '/') return await _text(res, 200, 'MisaTV local relay');
       return await _text(res, 404, 'not found');
@@ -1768,7 +1748,7 @@ class LocalRelay {
     await res.close();
   }
 
-  Future<void> _handleLiveProxy(
+  Future<void> _handleHostProxy(
     HttpRequest request, {
     bool guardPrivate = false,
   }) async {
@@ -1786,53 +1766,18 @@ class LocalRelay {
     if (doValue == 'proxy' || doValue == 'url' || doValue == 'img') {
       return _handleUrlProxy(request, guardPrivate: guardPrivate);
     }
-    if (doValue != 'live') {
-      // 壳自己的宿主路由（如 `do=hmys`）依赖该 JVM 内存里的状态（Cookie / 密钥 /
-      // 签名），App 侧无法重放 —— 有常驻取流 JVM 时整条 query 原样转发过去。
-      final jvmPort = _jvmProxyPort();
-      if (jvmPort > 0 && jvmPort != _port) {
-        return _forwardJvmProxy(request, jvmPort);
-      }
-      // 其它宿主路由（`do=py` / `do=hxq` 等）：只要有可转发的 url 就按通用代理处理，
-      // 否则明确报错，避免壳拿到 404/400 后误判成空结果。
-      if ((query['url'] ?? query['u'] ?? '').trim().isNotEmpty) {
-        return _handleUrlProxy(request, guardPrivate: guardPrivate);
-      }
-      return _text(res, 400, 'do=$doValue 未实现（可用的 do=live/pan/proxy）');
+    // 其它宿主路由（如 `do=hmys`）依赖该 JVM 内存里的状态（Cookie / 密钥 /
+    // 签名），App 侧无法重放 —— 有常驻取流 JVM 时整条 query 原样转发过去。
+    final jvmPort = _jvmProxyPort();
+    if (jvmPort > 0 && jvmPort != _port) {
+      return _forwardJvmProxy(request, jvmPort);
     }
-    final type = (query['type'] ?? 'txt').trim();
-    if (type == '3') return _text(res, 501, '直播蜘蛛源当前由 App 直接调用，不经中继');
-    final ext = (query['ext'] ?? '').trim();
-    if (ext.isEmpty) return _text(res, 400, '缺少 ext');
-    final target = _resolveExt(ext);
-    if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(target)) {
-      return _text(res, 400, '直播订阅地址无效');
+    // 其它宿主路由（`do=py` / `do=hxq` 等）：只要有可转发的 url 就按通用代理处理，
+    // 否则明确报错，避免壳拿到 404/400 后误判成空结果。
+    if ((query['url'] ?? query['u'] ?? '').trim().isNotEmpty) {
+      return _handleUrlProxy(request, guardPrivate: guardPrivate);
     }
-    if (guardPrivate && RelayAccessPolicy.isPrivateTarget(target)) {
-      return _text(res, 403, '禁止访问本机/内网地址');
-    }
-    // 用户为某个直播接口指定的 UA 同样适用于壳/蜘蛛经宿主代理取的这份直播单；
-    // 只有**命中的接口规则**才覆盖，全局默认 UA 不动这里 —— 壳系的
-    // TVBoxWin/0.1 是上游约定，换成别的可能直接取不到单。
-    final ruleUa = LiveUaPolicy.current.matchRule(target);
-    final opened = await _open(
-      target,
-      headers: {'User-Agent': ruleUa ?? 'Mozilla/5.0 TVBoxWin/0.1'},
-      method: request.method,
-    );
-    final upstream = opened.response;
-    if (guardPrivate && RelayAccessPolicy.isPrivateTarget(opened.finalUrl)) {
-      await upstream.drain<void>();
-      return _text(res, 403, '禁止访问本机/内网地址');
-    }
-    res.statusCode = upstream.statusCode;
-    _copyHeader(upstream, res, HttpHeaders.contentTypeHeader);
-    _copyHeader(upstream, res, HttpHeaders.contentLengthHeader);
-    if (request.method == 'HEAD') {
-      await res.close();
-      return;
-    }
-    await upstream.pipe(res);
+    return _text(res, 400, 'do=$doValue 未实现（可用的 do=pan/proxy）');
   }
 
   /// `/proxy/<jvmPort>?...`：旧宿主入口形态，转发到该 JVM 内的宿主代理。
@@ -2751,23 +2696,6 @@ class LocalRelay {
       return Uri.parse(base).resolve(value).toString();
     } catch (_) {
       return value;
-    }
-  }
-
-  String _resolveExt(String ext) {
-    final raw = ext.trim();
-    if (RegExp(r'^https?://', caseSensitive: false).hasMatch(raw)) return raw;
-    var s = raw
-        .replaceAll(RegExp(r'\s'), '')
-        .replaceAll('-', '+')
-        .replaceAll('_', '/');
-    while (s.length % 4 != 0) {
-      s += '=';
-    }
-    try {
-      return utf8.decode(base64.decode(s));
-    } catch (_) {
-      return raw;
     }
   }
 

@@ -30,8 +30,6 @@ class MultiConfigEntry {
 const _defaultSiteTimeout = 15;
 const _siteTimeoutMin = 5;
 const _siteTimeoutMax = 60;
-const _liveTimeoutMin = 5;
-const _liveTimeoutMax = 30;
 
 class ConfigParser {
   static const empty = SiteConfig();
@@ -201,11 +199,8 @@ class ConfigParser {
       warnings.add('检测到 storeHouse 仓库格式，安卓端不支持，已忽略');
     }
     final sitesRaw = root['sites'];
-    final liveRaw = root['lives'] is List ? root['lives'] : root['live'];
     final hasConfigKeys = root.keys.any(
       (k) => const {
-        'lives',
-        'live',
         'parses',
         'spider',
         'wallpaper',
@@ -213,7 +208,7 @@ class ConfigParser {
       }.contains(k),
     );
     if (sitesRaw is! List && !hasConfigKeys) {
-      throw const FormatException('返回的 JSON 不是 TVBox 订阅配置（没有 sites / lives）');
+      throw const FormatException('返回的 JSON 不是 TVBox 订阅配置（没有 sites）');
     }
     final sites = <SourceBean>[];
     final items = <SiteReportItem>[];
@@ -232,7 +227,6 @@ class ConfigParser {
         }
       }
     }
-    final lives = parseLives(liveRaw);
     final hosts = <String, String>{};
     final hostsRaw = root['hosts'];
     if (hostsRaw is List) {
@@ -246,7 +240,6 @@ class ConfigParser {
     final config = SiteConfig(
       sites: sites,
       parses: parses,
-      lives: lives,
       flags: safeStringList(root, 'flags'),
       spider: safeString(root, 'spider'),
       jarCache: safeString(root, 'jarCache', 'true'),
@@ -514,57 +507,6 @@ class ConfigParser {
     return out;
   }
 
-  static List<LiveBean> parseLives(dynamic raw) {
-    if (raw is! List) return const [];
-    final out = <LiveBean>[];
-    for (var i = 0; i < raw.length; i++) {
-      try {
-        final o = raw[i] is Map
-            ? Map<String, dynamic>.from(raw[i] as Map)
-            : <String, dynamic>{};
-        final name = safeString(o, 'name', '线路${i + 1}');
-        final api = safeString(o, 'api');
-        // 分组标题 / 空行：没有地址的条目导入后也打不开，直接忽略。
-        if (api.trim().isEmpty && safeString(o, 'url').trim().isEmpty) continue;
-        var type = o['type'] != null ? o['type'].toString().trim() : '';
-        if (type.isEmpty) {
-          final a = api.toLowerCase();
-          type = (a.endsWith('.js') || a.endsWith('.py')) ? '3' : '0';
-        }
-        final url = safeString(o, 'url').isNotEmpty
-            ? safeString(o, 'url')
-            : api;
-        final timeout = clampLiveTimeout(safeInt(o, 'timeout', 0));
-        out.add(
-          LiveBean(
-            name: name,
-            api: api,
-            type: type,
-            url: url,
-            jar: safeString(o, 'jar'),
-            ext: o['ext'] is Map || o['ext'] is List
-                ? jsonEncode(o['ext'])
-                : safeString(o, 'ext'),
-            epg: safeString(o, 'epg'),
-            playerType: safeString(o, 'playerType'),
-            timeZone: safeString(o, 'timeZone'),
-            timeout: timeout,
-            header: o['header'] is Map
-                ? (o['header'] as Map).map(
-                    (k, v) => MapEntry(k.toString(), v.toString()),
-                  )
-                : null,
-            ua: safeString(o, 'ua'),
-            core: LiveBean.coreOf(o['core']),
-          ),
-        );
-      } catch (_) {
-        // 与上游一致：单条失败静默跳过
-      }
-    }
-    return out;
-  }
-
   static ImportReport buildImportReport(List<SiteReportItem> items) {
     var ok = 0;
     var skipped = 0;
@@ -591,13 +533,6 @@ class ConfigParser {
     if (v <= 0) return _defaultSiteTimeout;
     if (v < _siteTimeoutMin) return _siteTimeoutMin;
     if (v > _siteTimeoutMax) return _siteTimeoutMax;
-    return v;
-  }
-
-  static int clampLiveTimeout(int v) {
-    if (v <= 0) return _defaultSiteTimeout;
-    if (v < _liveTimeoutMin) return _liveTimeoutMin;
-    if (v > _liveTimeoutMax) return _liveTimeoutMax;
     return v;
   }
 
@@ -643,7 +578,7 @@ class ConfigParser {
     if (!t.startsWith('{')) return false;
     final head = t.length > 4096 ? t.substring(0, 4096) : t;
     return RegExp(
-      r'"(sites|lives|live|urls|spider|parses|wallpaper|danmaku)"\s*:',
+      r'"(sites|urls|spider|parses|wallpaper|danmaku)"\s*:',
     ).hasMatch(head);
   }
 
@@ -660,7 +595,6 @@ class ConfigParser {
     final sites = <SourceBean>[];
     final seenKeys = <String, int>{};
     final parses = <ParseBean>[];
-    final lives = <LiveBean>[];
     final flags = <String>{};
     final hosts = <String, String>{};
     final rules = <dynamic>[];
@@ -708,7 +642,6 @@ class ConfigParser {
           parses.add(p);
         }
       }
-      lives.addAll(c.lives);
       flags.addAll(c.flags);
       hosts.addAll(c.hosts);
       rules.addAll(c.rules);
@@ -723,7 +656,6 @@ class ConfigParser {
     return SiteConfig(
       sites: sites,
       parses: parses,
-      lives: lives,
       flags: flags.toList(),
       spider: spider,
       hosts: hosts,
@@ -744,8 +676,6 @@ class ConfigParser {
     final sites = <SourceBean>[];
     final seenKeys = <String>{};
     final parses = <ParseBean>[];
-    final lives = <LiveBean>[];
-    final liveKeys = <String>{};
     final flags = <String>{};
     final hosts = <String, String>{};
     final rules = <dynamic>[];
@@ -793,9 +723,6 @@ class ConfigParser {
           parses.add(p);
         }
       }
-      for (final live in c.lives) {
-        if (liveKeys.add('${live.name}|${live.url}')) lives.add(live);
-      }
       flags.addAll(c.flags);
       hosts.addAll(c.hosts);
       rules.addAll(c.rules);
@@ -810,7 +737,6 @@ class ConfigParser {
     return SiteConfig(
       sites: sites,
       parses: parses,
-      lives: lives,
       flags: flags.toList(),
       spider: spider,
       hosts: hosts,

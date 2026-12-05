@@ -41,9 +41,6 @@ void main() {
             {'key': 'a', 'name': 'A', 'type': 1, 'api': 'https://a'},
             {'key': 'b', 'name': 'B', 'type': 3, 'api': 'csp_B'},
           ],
-          'lives': [
-            {'name': '直播', 'api': 'https://live.txt', 'type': 0},
-          ],
           'parses': [],
           'ui': {'activeSourceKey': 'b'},
         },
@@ -68,7 +65,6 @@ void main() {
       'sources': [
         {'key': 'a', 'name': 'A', 'type': 0, 'api': 'https://a'},
       ],
-      'lives': [],
     });
     final text = jsonEncode({'user-config': inner});
     final parsed = BackupData.parse(text);
@@ -93,9 +89,6 @@ void main() {
           {'key': 'same', 'name': 'S1', 'type': 1, 'api': 'https://a'},
           {'key': 'only1', 'name': 'O1', 'type': 1, 'api': 'https://a'},
         ],
-        'lives': [
-          {'name': 'L', 'api': 'https://l.txt', 'type': 0},
-        ],
         'flags': ['qq'],
       }),
     ).config;
@@ -106,9 +99,6 @@ void main() {
           {'key': 'same', 'name': 'S2', 'type': 1, 'api': 'https://b'},
           {'key': 'only2', 'name': 'O2', 'type': 1, 'api': 'https://b'},
         ],
-        'lives': [
-          {'name': 'L', 'api': 'https://l.txt', 'type': 0},
-        ],
         'flags': ['iqiyi'],
       }),
     ).config;
@@ -116,7 +106,6 @@ void main() {
     expect(merged.sites.map((e) => e.key), ['same', 'only1', 'only2']);
     expect(merged.sites.first.jar, isEmpty);
     expect(merged.sites[2].jar, 'https://b/spider.jar');
-    expect(merged.lives.length, 1);
     expect(merged.flags, containsAll(['qq', 'iqiyi']));
   });
 }

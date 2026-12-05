@@ -13,7 +13,7 @@ import '../models/vod.dart';
 ///
 /// 做法：沉浸界面只依赖这个 typedef，具体实现由各入口在启动时注入：
 ///   · `main.dart`    → `installDetailOpener(openFullDetail)`
-///   · `main_tv.dart` → `installDetailOpener(openTvDetail)`
+///   · `main_tv.dart`（已删除，TV 风味随 v2.0.0 移除）→ `installDetailOpener(openTvDetail)`
 /// 这样 TV 构建的依赖闭包里根本没有 `detail_page.dart`。
 typedef DetailOpener = Future<void> Function(
   BuildContext context,

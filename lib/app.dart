@@ -92,8 +92,8 @@ class KniephosApp extends StatelessWidget {
 
   /// 根界面构造器。
   ///
-  /// 默认为 [AppShell]（沉浸 + 常规双形态）。TV 精简版的入口
-  /// （`main_tv.dart`）传入 `TvShell`，**并且完全不 import app_shell.dart** ——
+  /// 默认为 [AppShell]（沉浸 + 常规双形态）。历史：TV 精简版的入口
+  /// （已删除的 `main_tv.dart`）曾传入 `TvShell`，**并且完全不 import app_shell.dart** ——
   /// 这样六个常规页面（约 7600 行）不进编译单元，`libapp.so` 才能真的变小。
   ///
   /// 为什么不用运行时 `if (kMisaTv)`：`app_shell.dart` 一旦被 import 就会整个

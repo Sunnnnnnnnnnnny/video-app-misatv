@@ -1634,9 +1634,6 @@ class JarSpiderService {
     for (final site in config.sites) {
       add(site.jar.trim().isNotEmpty ? site.jar : global);
     }
-    for (final live in config.lives) {
-      add(live.jar.trim().isNotEmpty ? live.jar : global);
-    }
     return keys;
   }
 

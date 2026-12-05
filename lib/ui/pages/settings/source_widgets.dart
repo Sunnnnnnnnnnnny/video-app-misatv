@@ -207,9 +207,7 @@ class _SiteListState extends State<_SiteList> {
     if (_picked.isEmpty) return;
     final targets = [
       for (final profile in widget.app.profiles)
-        if (profile.id != widget.app.activeProfileId &&
-            !profile.isLiveOnly &&
-            !profile.isLazy)
+        if (profile.id != widget.app.activeProfileId && !profile.isLazy)
           profile,
     ];
     if (targets.isEmpty) {
@@ -737,44 +735,6 @@ class _SiteSummary extends StatelessWidget {
 }
 
 /// 直播源区块折叠时的摘要：当前使用的线路。
-class _LiveSummary extends StatelessWidget {
-  const _LiveSummary({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hint = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-    );
-    final live = app.activeLive;
-    if (live == null) return Text('点击展开管理直播源', style: hint);
-    return Row(
-      children: [
-        Text('当前', style: hint),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            live.displayName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '${app.activeLiveProfile?.name ?? '本地线路'} · ${app.lives.length} 条',
-          style: hint,
-        ),
-        const SizedBox(width: 8),
-        Text('点击展开切换', style: hint),
-      ],
-    );
-  }
-}
-
 /// 播放区块折叠时的摘要：两个开关的状态。
 class _PlaySummary extends StatelessWidget {
   const _PlaySummary({required this.app});
@@ -923,396 +883,6 @@ class _DataSummary extends StatelessWidget {
   }
 }
 
-/// 直播源列表：与站点一样限高滚动，点一行即切换当前线路。
-class _LiveSourceList extends StatefulWidget {
-  const _LiveSourceList({required this.lives, required this.app});
-  final List<LiveBean> lives;
-  final AppState app;
-
-  @override
-  State<_LiveSourceList> createState() => _LiveSourceListState();
-}
-
-class _LiveSourceListState extends State<_LiveSourceList> {
-  final ScrollController _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 420),
-      child: Scrollbar(
-        controller: _controller,
-        thumbVisibility: true,
-        child: ListView.builder(
-          controller: _controller,
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          itemCount: widget.lives.length,
-          itemBuilder: (context, index) {
-            final live = widget.lives[index];
-            return _LiveSourceRow(
-              live: live,
-              active: app.activeLiveIndex == index,
-              unusableReason: live.supported ? null : '不支持的直播类型：${live.type}',
-              onTap: live.supported
-                  ? () async {
-                      await app.setActiveLive(live);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('已切换到 ${live.displayName}')),
-                      );
-                    }
-                  : null,
-              onEdit: () => _editLive(context, index, live),
-              onDelete: () => _deleteLive(context, index, live),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Future<void> _editLive(BuildContext context, int index, LiveBean live) async {
-    final edited = await showDialog<LiveBean>(
-      context: context,
-      builder: (_) => _LiveEditDialog(live: live),
-    );
-    if (edited == null) return;
-    final ok = await widget.app.updateLiveSource(index, edited);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? '已保存 ${edited.displayName}' : '这份配置不是 JSON 订阅，改不了直播源',
-        ),
-      ),
-    );
-  }
-
-  Future<void> _deleteLive(
-    BuildContext context,
-    int index,
-    LiveBean live,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('删除直播源「${live.displayName}」？'),
-        content: const Text('只从当前配置里移除这一条线路，不影响其他内容。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    final ok = await widget.app.removeLiveSource(index);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(ok ? '已删除 ${live.displayName}' : '这份配置不是 JSON 订阅，改不了直播源'),
-      ),
-    );
-  }
-}
-
-/// 编辑单条直播源的弹窗：名称、地址、类型与 EPG。
-class _LiveEditDialog extends StatefulWidget {
-  const _LiveEditDialog({required this.live});
-  final LiveBean live;
-
-  @override
-  State<_LiveEditDialog> createState() => _LiveEditDialogState();
-}
-
-class _LiveEditDialogState extends State<_LiveEditDialog> {
-  late final TextEditingController _name = TextEditingController(
-    text: widget.live.name,
-  );
-  late final TextEditingController _url = TextEditingController(
-    text: widget.live.url,
-  );
-  late final TextEditingController _type = TextEditingController(
-    text: widget.live.type,
-  );
-  late final TextEditingController _epg = TextEditingController(
-    text: widget.live.epg,
-  );
-  late final TextEditingController _timeZone = TextEditingController(
-    text: widget.live.timeZone,
-  );
-
-  /// 自定义 UA：留空表示沿用订阅自带 / 自动探测（见 LiveService）。
-  late final TextEditingController _ua = TextEditingController(
-    text: widget.live.ua,
-  );
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _url.dispose();
-    _type.dispose();
-    _epg.dispose();
-    _timeZone.dispose();
-    _ua.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final url = _url.text.trim();
-    if (url.isEmpty) {
-      setState(() => _error = '地址不能为空');
-      return;
-    }
-    final type = _type.text.trim();
-    final live = widget.live;
-    Navigator.of(context).pop(
-      LiveBean(
-        name: _name.text.trim(),
-        api: live.api,
-        type: type.isEmpty ? '0' : type,
-        url: url,
-        jar: live.jar,
-        ext: live.ext,
-        epg: _epg.text.trim(),
-        playerType: live.playerType,
-        timeZone: _timeZone.text.trim(),
-        timeout: live.timeout,
-        header: live.header,
-        // 用户填了就覆盖订阅自带值；留空则沿用原值。
-        ua: _ua.text.trim().isEmpty ? live.ua : _ua.text.trim(),
-        core: live.core,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('编辑直播源'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: '名称'),
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _url,
-              decoration: const InputDecoration(
-                labelText: '地址',
-                hintText: 'TXT / M3U 订阅地址，或直播接口地址',
-              ),
-              minLines: 1,
-              maxLines: 3,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _type,
-                    decoration: const InputDecoration(
-                      labelText: '类型',
-                      hintText: '0 = TXT / M3U；3 = 蜘蛛',
-                    ),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _epg,
-                    decoration: const InputDecoration(
-                      labelText: 'EPG（可选）',
-                      hintText: '节目单地址',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _timeZone,
-              decoration: const InputDecoration(
-                labelText: 'EPG 时区（可选）',
-                hintText: 'Asia/Shanghai；留空 = 本机时区',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _ua,
-              decoration: InputDecoration(
-                labelText: '自定义 UA（可选）',
-                hintText: '留空 = 自动（已知服务用其指定 UA，其余用 okhttp/3.12.0）',
-                helperText: kLiveUaHelper,
-                helperMaxLines: 3,
-                suffixIcon: _ua.text.trim().isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: '清空',
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () => setState(_ua.clear),
-                      ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _error!,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-      ],
-    );
-  }
-}
-
-class _LiveSourceRow extends StatelessWidget {
-  const _LiveSourceRow({
-    required this.live,
-    required this.active,
-    required this.onTap,
-    required this.onEdit,
-    required this.onDelete,
-    this.unusableReason,
-  });
-
-  final LiveBean live;
-  final bool active;
-  final String? unusableReason;
-  final VoidCallback? onTap;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final usable = unusableReason == null;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: usable ? 0.12 : 0.05,
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.live_tv_rounded,
-                size: 17,
-                color: usable ? theme.colorScheme.primary : theme.disabledColor,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          live.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _KindBadge(
-                        text: live.type == '3'
-                            ? '蜘蛛'
-                            : (live.type == '0' ? 'TXT' : 'TYPE ${live.type}'),
-                        ok: usable,
-                      ),
-                    ],
-                  ),
-                  Text(
-                    unusableReason ?? live.url,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: usable
-                          ? theme.colorScheme.onSurface.withValues(alpha: 0.60)
-                          : theme.colorScheme.error,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (active)
-              Icon(
-                Icons.check_circle_rounded,
-                color: theme.colorScheme.primary,
-                size: 20,
-              )
-            else if (usable)
-              const Icon(Icons.chevron_right_rounded, size: 20)
-            else
-              Icon(Icons.block_rounded, color: theme.disabledColor, size: 18),
-            const SizedBox(width: 4),
-            _RowIconButton(
-              icon: Icons.edit_outlined,
-              tooltip: '编辑',
-              onPressed: onEdit,
-            ),
-            _RowIconButton(
-              icon: Icons.delete_outline_rounded,
-              tooltip: '删除',
-              onPressed: onDelete,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// 列表行尾的紧凑图标按钮（编辑 / 删除）。
 class _RowIconButton extends StatelessWidget {
   const _RowIconButton({
@@ -1452,29 +1022,18 @@ class _DepotGroupTile extends StatelessWidget {
 }
 
 class _ProfileTile extends StatelessWidget {
-  const _ProfileTile({
-    required this.profile,
-    required this.app,
-    this.asLive = false,
-  });
+  const _ProfileTile({required this.profile, required this.app});
 
   final ConfigProfile profile;
   final AppState app;
 
-  /// true = 直播订阅列表：只切换 lives，不改变点播档案。
-  final bool asLive;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = asLive
-        ? app.activeLiveProfileId == profile.id
-        : app.activeProfileId == profile.id;
+    final active = app.activeProfileId == profile.id;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: asLive
-          ? () => app.setActiveLiveProfile(profile.id)
-          : () => activateProfileWithFeedback(context, profile.id),
+      onTap: () => activateProfileWithFeedback(context, profile.id),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -1505,11 +1064,9 @@ class _ProfileTile extends StatelessWidget {
                   Text(profile.name, style: theme.textTheme.titleSmall),
                   const SizedBox(height: 2),
                   Text(
-                    asLive
-                        ? '${profile.liveCount} 个直播源 · 只切换直播，不影响点播'
-                        : profile.isLazy
+                    profile.isLazy
                         ? '未加载 · 切换时拉取，不会合并其它子仓'
-                        : '${profile.siteCount} 站点 · ${profile.liveCount} 直播 · '
+                        : '${profile.siteCount} 站点 · '
                               '${profile.report.ok} 可用${profile.report.degraded > 0 ? ' / ${profile.report.degraded} 降级' : ''}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(
@@ -1558,11 +1115,7 @@ class _ProfileTile extends StatelessWidget {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: Text('删除「${profile.name}」？'),
-                    content: Text(
-                      asLive
-                          ? '只删除本机保存的直播订阅，不影响源站，也不影响点播订阅。'
-                          : '只删除本机保存的订阅，不影响源站。',
-                    ),
+                    content: const Text('只删除本机保存的订阅，不影响源站。'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(ctx).pop(false),
@@ -1598,16 +1151,12 @@ class _ProfileTile extends StatelessWidget {
     try {
       final outcome = await app.refreshProfile(
         profile.id,
-        activate: asLive
-            ? app.activeLiveProfileId == profile.id
-            : app.activeProfileId == profile.id,
+        activate: app.activeProfileId == profile.id,
       );
       if (!context.mounted) return;
       _settingsSnack(
         context,
-        asLive
-            ? '已刷新「${outcome.profile.name}」：${outcome.profile.liveCount} 路直播'
-            : '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
       );
     } catch (e) {
       if (context.mounted) _settingsSnack(context, '刷新失败：$e');

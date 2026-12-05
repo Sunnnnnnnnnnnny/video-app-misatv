@@ -195,7 +195,7 @@ class _ImportSheetState extends State<_ImportSheet>
                 ),
               ] else ...[
                 Text(
-                  '点播源 ${preview.siteCount} 个 · 直播源 ${preview.liveCount} 条',
+                  '点播源 ${preview.siteCount} 个',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -276,7 +276,7 @@ class _ImportSheetState extends State<_ImportSheet>
           context,
           profiles: [
             for (final profile in app.profiles)
-              if (!profile.isLiveOnly && !profile.isLazy) profile,
+              if (!profile.isLazy) profile,
           ],
           initialProfileId: app.activeProfile?.id,
           suggestedName: sites.length == 1

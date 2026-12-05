@@ -190,7 +190,7 @@ class LocalImportService {
   }
 
   /// 本地包里的订阅配置：优先 `config.json` / `api.json` / `index.json`，
-  /// 再按目录层级由浅到深找包含 `sites` / `urls` / `lives` 的那份。
+  /// 再按目录层级由浅到深找包含 `sites` / `urls` 的那份。
   ///
   /// CatVod 离线包经常把配置放在一级子目录（如 `local/config.json`），
   /// 不能只看包根。安卓“选择配置所在目录”也保留桌面单文件选择器对 `.txt`
@@ -213,10 +213,6 @@ class LocalImportService {
           _hasSubscriptionList(config, 'urls')) {
         return file;
       }
-    }
-    for (final file in candidates) {
-      final config = _subscriptionConfig(file);
-      if (_hasSubscriptionList(config, 'lives')) return file;
     }
     return null;
   }
@@ -295,7 +291,7 @@ class LocalImportService {
     for (final key in const ['spider', 'logo', 'wallpaper']) {
       if (root.containsKey(key)) root[key] = _localRef(root[key], packageRoot);
     }
-    for (final key in const ['sites', 'lives', 'parses']) {
+    for (final key in const ['sites', 'parses']) {
       final list = root[key];
       if (list is! List) continue;
       for (final item in list) {
