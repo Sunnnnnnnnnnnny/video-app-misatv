@@ -15,7 +15,16 @@
 - **循环依赖解除**：`AppState` 与内置源模块之间的循环 import 已拆开，依赖改为单向（Phase 3）。
 - **Firebase Crashlytics 接入**（含 Android NDK 原生崩溃上报）：未配置 Firebase 时静默关闭，不影响启动与使用；启用步骤见 README「崩溃上报」（Phase 3）。
 - **README 重写，CHANGELOG.md 新增**；`FORK-NOTES.md` 与 `PUSH_TO_GITHUB.md` 删除，历史合并到本文件；macOS 构建工作流删除，macOS / Web 不在发布范围（Phase 3）。
-- **包名带版本号**：`JuJu-windows-v2.0.0-x64.zip`、`JuJu-android-v2.0.0-arm64.apk`，CI 直接按 `pubspec.yaml` 的版本生成。
+- **包名带版本号**：`JuJu-windows-v2.0.0-x64.zip`、`JuJu-android-v2.0.0-arm64.apk`，CI 直接按 `pubspec.yaml` 的版本生成；Actions artifact 名同样带版本号，发版后不用再手动改名（Phase 4B）。
+- **启动与搜索（Phase 4A）**：JAR 预热改为按需懒启动、`ConfigParser` 移出主 isolate、`loadNative` 移出平台主线程；聚合搜索超时取消、结果流式回填、内存水位限流；中继 `do=pan` 缺 shareId 时报 400 而不是 Cookie 错误；代理 CONNECT 隧道一侧 abrupt 关闭后仍能服务新隧道。
+- **播放器与嗅探（Phase 4A）**：悬停不再自动隐藏播放控制、按钮文字不再被裁；嗅探改为手动确认的 WebView；蜘蛛错误直接展示而不是静默失败；首页加搜索入口。
+- **广告与入口（Phase 4A）**：过滤配置注入的横幅广告；WebDAV / 备份入口常驻可见。
+- **平板适配（Phase 4A）**：首页海报网格按平板列数自适应、详情页双栏、播放器按钮加大点击区、设置页内容宽度放宽到 1160dp；完整的设置页双栏布局仍是后续项（见下）。
+- **测试（Phase 4A）**：补了 `parseAsync` 与 `parse` 一致性、多仓探测、平板断点与列数、搜索 All 计数与过滤、JAR 超时取消与内存水位、文件夹源端到端、中继 `do=pan`、代理隧道、备份导出回环等用例。
+- **CI 与发布（Phase 4B）**：`flutter analyze` 在 Android 构建里改为阻塞（之前 `|| true` 不阻塞）；打 tag 建 Release 改用 `RELEASE_PAT` secret（fine-grained PAT，Contents 读写）——`GITHUB_TOKEN` 建的 Release 不会触发构建工作流，之前 Release 会一直空着挂不上包；缺失 secret 时工作流直接失败并提示补 secret（见 README「开发」一节）。
+- **R8 与 16KB（Phase 4B）**：R8 宿主类检查清单从 11 个扩到 18 个（补上 `PythonHostPlugin`、`MainActivity` 等 proguard 有 keep 但 CI 没查的类；`catvod.spider.Proxy` / `Init` / `DexNative` 只在加固壳 dex 里，不在 APK dex 里，故不列）；新增 16KB 页大小校验（`tool/verify_16kb_alignment.py`，CI 对每个新包重验；v0.1.2 APK 实测 22 个 `.so` 全过，`p_align` 均为 `0x4000` / `0x10000`）。
+- **设置页拆分与导入归一（Phase 4B）**：`settings_page.dart` 从 2549 行拆到 2210 行，「订阅配置」分组移到 `settings/import_section.dart`、「数据（备份）」分组移到 `settings/backup_section.dart`；「导入默认源」只剩一份实现（设置页顶部按钮与「内置源」分组共用）；本地导入（JSON / PY / 本地包）的选文件与反馈逻辑只剩一份（导入弹窗与设置页按钮共用，成功提示文案统一）；删掉 `_loadImportUrl` 里从未被使用的 jsDelivr 探测循环（镜像回退本来就在 `AppHttp.getText` 里）。
+- **未删的东西（Phase 4B 核实过）**：`gbk_codec` 与 `charset` 都在用（前者供网络 / JS 蜘蛛解 GBK，后者供字幕解码），两个依赖都保留；`MiSans-Demibold` / `Heavy` 字重文件仍保留在仓库里（有意为之，见 `pubspec.yaml` 注释）；`assets/jvm/shell-real/` 里没有 jar，只有说明文件，无可删。
 
 ## [0.1.2] — 2026-12-05
 

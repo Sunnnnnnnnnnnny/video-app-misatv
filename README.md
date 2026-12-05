@@ -141,6 +141,8 @@ flutter build apk --release --target-platform android-arm64
 
 发布流程：打 tag `v*` 就会自动建 Release（`.github/workflows/release-tag.yml`），随后 Windows 与 Android 构建把带版本号的包挂到该 Release 上。包名必须带版本号（如 `JuJu-windows-v2.0.0-x64.zip`、`JuJu-android-v2.0.0-arm64.apk`），CI 里直接按 `pubspec.yaml` 的版本生成。每次提交与修改都要写清记录，方便回溯（见 [CHANGELOG.md](CHANGELOG.md)）。
 
+建 Release 需要仓库 secret `RELEASE_PAT`：对本仓库有 Contents: Read and write 权限的 fine-grained PAT（classic PAT 用 `repo` scope 也可），在仓库 Settings → Secrets and variables → Actions 里添加，值只填 token 本身。必须用 PAT 而不用 `GITHUB_TOKEN`——GitHub 不让 `GITHUB_TOKEN` 触发其他工作流，用它建的 Release 永远不会触发构建、包挂不上来；缺失 secret 时 `release-tag` 工作流会直接失败并提示补 secret，而不是静默建出空 Release。
+
 实现细节与约定见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 ### 崩溃上报

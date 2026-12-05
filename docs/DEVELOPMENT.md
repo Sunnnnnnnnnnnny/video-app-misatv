@@ -328,6 +328,8 @@ FlowReceiver（启动时全局安装，走 appNavigatorKey）
 | 网盘与数据 | 网盘账户 / WebDAV / 数据（备份、清理、运行日志） |
 | 安全与关于 | 隐私与快捷键（老板键） / 关于 |
 
+大分组的实现位置：`settings_page.dart` 只留页面骨架与分页；「订阅配置」分组在 `settings/import_section.dart`、「数据（备份）」分组在 `settings/backup_section.dart`（都是 `part` 文件，与主文件同一 library）。新增分组时优先放新 part 文件，别再往主文件里堆。
+
 > 内容过滤**不在设置页**：它是「一次设置、长期生效、状态要一眼可见」的功能，
 > 已移到独立的「功能」页（见下面「功能页」一节）。
 
@@ -842,6 +844,24 @@ WebDAV（PROPFIND 解析）、磁力（magnet 解析 / 选片 / piece 位序）�
 「追片」分页与「功能」页（卡片状态、窄屏不溢出）、Syncplay 端点解析与房间名生成、设备发现的被动就绪语义。
 
 不覆盖：真实源站网络、真实 QuickJS / Python / JVM / unidbg / fvp 解码的端到端调用，以及跨平台视觉黄金图。仓库已有 widget 测试（沉浸、设置页等），Android 另有 JVM 单元测试覆盖广告文本匹配、存储权限声明和网盘登录闸门。
+
+Phase 4A 补的用例：`ConfigParser.parseAsync` 与 `parse` 一致（200 站点）、多仓探测、平板断点与列数、搜索 All 计数与过滤（上游 #46）、JAR 超时只取消当站搜索、内存水位限流、文件夹源端到端搜索、中继 `do=pan` 缺 shareId 报 400、代理 CONNECT 隧道断一侧后继续服务、备份导出回环。
+
+## CI 与发布
+
+| 工作流 | 触发 | 做什么 |
+| --- | --- | --- |
+| `.github/workflows/build.yml` | push 到 `mod` / `main`、PR、release published、手动 | `analyze + test`（`flutter analyze` 阻塞；`dart format` 检查；`flutter test` 最多重试 3 次）与 Windows release 包 |
+| `.github/workflows/build-android.yml` | release published、手动 | Android arm64 APK：签名校验、只含 arm64 库、Node / Python 运行时、R8 宿主类检查、16KB 对齐 |
+| `.github/workflows/release-tag.yml` | push tag `v*` | 用 `RELEASE_PAT` 建 Release（见下），触发上面两个构建 |
+
+版本号唯一来源是 `pubspec.yaml`（当前 `2.0.0+19`，`kAppVersion` 与之保持一致，有测试守护）：Windows zip 与 Android APK 的文件名、Actions artifact 名都从它派生（`JuJu-windows-v<版本>-x64.zip` / `JuJu-android-v<版本>-arm64.apk`），发版后不用再手动改名。
+
+Release 必须用 PAT 建：`GITHUB_TOKEN` 建的 Release 不会触发其他工作流（GitHub 刻意如此），包永远挂不上来。仓库 secret `RELEASE_PAT` 是对本仓库有 Contents: Read and write 权限的 fine-grained PAT（classic PAT 用 `repo` scope 也可）；缺失时 `release-tag` 直接失败并提示补 secret。
+
+Android 构建的断言（缺一个即失败）：APK 用固定 keystore 签名（4 个 `ANDROID_*` secret）、`lib/` 下只有 arm64、Node / Python 运行时在包里、R8 检查 18 个宿主类描述符在 `classes*.dex` 里（清单与依据见工作流注释；`catvod.spider.*` 只在壳 dex 里，不在 APK dex 里查）、每个 `.so` 的 LOAD 段 `p_align` 都是 16384 的倍数（`tool/verify_16kb_alignment.py`；v0.1.2 APK 实测 22 个库全过）。
+
+发版步骤：确认 `RELEASE_PAT` 已配 → 打 tag `v2.0.0` 并 push → `release-tag` 建 Release → 两个构建把带版本号的包挂上去。只推 tag 不会直接出包（构建只监听 `release: published`）。
 
 ## 已知边界
 
