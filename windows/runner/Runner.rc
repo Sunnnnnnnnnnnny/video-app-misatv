@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.kniephos" "\0"
-            VALUE "FileDescription", "MisaTV" "\0"
+            VALUE "CompanyName", "JuJu" "\0"
+            VALUE "FileDescription", "JuJu" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "MisaTV" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 MisaTV contributors. Licensed under GPL-3.0." "\0"
-            VALUE "OriginalFilename", "MisaTV.exe" "\0"
-            VALUE "ProductName", "MisaTV" "\0"
+            VALUE "InternalName", "JuJu" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 JuJu contributors. Licensed under GPL-3.0." "\0"
+            VALUE "OriginalFilename", "JuJu.exe" "\0"
+            VALUE "ProductName", "JuJu" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

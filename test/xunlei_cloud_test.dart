@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/xunlei_account.dart';
-import 'package:kniephos/services/torrent/xunlei_cloud.dart';
+import 'package:juju/models/xunlei_account.dart';
+import 'package:juju/services/torrent/xunlei_cloud.dart';
 
 void main() {
   group('迅雷云盘签名', () {

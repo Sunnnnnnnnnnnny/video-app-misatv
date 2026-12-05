@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/source_health.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/play_result_parser.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/source_health.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/play_result_parser.dart';
 
 SourceBean _site({int type = 3, String ext = ''}) =>
     SourceBean(key: 'k', name: '测试源', type: type, api: 'csp_Test', ext: ext);

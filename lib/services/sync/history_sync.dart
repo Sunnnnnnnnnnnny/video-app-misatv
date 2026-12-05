@@ -282,7 +282,7 @@ class HistoryMergeResult {
 
 /// 把 [incoming] 事件流合并进现有历史 [current]。
 ///
-/// 规则（与 Kazumi 的 HistorySyncState 同构，但按 MisaTV 的单条目模型精简）：
+/// 规则（与 Kazumi 的 HistorySyncState 同构，但按 聚剧 的单条目模型精简）：
 ///   · 每个条目独立 LWW，版本号大的赢；
 ///   · 删除留下的墓碑版本 ≥ 后续 upsert 版本时，upsert 被丢弃（不复活）；
 ///   · 清空是一次全局墓碑，版本早于它的所有事件一律丢弃；

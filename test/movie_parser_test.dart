@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/movie_parser.dart';
+import 'package:juju/services/movie_parser.dart';
 
 void main() {
   group('MovieParser XML', () {

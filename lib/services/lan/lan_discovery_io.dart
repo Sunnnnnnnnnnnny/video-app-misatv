@@ -49,7 +49,7 @@ class LanDevice {
   String toString() => '$name($platform) $host:$port';
 }
 
-/// UDP 广播发现：让同一局域网内的 MisaTV 互相看见。
+/// UDP 广播发现：让同一局域网内的 聚剧 互相看见。
 ///
 /// 设计取舍：
 ///   · 用 UDP 广播而不是 mDNS —— 不引入额外依赖，安卓/iOS 的 NSD 实现差异大；
@@ -233,7 +233,7 @@ class LanDiscovery {
     try {
       final payload = utf8.encode(
         jsonEncode({
-          'app': 'MisaTV',
+          'app': 'JuJu',
           'kind': 'flow-announce',
           'id': deviceId,
           'name': deviceName(),
@@ -254,7 +254,7 @@ class LanDiscovery {
     if (socket == null) return;
     try {
       final payload = utf8.encode(
-        jsonEncode({'app': 'MisaTV', 'kind': 'flow-probe', 'id': deviceId}),
+        jsonEncode({'app': 'JuJu', 'kind': 'flow-probe', 'id': deviceId}),
       );
       // 先发限播地址，再逐个网卡发 /24 定向广播：多网卡机器上两者覆盖的
       // 出口不一定相同，只发 255.255.255.255 经常从虚拟网卡出去。
@@ -291,7 +291,7 @@ class LanDiscovery {
       final text = utf8.decode(datagram.data);
       final decoded = jsonDecode(text);
       if (decoded is! Map) return;
-      if (decoded['app'] != 'MisaTV') return;
+      if (decoded['app'] != 'JuJu') return;
       final kind = (decoded['kind'] ?? '').toString();
       if (kind == 'flow-probe') {
         // 别人在找设备：回一条 announce 给对方（不广播）。
@@ -309,7 +309,7 @@ class LanDiscovery {
       if (port <= 0) return;
       final device = LanDevice(
         id: id,
-        name: (decoded['name'] ?? 'MisaTV').toString(),
+        name: (decoded['name'] ?? 'JuJu').toString(),
         // 用数据报来源地址而不是包里的字段：更可信，也避免伪造。
         host: datagram.address.address,
         port: port,

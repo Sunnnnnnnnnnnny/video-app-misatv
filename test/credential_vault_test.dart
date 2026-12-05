@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/platform/credential_vault.dart';
-import 'package:kniephos/models/dav.dart';
-import 'package:kniephos/models/drive_account.dart';
-import 'package:kniephos/models/xunlei_account.dart';
-import 'package:kniephos/services/local_store.dart';
+import 'package:juju/core/platform/credential_vault.dart';
+import 'package:juju/models/dav.dart';
+import 'package:juju/models/drive_account.dart';
+import 'package:juju/models/xunlei_account.dart';
+import 'package:juju/services/local_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

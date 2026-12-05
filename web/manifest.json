@@ -1,11 +1,11 @@
 {
-    "name": "MisaTV",
-    "short_name": "MisaTV",
+    "name": "聚剧",
+    "short_name": "聚剧",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "MisaTV — 轻量、本地优先的 TVBox 客户端",
+    "description": "聚剧 — 只看剧集、电影、综艺的点播播放器",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

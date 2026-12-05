@@ -23,7 +23,7 @@ apply_standard_settings(${BINARY_NAME})
 
 # Bundle the VC++ runtime app-locally.
 #
-# MisaTV.exe and the Flutter/plugin DLLs are linked with /MD, so a machine
+# JuJu.exe and the Flutter/plugin DLLs are linked with /MD, so a machine
 # without the Visual C++ Redistributable fails to start with "VCRUNTIME140_1.dll
 # not found" (or MSVCP140.dll). Windows searches the executable directory before
 # System32, so shipping the three runtime DLLs next to the exe is enough and

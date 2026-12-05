@@ -56,7 +56,7 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
   final payload = PlayerWindowPayload.decode(await _readPayload(payloadPath));
   if (payload == null) {
     AppLog.e('window', '独立播放器窗口载荷无效 $payloadPath');
-    await setupStandalonePlayerWindow(title: 'MisaTV 播放器');
+    await setupStandalonePlayerWindow(title: '聚剧 播放器');
     runApp(
       const MaterialApp(
         home: Scaffold(
@@ -145,7 +145,7 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
   }
 
   await registerPlayerWindowControls(onClose: close);
-  final title = 'MisaTV · ${payload.vod?.detail.name ?? ''}';
+  final title = '聚剧 · ${payload.vod?.detail.name ?? ''}';
   await setupStandalonePlayerWindow(title: _clipTitle(title));
   runApp(
     AppScope(

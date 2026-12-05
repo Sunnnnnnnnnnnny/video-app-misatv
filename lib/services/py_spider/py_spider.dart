@@ -68,7 +68,7 @@ class PySpiderService {
   final Map<String, File> _scripts = {};
 
   /// Android 端进程内 Python 宿主（Chaquopy，见 PythonHostPlugin.kt）。
-  static const _androidChannel = MethodChannel('com.kniephos.kniephos/python');
+  static const _androidChannel = MethodChannel('com.juju.player/python');
 
   static bool get _isAndroid => Platform.isAndroid;
 

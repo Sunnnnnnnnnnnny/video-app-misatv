@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build MisaTV APK
+    name: Build JuJu APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -308,9 +308,9 @@ jobs:
             'Lcom/github/catvod/crawler/Spider;'
             'Lcom/github/catvod/crawler/SpiderApi;'
             'Lcom/github/catvod/crawler/SpiderDebug;'
-            'Lcom/kniephos/kniephos/SpiderHostPlugin;'
-            'Lcom/kniephos/kniephos/NodeHostPlugin;'
-            'Lcom/kniephos/kniephos/TvBusPlugin;'
+            'Lcom/juju/juju/SpiderHostPlugin;'
+            'Lcom/juju/juju/NodeHostPlugin;'
+            'Lcom/juju/juju/TvBusPlugin;'
             'Lcom/tvbus/engine/TVCore;'
             'Lcom/tvbus/engine/Listener;'
             'Lcom/fongmi/hook/Hook;'
@@ -337,7 +337,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: misatv-android
+          name: juju-android
           path: |
             build/app/outputs/flutter-apk/app-full-release.apk
             build-manifest.txt
@@ -350,7 +350,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-full-release.apk MisaTV-android-arm64.apk
-          ls -lh MisaTV-android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-full-release.apk JuJu-android-arm64.apk
+          ls -lh JuJu-android-arm64.apk
           gh release upload "${{ github.event.release.tag_name }}" \
-            MisaTV-android-arm64.apk --clobber
+            JuJu-android-arm64.apk --clobber

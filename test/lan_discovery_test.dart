@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/lan/lan_discovery.dart';
+import 'package:juju/services/lan/lan_discovery.dart';
 
 /// 被动就绪的语义回归。
 ///

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/services/config_parser.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/services/config_parser.dart';
 
 /// 端到端验证：WebDAV 订阅（地址内嵌账号密码）能真实取到并解析。
 ///
@@ -8,13 +8,13 @@ import 'package:kniephos/services/config_parser.dart';
 /// 订阅地址并通过环境变量传入（地址里的账号密码会随 `Uri.userInfo` 一起解析）：
 ///
 /// ```bash
-/// MISA_E2E_WEBDAV_URL='https://user%40example.com:app-password@dav.example.com/dav/x.json' \
+/// JUJU_E2E_WEBDAV_URL='https://user%40example.com:app-password@dav.example.com/dav/x.json' \
 ///   flutter test test/webdav_subscription_e2e_test.dart
 /// ```
 ///
 /// 未设置该变量时整条用例跳过，`flutter test` 全量跑不受影响。
 void main() {
-  final url = const String.fromEnvironment('MISA_E2E_WEBDAV_URL');
+  final url = const String.fromEnvironment('JUJU_E2E_WEBDAV_URL');
 
   test('取回并解析 WebDAV 订阅', () async {
     final http = AppHttp();
@@ -36,5 +36,5 @@ void main() {
         .toList();
     // ignore: avoid_print
     print('解析出绝对 ext 的站点：${resolved.length} 个');
-  }, skip: url.isEmpty ? '未设置 MISA_E2E_WEBDAV_URL' : null);
+  }, skip: url.isEmpty ? '未设置 JUJU_E2E_WEBDAV_URL' : null);
 }

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/discover/discover_models.dart';
-import 'package:kniephos/services/discover/discover_service.dart';
+import 'package:juju/services/discover/discover_models.dart';
+import 'package:juju/services/discover/discover_service.dart';
 
 void main() {
   group('buildExploreUrl', () {

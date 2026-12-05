@@ -143,8 +143,8 @@ class _JsWorker {
       final isModule = RegExp(r'(^|[\n;])\s*(import|export)\b')
           .hasMatch(script);
       final res = rt.js.evaluate(
-        '__kniephosInitSpider(${jsonEncode(cjs)}, ${jsonEncode(api)}, ${jsonEncode(initArg)}, $isModule)',
-        name: 'kniephos:init',
+        '__jujuInitSpider(${jsonEncode(cjs)}, ${jsonEncode(api)}, ${jsonEncode(initArg)}, $isModule)',
+        name: 'juju:init',
       );
       final raw = _unwrap(res);
       final decoded = jsonDecode(raw is String ? raw : '$raw');
@@ -156,8 +156,8 @@ class _JsWorker {
     final js = rt.js;
     final argLiteral = jsonEncode(args is List ? args : const []);
     final result = js.evaluate(
-      '__kniephosInvoke(${jsonEncode(action)}, $argLiteral)',
-      name: 'kniephos:$action',
+      '__jujuInvoke(${jsonEncode(action)}, $argLiteral)',
+      name: 'juju:$action',
     );
     var value = await _awaitResult(js, result);
     if (value is! String) {
@@ -199,7 +199,7 @@ class _JsWorker {
         base64.encode(utf8.encode(((payload as Map)['s'] ?? '').toString()));
     channels['__b64d'] = (dynamic payload) =>
         _b64Decode(((payload as Map)['s'] ?? '').toString());
-    js.evaluate(spiderJsBootstrap, name: 'kniephos:bootstrap');
+    js.evaluate(spiderJsBootstrap, name: 'juju:bootstrap');
     js.evaluate(
       "if (typeof globalThis.SpiderDebug === 'undefined') { "
       "globalThis.SpiderDebug = { "
@@ -208,7 +208,7 @@ class _JsWorker {
       "warn: function() { try { if (typeof console !== 'undefined' && (console.warn || console.log)) (console.warn || console.log).apply(console, arguments); } catch (_) {} }, "
       "error: function() { try { if (typeof console !== 'undefined' && (console.error || console.log)) (console.error || console.log).apply(console, arguments); } catch (_) {} } "
       "}; }",
-      name: 'kniephos:spider_debug',
+      name: 'juju:spider_debug',
     );
     return _SiteRuntime(api: api, hash: scriptHash, ext: ext, js: js);
   }
@@ -684,7 +684,7 @@ class _JsWorker {
     final dir = Directory(
       p.join(
         Directory.systemTemp.path,
-        'kniephos_js_${DateTime.now().microsecondsSinceEpoch}',
+        'juju_js_${DateTime.now().microsecondsSinceEpoch}',
       ),
     );
     dir.createSync(recursive: true);

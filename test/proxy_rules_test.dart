@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/proxy_rules.dart';
+import 'package:juju/services/relay/proxy_rules.dart';
 
 void main() {
   tearDown(() {

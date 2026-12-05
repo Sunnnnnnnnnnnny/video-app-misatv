@@ -2,20 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/core/net/url_utils.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/services/builtin_source_updater.dart';
-import 'package:kniephos/services/builtin_sources.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/legacy_live_cleanup.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/search_service.dart';
-import 'package:kniephos/services/source_service.dart';
-import 'package:kniephos/state/app_state.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/core/net/url_utils.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/services/builtin_source_updater.dart';
+import 'package:juju/services/builtin_sources.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/legacy_live_cleanup.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
 
 class _FakeHttp extends AppHttp {
   _FakeHttp(this.responses);

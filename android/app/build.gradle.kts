@@ -38,7 +38,7 @@ if (pythonAbis.isEmpty()) {
 }
 
 android {
-    namespace = "com.kniephos.kniephos"
+    namespace = "com.juju.player"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -50,7 +50,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kniephos.kniephos"
+        applicationId = "com.juju.player"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Chaquopy 17 要求 minSdk ≥ 24；Flutter 3.47 的默认值也是 24。
@@ -109,7 +109,7 @@ android {
     productFlavors {
         create("full") {
             dimension = "edition"
-            applicationId = "com.kniephos.kniephos"
+            applicationId = "com.juju.player"
         }
     }
 

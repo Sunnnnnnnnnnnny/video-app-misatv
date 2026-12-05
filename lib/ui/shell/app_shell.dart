@@ -202,7 +202,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     // TV 精简版**始终**走这条路：那个包不带常规页面，只发沉浸界面。
     // 用户设置里的 immersiveMode 在 TV 版不再生效（也不改它，切回全功能版
     // 时设置仍是原样）。
-    if (kMisaTv || app.playerSettings.immersiveMode) {
+    if (kJuJuLite || app.playerSettings.immersiveMode) {
       return const ImmersiveShell();
     }
     // 外观设置里的底部横条尺寸：0 紧凑 / 1 标准 / 2 较大 / 3 超大。
@@ -468,7 +468,7 @@ class _EulaDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '欢迎使用 MisaTV。开始使用前，请阅读并同意以下条款：',
+                '欢迎使用 聚剧。开始使用前，请阅读并同意以下条款：',
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
               ),
               const SizedBox(height: 12),

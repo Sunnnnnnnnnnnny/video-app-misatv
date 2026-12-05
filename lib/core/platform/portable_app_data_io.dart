@@ -19,7 +19,7 @@ const portableDataDirName = 'userdata';
 
 /// 把应用数据目录与运行时下载目录切到软件安装目录（`<exe 目录>/userdata`）。
 ///
-/// 之前这些都在 `%APPDATA%\com.kniephos\MisaTV`（JRE / Python / 加固壳桥 / mpv
+/// 之前这些都在 `%APPDATA%\com.juju\聚剧`（JRE / Python / 加固壳桥 / mpv
 /// 整合包 / aria2 / jar 缓存 / 订阅与登录态）。改为便携目录后，复制/移动整个
 /// 软件文件夹即可连带数据与运行时一起搬走；升级解压到同一目录也不会丢。
 ///
@@ -39,10 +39,10 @@ Future<String?> enablePortableAppData() async {
   if (!File(p.join(target.path, 'shared_preferences.json')).existsSync()) {
     final appData = Platform.environment['APPDATA'] ?? '';
     if (appData.isNotEmpty) {
-      // 旧名目录先搬，随后当前名目录覆盖合并（同名文件以较新的 MisaTV 为准）。
+      // 旧名目录先搬，随后当前名目录覆盖合并（同名文件以较新的 聚剧 为准）。
       for (final path in [
-        p.join(appData, 'com.kniephos', 'Kniephos'),
-        p.join(appData, 'com.kniephos', 'MisaTV'),
+        p.join(appData, 'com.juju', 'JuJu'),
+        p.join(appData, 'com.juju', '聚剧'),
       ]) {
         final from = Directory(path);
         if (from.existsSync()) await _moveInto(from, target);
@@ -383,7 +383,7 @@ class PortablePrefsStore extends SharedPreferencesStorePlatform {
       .convert(utf8.encode(_rootIdentity))
       .toString();
 
-  String get _mutexName => 'Local\\MisaTV.PortablePrefs.$_rootId';
+  String get _mutexName => 'Local\\JuJu.PortablePrefs.$_rootId';
 
   /// 丢弃文件缓存，下次读取重新从磁盘加载。
   ///

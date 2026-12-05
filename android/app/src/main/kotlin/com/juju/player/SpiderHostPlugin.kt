@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import android.app.Application
 import android.content.Context
@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.zip.ZipFile
 
 /**
- * Android 版「jar / DEX 蜘蛛」运行器 —— 直接落地 MisaTV 桌面端 dex2jar + JRE + unidbg 的
+ * Android 版「jar / DEX 蜘蛛」运行器 —— 直接落地 聚剧 桌面端 dex2jar + JRE + unidbg 的
  * 安卓等价实现。
  *
  * 桌面端：下载 JRE17 → dex2jar 把 .dex 转成 .class jar → 用外部 JVM 进程(spider-host.jar)
@@ -34,7 +34,7 @@ import java.util.zip.ZipFile
  *                          直接用 [System.load] 加载壳里的 .so 就能跑通解密逻辑，
  *                          再用 DexClassLoader 加载解密出的真实实现（shell-shim 快路径）。
  *
- * 本插件通过 MethodChannel(com.kniephos.kniephos/spider) 与 Dart 侧通信：
+ * 本插件通过 MethodChannel(com.juju.player/spider) 与 Dart 侧通信：
  *   loadSpider(paths, className, ext, cacheDir) -> {ok, proxyPort, error}
  *   invoke(method, args[], className)             -> {ok, data, error}
  *   unload()                                     -> {ok}
@@ -86,7 +86,7 @@ class SpiderHostPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     companion object {
-        const val CHANNEL = "com.kniephos.kniephos/spider"
+        const val CHANNEL = "com.juju.player/spider"
 
         // 给 R8 留一条静态引用：这些宿主类只被外部 jar 反射使用，没有引用的话
         // 在 shrink 阶段会被当成无用类裁掉（真正的保名由 proguard-rules.pro 负责）。
@@ -305,7 +305,7 @@ for (dir in dirs) {
             }
             val obj = if (file.exists()) runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() } else JSONObject()
                 obj.put("cookie", value)
-                if (obj.optString("nickname").isEmpty()) obj.put("nickname", "MisaTV")
+                if (obj.optString("nickname").isEmpty()) obj.put("nickname", "聚剧")
                 if (obj.optString("member_type").isEmpty()) obj.put("member_type", "1"); if (provider == "baidu" && driveSeed["baidu_user_id"].orEmpty().isNotEmpty()) obj.put("userId", driveSeed["baidu_user_id"].orEmpty())
             file.writeText(obj.toString())
         }
@@ -338,7 +338,7 @@ for (dir in dirs) {
                 }
             }
             if (deviceId.isEmpty()) {
-                val digest = java.security.MessageDigest.getInstance("MD5").digest("MisaTV:$provider:$accessToken".toByteArray())
+                val digest = java.security.MessageDigest.getInstance("MD5").digest("聚剧:$provider:$accessToken".toByteArray())
                 deviceId = digest.joinToString("") { "%02x".format(it) }
             }
             val expiresEnd = System.currentTimeMillis() + expiresIn * 1000L
@@ -352,7 +352,7 @@ for (dir in dirs) {
             val payload = JSONObject()
                 .put("token_resp", tokenResp)
                 .put("deviceid", deviceId)
-                .put("username", "MisaTV")
+                .put("username", "聚剧")
             file.writeText(payload.toString())
         }
     }

@@ -12,7 +12,7 @@ class SyncSettings {
   });
 
   /// 远端同步文件的默认路径（相对 WebDAV 服务器基址）。
-  static const String defaultRemotePath = '/MisaTV/sync.json';
+  static const String defaultRemotePath = '/JuJu/sync.json';
 
   /// 本机设备名；空 = 使用系统主机名。
   final String deviceName;

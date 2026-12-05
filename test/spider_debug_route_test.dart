@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/local_relay.dart';
-import 'package:kniephos/services/spider_debug/spider_debug_service.dart';
+import 'package:juju/services/relay/local_relay.dart';
+import 'package:juju/services/spider_debug/spider_debug_service.dart';
 
 /// 端到端验证 `/debug/spider`：默认关闭、跨站拒绝、正常执行。
 void main() {
@@ -12,7 +12,7 @@ void main() {
   late SpiderDebugService debug;
 
   setUpAll(() async {
-    root = await Directory.systemTemp.createTemp('kniephos-debug-');
+    root = await Directory.systemTemp.createTemp('juju-debug-');
     relay = LocalRelay.instance;
     debug = SpiderDebugService();
     await relay.start(

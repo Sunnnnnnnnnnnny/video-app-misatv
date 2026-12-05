@@ -48,7 +48,7 @@ class AppTitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        'MisaTV',
+                        '聚剧',
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.2,

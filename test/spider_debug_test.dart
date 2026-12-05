@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/spider_debug/spider_debug_service.dart';
+import 'package:juju/services/spider_debug/spider_debug_service.dart';
 
 SpiderDebugRunner _echoRunner({String output = 'ok'}) =>
     ({required method, required args, required onRequest}) async {

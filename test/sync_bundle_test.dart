@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/download_task.dart';
-import 'package:kniephos/models/sync_settings.dart';
-import 'package:kniephos/models/user_data.dart';
-import 'package:kniephos/services/player/skip_segments.dart';
-import 'package:kniephos/services/sync/history_sync.dart';
-import 'package:kniephos/services/sync/sync_bundle.dart';
+import 'package:juju/models/download_task.dart';
+import 'package:juju/models/sync_settings.dart';
+import 'package:juju/models/user_data.dart';
+import 'package:juju/services/player/skip_segments.dart';
+import 'package:juju/services/sync/history_sync.dart';
+import 'package:juju/services/sync/sync_bundle.dart';
 
 HistoryItem _history({
   required String key,
@@ -162,8 +162,8 @@ void main() {
   group('同步设置归一', () {
     test('远端路径补前导斜杠并去尾斜杠', () {
       expect(
-        SyncSettings.normalizeRemotePath('MisaTV/sync.json'),
-        '/MisaTV/sync.json',
+        SyncSettings.normalizeRemotePath('聚剧/sync.json'),
+        '/JuJu/sync.json',
       );
       expect(SyncSettings.normalizeRemotePath('/a/b/'), '/a/b');
       expect(

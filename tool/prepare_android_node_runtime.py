@@ -64,7 +64,7 @@ def download(cache: Path, force: bool) -> Path:
         print(f"Downloading {url}")
         request = urllib.request.Request(
             url,
-            headers={"User-Agent": "MisaTV-Android-runtime-builder"},
+            headers={"User-Agent": "JuJu-Android-runtime-builder"},
         )
         try:
             with urllib.request.urlopen(request, timeout=90) as response, partial.open(

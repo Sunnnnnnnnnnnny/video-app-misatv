@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/normalize_query.dart';
-import 'package:kniephos/services/subtitle/subtitle_models.dart';
-import 'package:kniephos/services/subtitle/subtitle_service.dart';
+import 'package:juju/services/subtitle/normalize_query.dart';
+import 'package:juju/services/subtitle/subtitle_models.dart';
+import 'package:juju/services/subtitle/subtitle_service.dart';
 
 void main() {
   group('字幕检索上下文', () {

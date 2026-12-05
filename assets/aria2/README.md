@@ -4,7 +4,7 @@
 **不随源码仓库分发**，所以克隆下来的仓库里这里是空的，Windows 磁力播放会提示引擎缺失。
 
 macOS 不使用此目录或 `aria2c.exe`：`tool/prepare_macos_runtimes.sh` 已支持在 arm64 上准备
-aria2 及其动态库，目标位置是 `kniephos.app/Contents/Resources/runtime/aria2/`；当前发布 CI 尚未执行该脚本。
+aria2 及其动态库，目标位置是 `juju.app/Contents/Resources/runtime/aria2/`；当前发布 CI 尚未执行该脚本。
 
 自行补齐（任选其一）：
 

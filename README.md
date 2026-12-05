@@ -1,8 +1,8 @@
 <div align=center>
 
-<h1>MisaTV</h1>
+<h1>聚剧</h1>
 
-<img src="docs/icon/misatv-icon-1024.png" alt="" width="180"></img>
+<img src="docs/icon/juju-icon-1024.png" alt="" width="180"></img>
 
 <p>轻量、本地优先的 TVBox 客户端：导入你自备的站源与直播源，即可在电脑上浏览、搜索与播放。
 Flutter 重写，单进程、无账号、无遥测，数据只保存在本机。
@@ -13,18 +13,18 @@ Flutter 重写，单进程、无账号、无遥测，数据只保存在本机。
 
 ## 本 fork 说明（带源版，自用）
 
-Fork 自 [yagami-hue/MisaTV](https://github.com/yagami-hue/MisaTV)（GPL-3.0），改动见 [FORK-NOTES.md](FORK-NOTES.md)，仅供个人学习使用，不上架、不商用。
+Fork 自 [yagami-hue/聚剧](https://github.com/yagami-hue/聚剧)（GPL-3.0），改动见 [FORK-NOTES.md](FORK-NOTES.md)，仅供个人学习使用，不上架、不商用。
 
 - **带源**：首次启动自动导入 `assets/builtin-sources.json` 里的 28 个内置源（TVBox 配置 22 条 + 直播源），不用手动粘地址；直播 M3U / TXT 在设置 → 直播订阅里另行导入。
 - **自动更新源**：启动时按 6 小时节流刷新内置源订阅，失效的尝试镜像补建；开关在设置 → 内置源 → 自动更新内置源（默认开），也有「立即检查更新」按钮。
 - **自动发现新源**：设置 → 内置源 → 发现新源，从 laoma528/awesome-zhuiju-free 的资源清单里找新的 TVBox 配置，逐条校验后由你确认导入；GitHub 代码搜索作补充渠道（需要 token）。
 - **换源集数不变**：看第 12 集换线路 / 换源还是第 12 集，进度留在同一秒；新源没有第 12 集时不自动跳回第 1 集（见 `test/episode12_switch_test.dart`）。
-- **下载安装包**：到 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases) 下载 `MisaTV-windows-x64.zip`（Windows 解压即用）与 `MisaTV-android-arm64.apk`（安卓）。
+- **下载安装包**：到 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-juju/releases) 下载 `JuJu-windows-x64.zip`（Windows 解压即用）与 `JuJu-android-arm64.apk`（安卓）。
 
 注：
 
-- 本仓库是 Electron 版 [Win-box](https://github.com/yagami-hue/Win-box) 的 Flutter 重写（原名 Kniephos，包名与本地存储键沿用旧标识，旧版设置备份可直接导入）。
-- 交流 / 反馈请加入 Telegram 频道：[点此加入](https://t.me/MisaTV1)
+- 本仓库是 Electron 版 [Win-box](https://github.com/yagami-hue/Win-box) 的 Flutter 重写（原名 JuJu，包名与本地存储键沿用旧标识，旧版设置备份可直接导入）。
+- 交流 / 反馈请加入 Telegram 频道：[点此加入](https://t.me/聚剧1)
 - 本项目**不内置任何影视源、解析接口或直播源**，全部由你自己导入。
 
 ## 支持平台
@@ -104,16 +104,16 @@ Linux 目前没有 Flutter runner 或发布包；更新器只会选择明确标�
 
 ## 下载
 
-通过本页面 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/latest) 选项卡下载：
+通过本页面 [Releases](https://github.com/Sunnnnnnnnnnnny/video-app-juju/releases/latest) 选项卡下载：
 
-<a href="https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases">
+<a href="https://github.com/Sunnnnnnnnnnnny/video-app-juju/releases">
   <img src="https://img.shields.io/badge/Download-Latest_Release-2E9629?style=for-the-badge&logo=github" alt="Get it on Github" height="40"/>
 </a>
 
 ### Windows
 
 - 解压即用（绿色版）：订阅、历史与运行时会放在软件目录下的 `userdata`，复制整个文件夹即可连数据一起带走；网盘 / 迅雷 / WebDAV 凭据受 Windows DPAPI 保护，换电脑或换用户后需重新登录。
-- 安装目录不可写（如 Program Files）时自动回落到 `%APPDATA%\com.kniephos\MisaTV`。
+- 安装目录不可写（如 Program Files）时自动回落到 `%APPDATA%\com.juju\聚剧`。
 - 首次运行请先阅读并同意使用声明，再到「设置」页导入你自己的站源 / 直播源。
 
 ### macOS
@@ -161,7 +161,7 @@ A: Windows 正式包的 JRE/dex2jar、Python、Node.js 与加固壳支持在构�
 
 #### Q: 一起看怎么邀请朋友？邀请码怎么用？
 
-A: 邀请码把「服务器地址 + 房间名」加密打包，只有 MisaTV 能读取，省去双方手动对齐这两项配置。
+A: 邀请码把「服务器地址 + 房间名」加密打包，只有 聚剧 能读取，省去双方手动对齐这两项配置。
 
 **房主创建：**
 
@@ -182,7 +182,7 @@ A: 邀请码把「服务器地址 + 房间名」加密打包，只有 MisaTV 能
 - 邀请码被改动任意一位都会校验失败，界面会提示「邀请码无效或已损坏」，重新向房主要一份即可。
 - 邀请码与当次房间绑定：房主退出后重新创建房间、或更换服务器，邀请码会变，需要重新复制。
 - 官方服务器在欧洲，大陆用户操作延迟约 140ms 起；CDN 无法加速 Syncplay 的原始 TCP 连接，延迟敏感时可在房主建房、观众加入时填同一个自建服务器地址。
-- 旧版本 MisaTV 不识别邀请码，仍可在加入时手动填写服务器和房间名。
+- 旧版本 聚剧 不识别邀请码，仍可在加入时手动填写服务器和房间名。
 
 </details>
 
@@ -232,7 +232,7 @@ flutter build apk
 flutter build web
 ```
 
-重新生成图标（源图 `docs/icon/misatv-icon-1024.png` → 各平台尺寸）：
+重新生成图标（源图 `docs/icon/juju-icon-1024.png` → 各平台尺寸）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool/make_icons.ps1
@@ -294,7 +294,7 @@ test/         纯逻辑与 widget 单测（配置解析、影片解析、中继�
 - 本版本的**弥海砂**版本由作者使用 GPT 自制；
 - 仅用于本项目的应用图标与仓库展示，不改作他用、不用于商业用途。
 
-如权利人对使用方式有异议，请通过 [Issues](https://github.com/yagami-hue/MisaTV/issues) 联系，会及时更换。
+如权利人对使用方式有异议，请通过 [Issues](https://github.com/yagami-hue/聚剧/issues) 联系，会及时更换。
 
 ## 特别感谢
 
@@ -312,11 +312,11 @@ test/         纯逻辑与 widget 单测（配置解析、影片解析、中继�
 
 ## 免责声明（请务必阅读）
 
-1. **软件性质**：MisaTV 是开源学习项目，本质上只是一个**通用影片播放工具**（播放器外壳）；不含任何盈利行为，不提供服务、**不存储、不推送任何影视资源与内容**。
+1. **软件性质**：聚剧 是开源学习项目，本质上只是一个**通用影片播放工具**（播放器外壳）；不含任何盈利行为，不提供服务、**不存储、不推送任何影视资源与内容**。
 2. **不提供内容**：本项目**不内置任何资源索引、不运营任何内容服务器**。你自行配置 / 导入的播放源、直播源、解析接口、弹幕与字幕接口、网盘凭据与内容，全部来自**第三方**，与本软件及作者无关；软件内的本地中继（`127.0.0.1`）仅用于你自己设备上的本机播放转发。
 3. **无隶属关系**：与任何影视平台、内容站点、网盘服务、TVBox / CatVod 及其发行方**均无隶属、合作、代理或授权关系**；相关名称与商标归各自权利人所有。
 4. **使用者责任**：请确保你导入的第三方源与使用行为**符合所在地法律法规**，不得用于传播、观看任何违法或侵权内容；因使用第三方来源引发的一切后果（含版权、侵权、内容合法性）由用户与第三方自行承担，作者免责。
-5. **权利通知**：本软件不对任何第三方内容主张权利，也未从第三方内容中获利。若权利人认为本项目某项行为可能侵权，请通过 [Issues](https://github.com/yagami-hue/MisaTV/issues) 联系，作者将及时核实并配合处理。
+5. **权利通知**：本软件不对任何第三方内容主张权利，也未从第三方内容中获利。若权利人认为本项目某项行为可能侵权，请通过 [Issues](https://github.com/yagami-hue/聚剧/issues) 联系，作者将及时核实并配合处理。
 6. **无担保**：软件按**「现状」**提供，不附带任何明示或默示担保；作者不对使用或无法使用本软件造成的任何直接或间接损失负责。不接受上述约定请立即停止使用并删除本软件。
 
 > 应用内「设置 → 关于」提供同一份声明的完整版；首次启动需同意后才进入主界面。
@@ -333,10 +333,10 @@ test/         纯逻辑与 widget 单测（配置解析、影片解析、中继�
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=yagami-hue%2FMisaTV&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=yagami-hue%2F聚剧&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=yagami-hue/MisaTV&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=yagami-hue/MisaTV&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=yagami-hue/MisaTV&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=yagami-hue/聚剧&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=yagami-hue/聚剧&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=yagami-hue/聚剧&type=date&legend=top-left" />
  </picture>
 </a>

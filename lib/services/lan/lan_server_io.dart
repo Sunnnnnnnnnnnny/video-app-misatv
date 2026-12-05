@@ -138,7 +138,7 @@ class LanServer {
       }
       if (path == '/ping') {
         return await _json(res, 200, {
-          'app': 'MisaTV',
+          'app': 'JuJu',
           'name': deviceName(),
           'schemaVersion': SyncBundle.schemaVersion,
           // 设备流转：对端据此判断是否可推送。

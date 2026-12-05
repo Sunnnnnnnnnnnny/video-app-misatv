@@ -1,23 +1,23 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/parse/parse_service.dart';
-import 'package:kniephos/services/player/external_playlist_io.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/source_service.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/parse/parse_service.dart';
+import 'package:juju/services/player/external_playlist_io.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/source_service.dart';
 
 void main() {
   late Directory dir;
   late ExternalPlaylistService service;
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('kniephos-ext-list-');
+    dir = await Directory.systemTemp.createTemp('juju-ext-list-');
     final http = AppHttp();
     service = ExternalPlaylistService(
       sourceService: SourceService(

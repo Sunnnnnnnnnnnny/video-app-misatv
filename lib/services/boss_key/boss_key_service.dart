@@ -116,11 +116,11 @@ class BossKeyService {
   /// 托盘提示：未设置时也要说清楚，而不是显示一个假的组合。
   String _tooltipText() {
     final value = _activeBossKey;
-    if (!isBossKeySet(value)) return 'MisaTV';
+    if (!isBossKeySet(value)) return '聚剧';
     if (lastHotKeyError.isNotEmpty) {
-      return 'MisaTV · ${bossKeyLabel(value)}（不可用）';
+      return '聚剧 · ${bossKeyLabel(value)}（不可用）';
     }
-    return 'MisaTV · 老板键 ${bossKeyLabel(value)}';
+    return '聚剧 · 老板键 ${bossKeyLabel(value)}';
   }
 
   /// 热键回调：沉浸观影模式直接忽略，按住不放产生的重复事件只认第一次。
@@ -252,7 +252,7 @@ class BossKeyService {
       final menu = Menu.create();
       if (menu != null) {
         final showItem = MenuItem.createWithLabelAndType(
-          '显示 MisaTV',
+          '显示 聚剧',
           MenuItemType.normal,
         );
         if (showItem != null) {
@@ -264,7 +264,7 @@ class BossKeyService {
         }
         menu.addSeparator();
         final exitItem = MenuItem.createWithLabelAndType(
-          '退出 MisaTV',
+          '退出 聚剧',
           MenuItemType.normal,
         );
         if (exitItem != null) {
@@ -325,7 +325,7 @@ class BossKeyService {
       _ => const <HotKeyModifier>[],
     };
     return HotKey(
-      identifier: 'misa-boss-key',
+      identifier: 'juju-boss-key',
       key: key,
       modifiers: modifiers,
       scope: HotKeyScope.system,

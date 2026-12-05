@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/services/parse/parse_service.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/services/parse/parse_service.dart';
 
 void main() {
   test('buildParseUrl：占位、直接拼接、?url=', () {

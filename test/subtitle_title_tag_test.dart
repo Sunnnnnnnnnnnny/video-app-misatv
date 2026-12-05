@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/normalize_query.dart';
+import 'package:juju/services/subtitle/normalize_query.dart';
 
 /// 站点常见的「线路标签」后缀必须剥掉，否则 assrt 精确匹配搜不到。
 ///

@@ -1,13 +1,13 @@
-# Fork 说明：MisaTV 带源版（自用）
+# Fork 说明：聚剧 带源版（自用）
 
-Fork 自 [yagami-hue/MisaTV](https://github.com/yagami-hue/MisaTV)（GPL-3.0，纯 Flutter，
+Fork 自 [yagami-hue/聚剧](https://github.com/yagami-hue/聚剧)（GPL-3.0，纯 Flutter，
 249 星，Windows 10 x64 主力 + Android 10+）。本 fork 只做个人学习使用，
 不上架、不商用、不分发。改动全部遵守 GPL-3.0：源码同样以 GPL-3.0 开源，
 上游版权与许可见 [LICENSE](LICENSE)。
 
 ## 上游原本是什么
 
-MisaTV 是轻量、本地优先的 TVBox 客户端，**刻意不内置任何影视源、解析接口
+聚剧 是轻量、本地优先的 TVBox 客户端，**刻意不内置任何影视源、解析接口
 或直播源**，全部由用户自己导入。它已有：TVBox JSON 订阅导入（URL / 粘贴 /
 本地文件，多仓自动识别合并）、订阅维护（启动后台静默回源、手动刷新、
 墓碑、体检后一键删失败源）、聚合搜索（多源并发，按名称 + 年份去重）、
@@ -42,7 +42,7 @@ MisaTV 是轻量、本地优先的 TVBox 客户端，**刻意不内置任何影�
 - 接线：`lib/state/app_state.dart` 的 `startBackgroundTasks()` 里追加调用，
 与上游原有的 `_autoRefreshIfDue` 并存。
 - 开关持久化：`lib/services/local_store.dart` 新增
-`kBuiltinSourceAutoUpdate`（`kniephos.builtinSourceAutoUpdate`，默认开）
+`kBuiltinSourceAutoUpdate`（`juju.builtinSourceAutoUpdate`，默认开）
 与 `builtinSourceAutoUpdate` / `setBuiltinSourceAutoUpdate`。
 - 镜像：上游没有「改订阅地址」的 API（只查到 `renameProfile`），
 所以失败后不是原地换地址，而是走已有的 `importFromUrl` 以
@@ -100,7 +100,7 @@ Greatwallcorner）。原失效档案保留，由用户在设置里删除（墓�
 `release: published`，不监听 tag 推送；直接推 tag 不会出包。
 - 本 fork 新增 `.github/workflows/release-tag.yml`：推 `v*` tag 时自动建
 Release，随后 release 事件触发上游两个 workflow，把
-`MisaTV-windows-x64.zip` 与 `MisaTV-android-arm64.apk` 挂到该 Release。
+`JuJu-windows-x64.zip` 与 `JuJu-android-arm64.apk` 挂到该 Release。
 - **Android 任务要求 4 个签名 secret**（`ANDROID_KEYSTORE_BASE64` /
 `ANDROID_STORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`），
 缺失时 Android 任务直接失败（Windows 任务不受影响）。
@@ -132,7 +132,7 @@ GITHUB_TOKEN 触发的 release 事件再传给构建，所以 Release 建好后�
 - `hyms_native.dart:91` 的 `episodes.first` 加空列表防御（上游已判空，
 这里再守一次，避免空列表抛 StateError）。
 - 应用内更新指到本仓库：`app_version.dart` 里 `kGithubRepo` 由
-`yagami-hue/MisaTV` 改为 `Sunnnnnnnnnnnny/video-app-misatv`，版本号
+`yagami-hue/聚剧` 改为 `Sunnnnnnnnnnnny/video-app-juju`，版本号
 跟随本仓库 tag 改为 `0.1.2`（pubspec `0.1.2+18`），否则检查更新会
 提示装回上游版（签名不同装不上），安卓端也可能下到错平台的包（上游 #54）。
 
@@ -172,10 +172,10 @@ meowcf、Basic-yao、Greatwallcorner、ngo5。
 ## 发布规则（2026-12-05 立下的长期规则）
 
 - **包名必须带版本号**：打包时把版本写进包名，格式如
-  `MisaTV-android-v0.1.2-arm64.apk`、`MisaTV-windows-v0.1.2-x64.zip`。
+  `JuJu-android-v0.1.2-arm64.apk`、`JuJu-windows-v0.1.2-x64.zip`。
   v0.1.2 的两个资产已按此规则改名（旧名资产已删除）。
-  注意：CI 工作流里上传用的还是固定名（`MisaTV-windows-x64.zip` /
-  `MisaTV-android-arm64.apk`），每次发版后需手动下载、按版本名重新上传、
+  注意：CI 工作流里上传用的还是固定名（`JuJu-windows-x64.zip` /
+  `JuJu-android-arm64.apk`），每次发版后需手动下载、按版本名重新上传、
   再删除旧名资产；下次重构打包流程时把版本名做到工作流里去。
 - **每次提代码、每次修改都要写好记录，方便回溯**：提交信息写清楚改了什么、
   为什么改；大改动同步更新本文档与 CHANGELOG（待建）。

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/drive_descriptor.dart';
-import 'package:kniephos/services/drive/quark_native.dart';
+import 'package:juju/services/drive/drive_descriptor.dart';
+import 'package:juju/services/drive/quark_native.dart';
 
 String _descriptor(String provider, Map<String, Object?> data) =>
     '$provider@${base64.encode(utf8.encode(jsonEncode(data)))}';

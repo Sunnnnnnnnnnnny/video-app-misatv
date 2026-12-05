@@ -19,7 +19,7 @@ class SleepInhibitor {
   static const _systemRequired = 0x00000001;
   static const _displayRequired = 0x00000002;
   static const _androidChannel = MethodChannel(
-    'com.kniephos.kniephos/sleep_inhibitor',
+    'com.juju.player/sleep_inhibitor',
   );
 
   static _SetThreadExecutionStateDart? _fn;

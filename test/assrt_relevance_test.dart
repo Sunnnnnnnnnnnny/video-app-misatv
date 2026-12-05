@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/assrt_provider.dart';
-import 'package:kniephos/services/subtitle/normalize_query.dart';
+import 'package:juju/services/subtitle/assrt_provider.dart';
+import 'package:juju/services/subtitle/normalize_query.dart';
 
 /// 退化关键词的相关性过滤。
 ///

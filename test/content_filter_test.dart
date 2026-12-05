@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/content_filter.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/content_filter.dart';
 
 void main() {
   group('ContentFilterSettings', () {

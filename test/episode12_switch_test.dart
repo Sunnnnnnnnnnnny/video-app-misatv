@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/matching/episode_normalizer.dart';
-import 'package:kniephos/services/player/auto_line_switch.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/matching/episode_normalizer.dart';
+import 'package:juju/services/player/auto_line_switch.dart';
 
 /// 第 12 集换源保集数：fork 的核心验收场景。
 ///
-/// 上游 MisaTV 已实现（见 FORK-NOTES.md）：`matchEpisodeIndex` 按集名
+/// 上游 聚剧 已实现（见 FORK-NOTES.md）：`matchEpisodeIndex` 按集名
 /// 匹配目标集，目标集不存在时返回 -1，绝不退回第 1 集；
 /// `normalizeEpisodeInfo` 覆盖第12集 / EP12 / E12 / 第十二集。
 /// 本文件只锁定这条行为，防止后续改动把它改坏。

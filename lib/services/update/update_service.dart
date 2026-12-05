@@ -42,9 +42,9 @@ class AppRelease {
       downloadUrl.isNotEmpty ? ghProxyUrl(downloadUrl) : htmlUrl;
 }
 
-/// 调试用：`--dart-define=MISA_UPDATE_REPO=owner/name` 可以把检查更新指向别的仓库
+/// 调试用：`--dart-define=JUJU_UPDATE_REPO=owner/name` 可以把检查更新指向别的仓库
 /// （比如 `microsoft/vscode`）来验证弹窗；不传时用 [kGithubRepo]，常量会被 tree-shake。
-const String _repoOverride = String.fromEnvironment('MISA_UPDATE_REPO');
+const String _repoOverride = String.fromEnvironment('JUJU_UPDATE_REPO');
 const String _devRepo = _repoOverride == '' ? kGithubRepo : _repoOverride;
 
 /// 检查 GitHub release 是否有新版本。
@@ -67,7 +67,7 @@ class UpdateService {
 
   static const _headers = {
     'Accept': 'application/vnd.github+json',
-    'User-Agent': 'MisaTV-updater',
+    'User-Agent': 'JuJu-updater',
   };
 
   Future<Object?> _getJson(String url) async {
@@ -209,7 +209,7 @@ class UpdateService {
     final target = platform ?? defaultTargetPlatform;
     switch (target) {
       case TargetPlatform.android:
-        return _pickAndroidAsset(usable, tv: isTv ?? kMisaTv);
+        return _pickAndroidAsset(usable, tv: isTv ?? kJuJuLite);
       case TargetPlatform.windows:
         return _pickWindowsAsset(usable);
       case TargetPlatform.macOS:

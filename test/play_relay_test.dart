@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/state/app_state.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/state/app_state.dart';
 
 void main() {
   group('播放地址中继判定', () {

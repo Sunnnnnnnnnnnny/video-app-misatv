@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/matching/search_query.dart';
+import 'package:juju/services/matching/search_query.dart';
 
 void main() {
   group('基本解析', () {

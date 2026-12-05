@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/bundled_runtime.dart';
-import 'package:kniephos/services/jvm/arm_bridge_runtime.dart';
-import 'package:kniephos/services/jvm/jvm_runtime.dart';
-import 'package:kniephos/services/py_spider/py_runtime.dart';
+import 'package:juju/services/bundled_runtime.dart';
+import 'package:juju/services/jvm/arm_bridge_runtime.dart';
+import 'package:juju/services/jvm/jvm_runtime.dart';
+import 'package:juju/services/py_spider/py_runtime.dart';
 import 'package:path/path.dart' as p;
 
 const _libNames = [
@@ -57,8 +57,8 @@ void main() {
   }
 
   setUp(() async {
-    install = Directory.systemTemp.createTempSync('misa-direct-install-');
-    support = Directory.systemTemp.createTempSync('misa-direct-support-');
+    install = Directory.systemTemp.createTempSync('juju-direct-install-');
+    support = Directory.systemTemp.createTempSync('juju-direct-support-');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (_) async => support.path);
     makeRuntime();

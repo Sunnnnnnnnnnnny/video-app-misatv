@@ -15,15 +15,15 @@ import 'window_service.dart';
 /// 独立播放器窗口的最小尺寸：比主窗口小，小屏上也能压到 720×405。
 const _standaloneMinimumSize = Size(720, 405);
 
-const _channelToMain = 'misa_player_to_main';
-const _channelControl = 'misa_player_control';
+const _channelToMain = 'juju_player_to_main';
+const _channelControl = 'juju_player_control';
 
 bool _mainBridgeRegistered = false;
 bool _childControlRegistered = false;
 
 bool get supportsStandalonePlayerWindow => Platform.isWindows;
 
-/// 当前引擎所在的窗口参数（`misa-player:<载荷路径>`）；主窗口返回 null。
+/// 当前引擎所在的窗口参数（`juju-player:<载荷路径>`）；主窗口返回 null。
 ///
 /// 只在按 Dart 入口参数判不出子窗口时兜底用。
 Future<String?> standalonePlayerWindowArgument() async {

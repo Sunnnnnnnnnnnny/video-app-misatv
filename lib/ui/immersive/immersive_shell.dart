@@ -83,7 +83,7 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
     // TV 版**不解除**横屏锁定：那个包整个 UI 只有横屏形态，解除后设备默认
     // 竖屏会漏进来（调试机 / 手机跑 TV 包都能复现），表现为退出播放器后整页
     // 竖过来。它也没有「退出沉浸」的入口，不需要还原给系统。
-    if (!kMisaTv) {
+    if (!kJuJuLite) {
       unawaited(
         SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
       );
@@ -145,7 +145,7 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
       _showChrome();
       return;
     }
-    if (kMisaTv) {
+    if (kJuJuLite) {
       _lastRootBackAt = null;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -185,7 +185,7 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
     _chromeTimer?.cancel();
     _chromeTimer = null;
     // TV 没有鼠标，导航必须常驻；自动隐藏只属于桌面沉浸模式。
-    if (kMisaTv) return;
+    if (kJuJuLite) return;
     _chromeTimer = Timer(_chromeIdle, _hideChrome);
   }
 
@@ -359,7 +359,7 @@ class _ImmersiveShellState extends State<ImmersiveShell> {
                                 index: _index,
                                 time: _time,
                                 metrics: ImmersiveMetrics.of(context),
-                                tvMode: kMisaTv,
+                                tvMode: kJuJuLite,
                                 tabNodes: _tabNodes,
                                 onSelect: _select,
                                 onExit: () => unawaited(_exitImmersive()),
@@ -463,7 +463,7 @@ class _TopBar extends StatelessWidget {
               ),
               const SizedBox(width: 11),
               Text(
-                'MisaTV',
+                '聚剧',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.6,

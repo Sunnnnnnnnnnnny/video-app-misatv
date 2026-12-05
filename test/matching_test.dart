@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/danmaku/danmaku_endpoints.dart';
-import 'package:kniephos/services/danmaku/danmaku_models.dart';
-import 'package:kniephos/services/danmaku/danmaku_query.dart';
-import 'package:kniephos/services/matching/episode_normalizer.dart';
-import 'package:kniephos/services/matching/text_key.dart';
-import 'package:kniephos/services/matching/title_matching.dart';
+import 'package:juju/services/danmaku/danmaku_endpoints.dart';
+import 'package:juju/services/danmaku/danmaku_models.dart';
+import 'package:juju/services/danmaku/danmaku_query.dart';
+import 'package:juju/services/matching/episode_normalizer.dart';
+import 'package:juju/services/matching/text_key.dart';
+import 'package:juju/services/matching/title_matching.dart';
 
 void main() {
   group('标题归一化', () {

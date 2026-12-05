@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/player/player_window_session.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/player/player_window_session.dart';
 
 void main() {
   test('点播独立窗口载荷往返保留详情、线路、选集与首播地址', () {
@@ -57,22 +57,22 @@ void main() {
     expect(vod.loadFullDetail, isTrue);
   });
 
-  test('窗口参数里的载荷路径：必须解掉 misa-player: 前缀', () {
+  test('窗口参数里的载荷路径：必须解掉 juju-player: 前缀', () {
     // 子窗口是 `multi_window <id> <argument>` 重跑同一入口的，参数带前缀；
     // 不解前缀就会拿它当文件路径，子窗口只会显示「播放会话已失效」。
     expect(
       standalonePlayerPayloadPath(
-        'misa-player:E:\\data\\player-windows\\session-1.json',
+        'juju-player:E:\\data\\player-windows\\session-1.json',
       ),
       r'E:\data\player-windows\session-1.json',
     );
     expect(
-      standalonePlayerPayloadPath('  misa-player:C:/tmp/s.json  '),
+      standalonePlayerPayloadPath('  juju-player:C:/tmp/s.json  '),
       'C:/tmp/s.json',
     );
     expect(standalonePlayerPayloadPath(null), isNull);
     expect(standalonePlayerPayloadPath(''), isNull);
-    expect(standalonePlayerPayloadPath('misa-player:   '), isNull);
+    expect(standalonePlayerPayloadPath('juju-player:   '), isNull);
     expect(
       standalonePlayerPayloadPath(r'C:\Users\x\session.json'),
       isNull,

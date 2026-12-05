@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/drive_line_hint.dart';
+import 'package:juju/services/drive/drive_line_hint.dart';
 
 void main() {
   group('driveHintFromFlag', () {

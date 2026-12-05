@@ -85,8 +85,8 @@ class _AppTitleBarObserver extends NavigatorObserver {
 
 final NavigatorObserver _titleBarObserver = _AppTitleBarObserver();
 
-class KniephosApp extends StatelessWidget {
-  const KniephosApp({super.key, required this.state, this.rootBuilder});
+class JuJuApp extends StatelessWidget {
+  const JuJuApp({super.key, required this.state, this.rootBuilder});
 
   final AppState state;
 
@@ -96,7 +96,7 @@ class KniephosApp extends StatelessWidget {
   /// （已删除的 `main_tv.dart`）曾传入 `TvShell`，**并且完全不 import app_shell.dart** ——
   /// 这样六个常规页面（约 7600 行）不进编译单元，`libapp.so` 才能真的变小。
   ///
-  /// 为什么不用运行时 `if (kMisaTv)`：`app_shell.dart` 一旦被 import 就会整个
+  /// 为什么不用运行时 `if (kJuJuLite)`：`app_shell.dart` 一旦被 import 就会整个
   /// 编译进产物，运行时分支省不掉体积。
   final Widget Function()? rootBuilder;
 
@@ -109,7 +109,7 @@ class KniephosApp extends StatelessWidget {
         builder: (context, _) {
           final seed = state.accentColor;
           return MaterialApp(
-            title: 'MisaTV',
+            title: '聚剧',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.build(seed, Brightness.light),
             darkTheme: AppTheme.build(seed, Brightness.dark),

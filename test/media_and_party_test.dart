@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/local_media.dart';
-import 'package:kniephos/models/media_server.dart';
+import 'package:juju/models/local_media.dart';
+import 'package:juju/models/media_server.dart';
 
 void main() {
   group('媒体服务器配置', () {

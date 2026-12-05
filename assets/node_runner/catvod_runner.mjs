@@ -35,8 +35,8 @@ const entry = path.join(moduleDir, 'index.js');
 {
   const source = fs.readFileSync(scriptPath, 'utf8');
   const wrapped =
-    'import { createRequire as __kniephosCreateRequire } from "node:module";\n' +
-    'const require = __kniephosCreateRequire(import.meta.url);\n' +
+    'import { createRequire as __jujuCreateRequire } from "node:module";\n' +
+    'const require = __jujuCreateRequire(import.meta.url);\n' +
     'const __filename = ' + JSON.stringify(entry) + ';\n' +
     'const __dirname = ' + JSON.stringify(moduleDir) + ';\n' +
     'globalThis.module = globalThis.module || { exports: {} };\n' +

@@ -5,8 +5,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/services/js_spider/node_cat_vod.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/services/js_spider/node_cat_vod.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -18,7 +18,7 @@ void main() {
       markTestSkipped('测试机未安装 Node.js');
       return;
     }
-    final root = await Directory.systemTemp.createTemp('kniephos-catvod-test-');
+    final root = await Directory.systemTemp.createTemp('juju-catvod-test-');
     // 假 bundle 必须像真 CatVodOpen 一样**自己起 HTTP 服务**。
     // runner 现在的契约是「以 index.js 为主脚本启动、等它 listen、再走 HTTP
     // 转发」；旧测试按旧契约写成了导出 Rtt(inject 对象)，与当前实现不符。

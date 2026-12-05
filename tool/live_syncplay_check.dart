@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-import 'package:kniephos/services/party/syncplay_client.dart';
+import 'package:juju/services/party/syncplay_client.dart';
 
 /// 真实服务器联调（需要外网）。用 `dart tool/live_syncplay_check.dart` 跑。
 ///
@@ -23,10 +23,10 @@ Future<void> main() async {
 
   await client.connect(enableTls: true);
   print('connect+TLS ok');
-  final room = 'MisaTV-CHK-${DateTime.now().millisecondsSinceEpoch % 100000}';
+  final room = 'JuJu-CHK-${DateTime.now().millisecondsSinceEpoch % 100000}';
   await client.joinRoom(room: room, username: 'probe');
   print('joinRoom ok: $room');
-  await client.setFile(name: 'MISAURL1:payload', duration: 100, size: 1000);
+  await client.setFile(name: 'JUJUURL1:payload', duration: 100, size: 1000);
   print('setFile ok');
   await client.publish(position: 42.5, paused: false, force: true);
   print('publish ok');

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/artwork/tmdb_network.dart';
+import 'package:juju/services/artwork/tmdb_network.dart';
 
 void main() {
   test('识别污染的地址（Facebook 网段 / 保留地址）', () {

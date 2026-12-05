@@ -213,7 +213,7 @@ class JarSpiderHost {
 
   /// 应用退出：不给壳内守护线程留时间，直接结束进程（`TerminateProcess`）。
   ///
-  /// 关窗时用这个：等 JVM 自然退出会拖住应用退出，任务管理器里留下 java.exe / kniephos.exe。
+  /// 关窗时用这个：等 JVM 自然退出会拖住应用退出，任务管理器里留下 java.exe / juju.exe。
   Future<void> killNow() async {
     if (_closed) return;
     _closed = true;
@@ -265,7 +265,7 @@ class ServeHostException implements Exception {
 /// 常驻浏览/搜索进程：`SpiderHost --serve <jar>`，stdin 逐行 JSON 请求，stdout 逐行信封应答。
 ///
 /// 相比「每次调用都起一个 JVM」，这里 JVM 启动、jar 类加载、蜘蛛 `init(ext)` 与
-/// 实例池只付一次；同一份 jar 的多个站点可以连续复用。Kniephos fork 的 serve 是
+/// 实例池只付一次；同一份 jar 的多个站点可以连续复用。JuJu fork 的 serve 是
 /// **主线程顺序执行**（加固壳在池化线程上解析不出站点基址），所以并发度靠多开
 /// 少量 host（见 JarSpiderService 的池），而不是单进程多线程。
 class JarServeHost {

@@ -4,9 +4,9 @@ import 'dart:math';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/utils/file_url.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/jar_spider/jar_spider_android.dart';
+import 'package:juju/core/utils/file_url.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/jar_spider/jar_spider_android.dart';
 import 'package:path/path.dart' as p;
 
 List<int> _spiderJarBytes() {
@@ -26,7 +26,7 @@ void main() {
   late Directory root;
 
   setUp(() {
-    root = Directory.systemTemp.createTempSync('kniephos-android-jar-');
+    root = Directory.systemTemp.createTempSync('juju-android-jar-');
   });
 
   tearDown(() {

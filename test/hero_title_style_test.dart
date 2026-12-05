@@ -1,8 +1,8 @@
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/fonts/hero_fonts.dart';
-import 'package:kniephos/ui/immersive/hero_title_style.dart';
+import 'package:juju/services/fonts/hero_fonts.dart';
+import 'package:juju/ui/immersive/hero_title_style.dart';
 
 void main() {
   group('Hero 标题方案', () {

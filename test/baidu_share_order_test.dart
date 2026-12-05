@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/baidu_native.dart';
+import 'package:juju/services/drive/baidu_native.dart';
 
 /// 百度分享的 `shareId` / `uk` 段序在两种壳之间是**相反**的，光看位数分不清。
 ///

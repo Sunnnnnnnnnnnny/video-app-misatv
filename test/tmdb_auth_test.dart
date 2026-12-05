@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/logging/log_redact.dart';
-import 'package:kniephos/services/artwork/tmdb_auth.dart';
+import 'package:juju/core/logging/log_redact.dart';
+import 'package:juju/services/artwork/tmdb_auth.dart';
 
 // 全部是格式示例，不是可用的真实凭据。
 const fakeV3 = '0123456789abcdef0123456789abcdef';

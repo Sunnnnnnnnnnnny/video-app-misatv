@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/py_spider/py_runtime.dart';
+import 'package:juju/services/py_spider/py_runtime.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

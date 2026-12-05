@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/subtitle_models.dart';
-import 'package:kniephos/services/subtitle/subtitle_service.dart';
+import 'package:juju/services/subtitle/subtitle_models.dart';
+import 'package:juju/services/subtitle/subtitle_service.dart';
 
 /// 面板输入框的默认值 + 检索缓存键。
 ///

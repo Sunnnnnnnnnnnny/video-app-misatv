@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import android.content.Context
 import android.os.Handler
@@ -35,7 +35,7 @@ import java.util.concurrent.Executors
 class PythonHostPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     companion object {
-        const val CHANNEL = "com.kniephos.kniephos/python"
+        const val CHANNEL = "com.juju.player/python"
 
         @Volatile
         private var pythonStarted = false

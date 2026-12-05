@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    MisaTV - 准备随包的 Windows 运行时（JRE / dex2jar / Maven 依赖 / Python / unidbg）。
+    聚剧 - 准备随包的 Windows 运行时（JRE / dex2jar / Maven 依赖 / Python / unidbg）。
 
 .DESCRIPTION
     把原本运行期按需下载的运行时改成构建期准备、随包分发。产物放在仓库根的 runtime/，
-    由打包步骤拷到 MisaTV.exe 旁边；App 启动后优先用随包运行时，找不到才回落旧下载逻辑。
+    由打包步骤拷到 JuJu.exe 旁边；App 启动后优先用随包运行时，找不到才回落旧下载逻辑。
 
     JRE 用 jlink 裁剪（模块清单参考 xiugou-tv 的 create_minimal_jre.ps1，GPL-3.0），
     其余运行时按原样随包——它们无法在本机验证裁剪后是否仍可用，见各段注释。
@@ -164,7 +164,7 @@ $PyPackages = @(
     "websocket-client", "pywasm==0.4.8"
 )
 $SitePackages = Join-Path $PyDir "Lib\site-packages"
-$PyLibsMarker = Join-Path $SitePackages ".kniephos-libs-v2"
+$PyLibsMarker = Join-Path $SitePackages ".juju-libs-v2"
 if ($Force -or -not (Test-Path $PyLibsMarker) -or -not (Test-Path (Join-Path $SitePackages "requests\__init__.py"))) {
     if (Test-Path $SitePackages) { Remove-Item -Recurse -Force $SitePackages }
     New-Item -ItemType Directory -Force -Path $SitePackages | Out-Null
@@ -175,8 +175,8 @@ if ($Force -or -not (Test-Path $PyLibsMarker) -or -not (Test-Path (Join-Path $Si
         --target $SitePackages --platform win_amd64 --python-version 3.11 `
         --implementation cp --abi cp311 --only-binary=:all: @PyPackages
     if ($LASTEXITCODE -ne 0) { throw "Python 依赖安装失败" }
-    Set-Content $PyLibsMarker "bundled-by-kniephos" -Encoding ascii
-    Set-Content (Join-Path $SitePackages ".kniephos-wheel-pywasm-0.4.8") "0.4.8" -Encoding ascii
+    Set-Content $PyLibsMarker "bundled-by-juju" -Encoding ascii
+    Set-Content (Join-Path $SitePackages ".juju-wheel-pywasm-0.4.8") "0.4.8" -Encoding ascii
 } else { Write-Host "[=] Python 依赖已存在，跳过" -ForegroundColor DarkGray }
 
 # 用随包解释器做真实 import 冒烟：缺 wheel / ABI / ._pth 配置都会让 CI 直接失败。

@@ -4,7 +4,7 @@
 // ③ SCTE-35 / CUE-OUT~CUE-IN / DATERANGE；④ EXTINF 小数精度短块；⑤ 帧率特征短块；
 // 回退：单级 >30% 作废 / 累计 >50% 整体回退 / 清洗后不可播整体回退。另测 VOD 闸门与 host 规则匹配。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/m3u8_purify.dart';
+import 'package:juju/services/relay/m3u8_purify.dart';
 
 const String base = 'https://cdn.example.com/hls/index.m3u8';
 

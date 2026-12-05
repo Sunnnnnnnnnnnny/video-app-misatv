@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/sync_settings.dart';
-import 'package:kniephos/services/lan/flow_payload.dart';
+import 'package:juju/models/sync_settings.dart';
+import 'package:juju/services/lan/flow_payload.dart';
 
 /// 设备流转的载荷与设置语义。
 void main() {

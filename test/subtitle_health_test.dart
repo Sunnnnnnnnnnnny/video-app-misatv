@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/pick_entry.dart';
-import 'package:kniephos/services/subtitle/subtitle_health.dart';
+import 'package:juju/services/subtitle/pick_entry.dart';
+import 'package:juju/services/subtitle/subtitle_health.dart';
 
 void main() {
   group('字幕质量体检', () {

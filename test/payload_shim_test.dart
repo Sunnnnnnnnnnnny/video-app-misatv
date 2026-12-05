@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/jar_spider/jar_spider.dart';
+import 'package:juju/services/jar_spider/jar_spider.dart';
 
 int _skipConstantPool(Uint8List bytes) {
   final count = (bytes[8] << 8) | bytes[9];
@@ -47,7 +47,7 @@ void main() {
   late File payload;
 
   setUp(() {
-    temp = Directory.systemTemp.createTempSync('kniephos_shim_');
+    temp = Directory.systemTemp.createTempSync('juju_shim_');
     final archive = Archive()
       ..addFile(
         ArchiveFile.bytes('com/github/catvod/spider/MyCrypto.class', [1, 2, 3]),

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/errors/app_error.dart';
+import 'package:juju/core/errors/app_error.dart';
 
 void main() {
   group('按状态码归类', () {

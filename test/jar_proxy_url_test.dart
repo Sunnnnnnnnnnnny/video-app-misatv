@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/jar_spider/jar_spider.dart';
-import 'package:kniephos/services/jar_spider/spider_host.dart';
+import 'package:juju/services/jar_spider/jar_spider.dart';
+import 'package:juju/services/jar_spider/spider_host.dart';
 
 void main() {
   group('rewriteLocalProxy', () {

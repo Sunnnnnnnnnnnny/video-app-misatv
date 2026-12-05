@@ -22,7 +22,7 @@ const _defaultUa =
 /// 回调仍然会通过 `SlideVerifyJsInterface` 把 session 传回 Dart。
 const _installScript = r'''
 (function () {
-  console.log('[MisaTV] UA=' + navigator.userAgent);
+  console.log('[聚剧] UA=' + navigator.userAgent);
 
   function ensureButton() {
     try {
@@ -34,9 +34,9 @@ const _installScript = r'''
       button.type = 'button';
       button.style.display = 'none';
       root.appendChild(button);
-      console.log('[MisaTV] injected #button');
+      console.log('[聚剧] injected #button');
     } catch (e) {
-      console.error('[MisaTV] inject #button failed: ' + e);
+      console.error('[聚剧] inject #button failed: ' + e);
     }
   }
 
@@ -59,17 +59,17 @@ const _installScript = r'''
             button.type = 'button';
             button.style.display = 'none';
             (document.body || document.documentElement).appendChild(button);
-            console.log('[MisaTV] injected #button (selector)');
+            console.log('[聚剧] injected #button (selector)');
             return button;
           } catch (e) {
-            console.error('[MisaTV] inject #button failed: ' + e);
+            console.error('[聚剧] inject #button failed: ' + e);
             return null;
           }
         }
         return original(selector);
       };
     } catch (e) {
-      console.error('[MisaTV] install #button selector failed: ' + e);
+      console.error('[聚剧] install #button selector failed: ' + e);
     }
   }
 
@@ -77,7 +77,7 @@ const _installScript = r'''
     try {
       var u = String(url || '');
       if (!/captcha-open|aliyuncs|cloudauth|alicdn/i.test(u)) return;
-      console.log('[MisaTV] net ' + status + ' ' + u.split('?')[0] +
+      console.log('[聚剧] net ' + status + ' ' + u.split('?')[0] +
         ' body=' + String(body || '').slice(0, 400));
     } catch (e) {}
   }
@@ -118,9 +118,9 @@ const _installScript = r'''
         });
         return origSend.apply(this, arguments);
       };
-      console.log('[MisaTV] net logger installed');
+      console.log('[聚剧] net logger installed');
     } catch (e) {
-      console.error('[MisaTV] net logger failed: ' + e);
+      console.error('[聚剧] net logger failed: ' + e);
     }
   }
 
@@ -145,21 +145,21 @@ const _installScript = r'''
               config = config || {};
               config.timeout = 60000;
               config.autoRefresh = true;
-              console.log('[MisaTV] captcha timeout=60000 autoRefresh=true');
+              console.log('[聚剧] captcha timeout=60000 autoRefresh=true');
             } catch (e) {}
             return fn(config);
           };
         }
       });
-      console.log('[MisaTV] initAliyunCaptcha patch armed');
+      console.log('[聚剧] initAliyunCaptcha patch armed');
     } catch (e) {
-      console.error('[MisaTV] init patch failed: ' + e);
+      console.error('[聚剧] init patch failed: ' + e);
     }
   }
 
   var fallbackGuard = function (e) {
     if (e && e.preventDefault) e.preventDefault();
-    console.log('[MisaTV] captcha fallback blocked');
+    console.log('[聚剧] captcha fallback blocked');
   };
 
   function guardFallback() {
@@ -176,7 +176,7 @@ const _installScript = r'''
       var raw = typeof data === 'string' ? data : JSON.stringify(data);
       window.flutter_inappwebview.callHandler('SlideVerifyJsInterface', raw);
     } catch (e) {
-      console.error('[MisaTV] captcha bridge error: ' + e);
+      console.error('[聚剧] captcha bridge error: ' + e);
     }
   }
 
@@ -223,11 +223,11 @@ const _installScript = r'''
           clearInterval(timer);
           data = data || {};
           data.deviceToken = token;
-          console.log('[MisaTV] 补齐 deviceToken len=' + token.length);
+          console.log('[聚剧] 补齐 deviceToken len=' + token.length);
           resolve(data);
         } else if (++tries >= 20) {
           clearInterval(timer);
-          console.log('[MisaTV] deviceToken 仍为空 device=' + deviceState());
+          console.log('[聚剧] deviceToken 仍为空 device=' + deviceState());
           resolve(data);
         }
       }, 500);
@@ -269,7 +269,7 @@ const _installScript = r'''
             ? payload.data
             : JSON.stringify((payload && payload.data) || '');
         } catch (e) {}
-        console.log('[MisaTV] verify param keys=' + Object.keys(payload || {}).join(',') +
+        console.log('[聚剧] verify param keys=' + Object.keys(payload || {}).join(',') +
           ' scene=' + String((payload && payload.sceneId) || '') +
           ' certifyLen=' + String((payload && payload.certifyId) || '').length +
           ' deviceLen=' + String((payload && payload.deviceToken) || '').length +
@@ -280,12 +280,12 @@ const _installScript = r'''
       return nativeVerify(payload);
     }).then(function (ok) {
       ok = !!ok;
-      console.log('[MisaTV] native do_v2 captchaResult=' + ok);
+      console.log('[聚剧] native do_v2 captchaResult=' + ok);
       if (opts && typeof opts.success === 'function') {
         try {
           opts.success({ captchaVerifyResult: ok });
         } catch (e) {
-          console.error('[MisaTV] success callback error: ' + e);
+          console.error('[聚剧] success callback error: ' + e);
         }
       }
       if (opts && typeof opts.complete === 'function') {
@@ -293,7 +293,7 @@ const _installScript = r'''
       }
       return ok;
     }).catch(function (e) {
-      console.error('[MisaTV] native verify failed: ' + e);
+      console.error('[聚剧] native verify failed: ' + e);
       return false;
     });
     return {
@@ -330,7 +330,7 @@ const _installScript = r'''
     };
     window.$ = stub;
     window.jQuery = stub;
-    console.log('[MisaTV] jQuery 未加载，使用 native stub');
+    console.log('[聚剧] jQuery 未加载，使用 native stub');
   }
 
   function patchJquery() {
@@ -344,7 +344,7 @@ const _installScript = r'''
     }
     wrapped.__hymsPatched = true;
     jq.ajax = wrapped;
-    console.log('[MisaTV] jQuery ajax patched (native verify)');
+    console.log('[聚剧] jQuery ajax patched (native verify)');
   }
 
   var deviceLogged = false;
@@ -356,7 +356,7 @@ const _installScript = r'''
     installStub();
     if (!deviceLogged && (window.z_um || window.um)) {
       deviceLogged = true;
-      console.log('[MisaTV] device ready ' + deviceState());
+      console.log('[聚剧] device ready ' + deviceState());
     }
   }
 
@@ -368,7 +368,7 @@ const _installScript = r'''
     tick();
     if (!window.__hymsDeviceTimer) {
       window.__hymsDeviceTimer = setTimeout(function () {
-        console.log('[MisaTV] device@12s ' + deviceState());
+        console.log('[聚剧] device@12s ' + deviceState());
       }, 12000);
     }
     if (window.__hymsTimer) return;
@@ -524,7 +524,7 @@ class _HymsCaptchaDialogState extends State<_HymsCaptchaDialog> {
                     final text = message.message.trim();
                     if (text.isEmpty) return;
                     final lower = text.toLowerCase();
-                    if (text.contains('[MisaTV]') ||
+                    if (text.contains('[聚剧]') ||
                         text.contains('错误') ||
                         text.contains('失败') ||
                         lower.contains('error') ||

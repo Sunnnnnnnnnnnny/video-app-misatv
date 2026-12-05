@@ -36,7 +36,7 @@ class FlutterWindow : public Win32Window {
   // processes); this timer force-closes the window if Dart never finishes.
   UINT_PTR close_watchdog_ = 0;
 
-  // Keeps the "misatv/process_job" method-channel handler registered for the
+  // Keeps the "juju/process_job" method-channel handler registered for the
   // lifetime of this engine.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       process_job_channel_;

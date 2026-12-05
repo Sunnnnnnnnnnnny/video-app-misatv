@@ -40,7 +40,7 @@ Directory? _resolveDir() {
     // 重启后失效，但不至于崩）。
     try {
       final tmp = Directory.systemTemp;
-      return Directory(p.join(tmp.path, 'misatv_subtitle_cache'))
+      return Directory(p.join(tmp.path, 'juju_subtitle_cache'))
         ..createSync(recursive: true);
     } catch (_) {
       return null;

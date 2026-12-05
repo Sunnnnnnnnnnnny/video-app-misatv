@@ -20,13 +20,13 @@ class UpdateDownloadCancelled implements Exception {
 class UpdateInstallPermissionRequired implements Exception {
   const UpdateInstallPermissionRequired();
   @override
-  String toString() => '请允许 MisaTV 安装未知应用，然后返回重试';
+  String toString() => '请允许 聚剧 安装未知应用，然后返回重试';
 }
 
 /// 应用内更新下载：支持断点续传、大小与 SHA-256 校验。
 class UpdateDownloader {
   static const _installChannel = MethodChannel(
-    'com.kniephos.kniephos/update_install',
+    'com.juju.player/update_install',
   );
   static Future<String> download(
     AppRelease release, {
@@ -48,7 +48,7 @@ class UpdateDownloader {
     try {
       final request = await client.getUrl(Uri.parse(url));
       request.headers
-        ..set(HttpHeaders.userAgentHeader, 'MisaTV-updater')
+        ..set(HttpHeaders.userAgentHeader, 'JuJu-updater')
         ..set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (existing > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
@@ -154,7 +154,7 @@ class UpdateDownloader {
 
   static String _safeName(String assetName, String version) {
     final raw = assetName.trim().isEmpty
-        ? 'MisaTV-$version.zip'
+        ? 'JuJu-$version.zip'
         : assetName.trim();
     return raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
   }

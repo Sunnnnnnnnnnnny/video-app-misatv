@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/services/jar_spider/bili_dash_fallback.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/services/jar_spider/bili_dash_fallback.dart';
 
 /// B 站 DASH 回退：壳只给 MPD 时改走官方 durl 拿单文件 mp4。
 ///

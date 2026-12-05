@@ -21,70 +21,70 @@ class LocalStore {
   LocalStore(this._prefs);
   final SharedPreferences _prefs;
 
-  static const kProfiles = 'kniephos.profiles';
-  static const kProfileHistory = 'kniephos.profileHistory';
-  static const kKazumiRules = 'kniephos.kazumiRules';
-  static const kActiveProfile = 'kniephos.activeProfile';
-  static const kActiveSite = 'kniephos.activeSite';
-  static const kThemeMode = 'kniephos.themeMode';
-  static const kAccentIndex = 'kniephos.accentIndex';
-  static const kNavBarSize = 'kniephos.navBarSize';
-  static const kNavBarAutoHide = 'kniephos.navBarAutoHide';
-  static const kHomeColumns = 'kniephos.homeColumns';
-  static const kHomeBrowseMode = 'kniephos.homeBrowseMode';
-  static const kShowMovieQuotes = 'kniephos.showMovieQuotes';
+  static const kProfiles = 'juju.profiles';
+  static const kProfileHistory = 'juju.profileHistory';
+  static const kKazumiRules = 'juju.kazumiRules';
+  static const kActiveProfile = 'juju.activeProfile';
+  static const kActiveSite = 'juju.activeSite';
+  static const kThemeMode = 'juju.themeMode';
+  static const kAccentIndex = 'juju.accentIndex';
+  static const kNavBarSize = 'juju.navBarSize';
+  static const kNavBarAutoHide = 'juju.navBarAutoHide';
+  static const kHomeColumns = 'juju.homeColumns';
+  static const kHomeBrowseMode = 'juju.homeBrowseMode';
+  static const kShowMovieQuotes = 'juju.showMovieQuotes';
 
   /// 内置源自动更新开关（fork 新增，默认开启）。
-  static const kBuiltinSourceAutoUpdate = 'kniephos.builtinSourceAutoUpdate';
+  static const kBuiltinSourceAutoUpdate = 'juju.builtinSourceAutoUpdate';
 
   /// 「允许其他设备推送到本机」的持久化开关。
   ///
   /// 默认关闭（与功能页文案、DEVELOPMENT 一致）：新装应用不会占用
   /// UDP 9981 / TCP 9979；用户显式开启后长期生效，下次启动自动恢复监听。
-  static const kFlowReceiveEnabled = 'kniephos.flowReceiveEnabled';
-  static const kFavorites = 'kniephos.favorites';
-  static const kHistory = 'kniephos.history';
+  static const kFlowReceiveEnabled = 'juju.flowReceiveEnabled';
+  static const kFavorites = 'juju.favorites';
+  static const kHistory = 'juju.history';
 
   /// 历史墓碑（删除 / 清空留下的版本号）。没有它，多窗口或导入旧备份会把
   /// 已删除的条目复活（见 services/sync/history_sync.dart）。
-  static const kHistoryTombstones = 'kniephos.historyTombstones';
+  static const kHistoryTombstones = 'juju.historyTombstones';
 
   /// 源搜索耗时档案（已移除，保留键名清理旧数据用）。
-  static const kSourceSpeed = 'kniephos.sourceSpeed';
+  static const kSourceSpeed = 'juju.sourceSpeed';
 
   /// 源健康度（连续失败 / 冷却截止 / 最后错误），跨启动保留。
-  static const kSourceHealth = 'kniephos.sourceHealth';
-  static const kSearchHistory = 'kniephos.searchHistory';
-  static const kPlayerSettings = 'kniephos.playerSettings';
+  static const kSourceHealth = 'juju.sourceHealth';
+  static const kSearchHistory = 'juju.searchHistory';
+  static const kPlayerSettings = 'juju.playerSettings';
 
   /// 播放器「下载视频」的任务记录（含下载请求头，写入时走凭据加密）。
-  static const kVideoDownloads = 'kniephos.videoDownloads';
-  static const kDriveAccounts = 'kniephos.driveAccounts';
-  static const kXunleiAccount = 'kniephos.xunleiAccount';
-  static const kAssrtToken = 'kniephos.assrtToken';
-  static const kCustomSubtitleApis = 'kniephos.customSubtitleApis';
-  static const kDanmakuSettings = 'kniephos.danmakuSettings';
-  static const kContentFilter = 'kniephos.contentFilter';
-  static const kMovieQuotes = 'kniephos.movieQuotes';
-  static const kEulaAccepted = 'kniephos.eulaAccepted';
-  static const kSkipSegments = 'kniephos.skipSegments';
+  static const kVideoDownloads = 'juju.videoDownloads';
+  static const kDriveAccounts = 'juju.driveAccounts';
+  static const kXunleiAccount = 'juju.xunleiAccount';
+  static const kAssrtToken = 'juju.assrtToken';
+  static const kCustomSubtitleApis = 'juju.customSubtitleApis';
+  static const kDanmakuSettings = 'juju.danmakuSettings';
+  static const kContentFilter = 'juju.contentFilter';
+  static const kMovieQuotes = 'juju.movieQuotes';
+  static const kEulaAccepted = 'juju.eulaAccepted';
+  static const kSkipSegments = 'juju.skipSegments';
 
   /// 上次给某个「资源|集」用过哪条在线字幕（记 providerId / id / 包内文件名）。
   ///
   /// 目的：同一部片子第二次播放时自动载入上次选的那条字幕，不用再搜一遍。
-  static const kSubtitleChoice = 'kniephos.subtitleChoice';
-  static const kDavServers = 'kniephos.davServers';
-  static const kProxy = 'kniephos.proxy';
-  static const kWindowSize = 'kniephos.windowSize';
+  static const kSubtitleChoice = 'juju.subtitleChoice';
+  static const kDavServers = 'juju.davServers';
+  static const kProxy = 'juju.proxy';
+  static const kWindowSize = 'juju.windowSize';
 
   /// 多端同步设置（设备名 / WebDAV 目标 / 局域网配对码）。
-  static const kSyncSettings = 'kniephos.syncSettings';
+  static const kSyncSettings = 'juju.syncSettings';
 
   /// Emby / Jellyfin 服务器（API Key 与 WebDAV 密码同样走凭据加密）。
-  static const kMediaServers = 'kniephos.mediaServers';
+  static const kMediaServers = 'juju.mediaServers';
 
   /// 本地媒体库扫描目录。
-  static const kLocalMediaDirs = 'kniephos.localMediaDirs';
+  static const kLocalMediaDirs = 'juju.localMediaDirs';
 
   static Future<LocalStore> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -233,7 +233,7 @@ class LocalStore {
   /// 沉浸封面解析结果缓存（JSON：请求键 → `{u: 图片地址, t: 时间戳}`）。
   ///
   /// 命中后不必再走豆瓣 / IMDb 搜索，应用重启也能立刻拿到封面地址。
-  static const kArtworkCache = 'kniephos.artworkCache';
+  static const kArtworkCache = 'juju.artworkCache';
   String get artworkCacheJson => _prefs.getString(kArtworkCache) ?? '';
   Future<void> saveArtworkCacheJson(String json) =>
       _prefs.setString(kArtworkCache, json);

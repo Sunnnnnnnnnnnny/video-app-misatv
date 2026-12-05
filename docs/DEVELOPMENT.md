@@ -103,7 +103,7 @@ LivePlayerPage 发现 tvbus://
 | 环节 | 实现 |
 | --- | --- |
 | 判定 | `ui/open_player.dart` 的 `shouldUseStandalonePlayer`：Windows + `effectivePopOutPlayer`；窗口创建失败回落到内嵌播放器，不能点了没反应 |
-| 传参 | `services/player/player_window_session.dart` 把详情 / 线路 / 选集 / 首播地址序列化成一个 JSON 文件，文件路径作为窗口 `arguments`（`misa-player:` 前缀） |
+| 传参 | `services/player/player_window_session.dart` 把详情 / 线路 / 选集 / 首播地址序列化成一个 JSON 文件，文件路径作为窗口 `arguments`（`juju-player:` 前缀） |
 | 子窗口启动 | `main.dart` 先按 `multi_window <id> <arg>` 入口参数分流；`player_window_io.dart` 重建一套 AppState / 服务 / 中继（9978 被主窗口占用时换临时端口）后只渲染播放器页 |
 | 原生 | `windows/runner/flutter_window.cpp` 在 `DesktopMultiWindowSetWindowCreatedCallback` 里给子引擎注册插件，缺这步子窗口里 fvp / window_manager 都不可用 |
 | 回写 | 子窗口写 shared_preferences 后给主窗口发 `closed` / `search`；主窗口 `AppState.reloadUserDataFromStore` 先让 `PortablePrefsStore` 的缓存失效再重读，否则看到的还是旧进度 |
@@ -123,7 +123,7 @@ LivePlayerPage 发现 tvbus://
 
 ### 冒烟测试独立窗口
 
-`flutter build windows --release --dart-define=MISA_TEST_POPOUT=<视频地址或本地 file://>`：
+`flutter build windows --release --dart-define=JUJU_TEST_POPOUT=<视频地址或本地 file://>`：
 启动 2 秒后自动弹一个独立播放器窗口，用来验证多窗口链路（子引擎插件注册、载荷解析、窗口形态）。
 正式构建不带这个 define，`String.fromEnvironment` 取到空串，整段被摇掉，运行时零成本。
 
@@ -186,7 +186,7 @@ JVM 里的 jar 蜘蛛（自带 OkHttp）与 JS 蜘蛛的 curl 子进程——这
 ## 自定义直播 UA（`LiveUaPolicy`）
 
 设置 → 内容与订阅 → 直播源 → **自定义直播 UA**：一个全局默认 UA + 若干「按接口」的例外规则
-（`lib/services/live/live_ua_policy.dart`，存 `kniephos.liveUaPolicy`）。规则匹配语义与
+（`lib/services/live/live_ua_policy.dart`，存 `juju.liveUaPolicy`）。规则匹配语义与
 `ProxyRules` 一致：普通片段按地址包含匹配，带正则元字符的按正则匹配，非法正则退回包含匹配。
 策略挂在静态 `LiveUaPolicy.current` 上（与 `ProxyRules.current` 同一套做法），因为
 `LiveService` 与本机中继都要读，但都不持有 AppState。
@@ -275,7 +275,7 @@ Android 10（API 29）起，targetSdk ≥ 29 的应用不能 `exec()` 应用数�
 
 - CPython 3.12 与 pip 依赖在构建期打进 APK（`android/app/build.gradle.kts` 的
   `chaquopy` 块），运行时不下载；
-- `PythonHostPlugin.kt` 通过 MethodChannel `com.kniephos.kniephos/python` 在应用进程内
+- `PythonHostPlugin.kt` 通过 MethodChannel `com.juju.player/python` 在应用进程内
   调用 `runner.py` 的 `inproc_*` 入口，信封格式与桌面进程版一致；
 - `PyRuntime` 在 Android 上只负责把 `runner.py` / `base/spider.py` 落到
   应用私有目录 `python/android`，`installed()` 恒为 true；
@@ -293,7 +293,7 @@ jar 系蜘蛛**不读 `ext` 里的网盘凭据**，必须由应用主动落盘�
 
 ## 网盘 / 站点凭据（`driveAccounts`）
 
-五家凭据统一存在 `kniephos.driveAccounts`，`AppState._syncDriveTokens` 把 Cookie 注入
+五家凭据统一存在 `juju.driveAccounts`，`AppState._syncDriveTokens` 把 Cookie 注入
 `driveTokens`（provider 名即蜘蛛 `ext` 键名），`SpiderEnv.sync` 再落盘成各蜘蛛家族期望的文件：
 
 | provider | 登录方式 | 落盘通道 | 缺凭据的后果 |
@@ -386,7 +386,7 @@ jar 系蜘蛛**不读 `ext` 里的网盘凭据**，必须由应用主动落盘�
    `officialSyncPlayEndpoints` 白名单里，只有它们强制加密；自建服务器由用户决定。
    新增官方端点必须同时加进白名单，否则会明文连接。
 3. **房间名是唯一凭证。** Syncplay 房间**没有密码**，知道名字就能进。所以用
-   `generateRoomName()` 生成 `MisaTV-XXXXXX` 随机码，不要改回可猜的名字
+   `generateRoomName()` 生成 `JuJu-XXXXXX` 随机码，不要改回可猜的名字
    （`movie` / `test` 这类会让陌生人误入）。
 4. **位置上要外推。** 服务端给的是「发送时刻的位置 + 时间戳」，收到时已经过去了
    一个前向延迟，不补会让观众一直比房主慢半拍。`SyncplayClient` 里未暂停时会
@@ -397,7 +397,7 @@ jar 系蜘蛛**不读 `ext` 里的网盘凭据**，必须由应用主动落盘�
 7. **地址借道 `Set.file.name`，长度不可控。** Syncplay 协议没有 URL 字段
    （`Chat` 有上限，`State` / `Set` 没有承载任意数据的空间），唯一会被服务器
    原样转发给全房间的自由字符串是 `Set.file.name`，所以把 `PartyMedia`
-   base64url 编码进去（`MISAURL1:` 前缀）。超过 `maxEncodedLength`（900）
+   base64url 编码进去（`JUJUURL1:` 前缀）。超过 `maxEncodedLength`（900）
    就放弃自动分发并提示房主手动发，绝不截断。**这是有意借道，不是协议用法**，
    服务端若限制该字段长度需改用带外传递。
 
@@ -449,8 +449,8 @@ FlowReceiver（启动时全局安装，走 appNavigatorKey）
 启动后 `UpdateGate` 会请求 GitHub 的 `/releases/latest`，只有远端版本高于
 `kAppVersion`（`lib/core/app_version.dart`，与 `pubspec.yaml` 的 `version` 保持一致，
 有测试守护）才弹窗，三个按钮分别是【下载】（按当前平台精确挑选 Release 资产：安卓全功能版
-选 `MisaTV-android-arm64.apk`，TV 版选 `MisaTV-TV-arm64.apk`，Windows 选
-`MisaTV-windows-x64.zip`，macOS 选 `MisaTV-macos-arm64.zip`；Linux 仅选择明确标注
+选 `JuJu-android-arm64.apk`，TV 版选 `JuJu-TV-arm64.apk`，Windows 选
+`JuJu-windows-x64.zip`，macOS 选 `JuJu-macos-arm64.zip`；Linux 仅选择明确标注
 Linux 的资产。没有匹配资产就打开发布页，绝不回退下载其他平台的包）、【网盘下载】
 （123 云盘固定地址）、【稍后提醒】（什么都不持久化，所以下次启动还会再弹）。安卓下载完成后
 按钮变为【安装更新】，通过 `FileProvider` 调起系统安装器；首次安装未知来源应用时会先打开
@@ -459,7 +459,7 @@ Linux 的资产。没有匹配资产就打开发布页，绝不回退下载其�
 
 要真正触发提示：在 GitHub 上发布一个 tag 高于当前版本的 release（例如 `v0.9.1`）
 并填好更新说明即可。调试弹窗可以用
-`flutter build windows --release --dart-define=MISA_UPDATE_REPO=microsoft/vscode`
+`flutter build windows --release --dart-define=JUJU_UPDATE_REPO=microsoft/vscode`
 把检查指向别的仓库，不传时用本仓库（常量会被 tree-shake）。
 
 ## 窗口行为与平台边界
@@ -480,27 +480,27 @@ Flutter 3.47 在 Windows 默认走 Impeller OpenGLESSDF 后端，本项目的圆
 详情背景 960、收藏与直播台标 200 / 128。首页背景只用一层对角渐变，用 `CustomPainter`
 （`AppBackdropPainter`）画在内容之下的同一绘制层，不用溢出视口的 `Stack`。
 
-## TV 精简版（MISA_TV）
+## TV 精简版（JUJU_LITE）
 
 同一套 Flutter 工程出两个安卓包：
 
 | 变体 | 命令 | applicationId | 界面 |
 | --- | --- | --- | --- |
-| 全功能 | `flutter build apk --release --flavor full --target-platform android-arm64` | `com.kniephos.kniephos` | 沉浸 + 常规 |
-| TV 精简 | `flutter build apk --release --flavor tv --target lib/main_tv.dart --target-platform android-arm64 --dart-define=MISA_TV=true` | `com.kniephos.kniephos.tv` | **只有沉浸** |
+| 全功能 | `flutter build apk --release --flavor full --target-platform android-arm64` | `com.juju.player` | 沉浸 + 常规 |
+| TV 精简 | `flutter build apk --release --flavor tv --target lib/main_tv.dart --target-platform android-arm64 --dart-define=JUJU_LITE=true` | `com.juju.player.tv` | **只有沉浸** |
 
 两个包**独立 applicationId**，可并存安装；签名用同一个 keystore（以后要合并
 包名也不会出现签名冲突）。
 
 ### 用 `--dart-define` 而不是 productFlavors 的原因
 
-Dart 侧能直接 `if (kMisaTv)` 把整块 UI 摇掉（tree-shaking 生效）。只改 Gradle
+Dart 侧能直接 `if (kJuJuLite)` 把整块 UI 摇掉（tree-shaking 生效）。只改 Gradle
 flavor 的话，不用的页面仍会被 AOT 编译进去，省不到体积，还要维护两套 main。
 
 开关常量在 `lib/core/app_variant.dart`：
 
 ```dart
-const bool kMisaTv = bool.fromEnvironment('MISA_TV');
+const bool kJuJuLite = bool.fromEnvironment('JUJU_LITE');
 ```
 
 ### TV 版砍掉了什么
@@ -527,7 +527,7 @@ WebDAV、弹幕、设备流转。
 ```bash
 # 本地
 flutter build apk --release --flavor tv --target lib/main_tv.dart \
-  --target-platform android-arm64 --dart-define=MISA_TV=true
+  --target-platform android-arm64 --dart-define=JUJU_LITE=true
 
 # CI
 .github/workflows/build-android-tv.yml（手动触发或发布 release 时自动出包）
@@ -641,7 +641,7 @@ CI 的打包步骤会断言这三个文件存在，缺失直接失败。
 
 这两处顺序不能省：窗口晚于 `FlutterViewController` 成员销毁，退出会在 `flutter_windows.dll` 里踩空；
 不跳过静态析构 / `DllMain` 卸载，WebView2（`coremessaging.dll`）会 fail-fast。任何一次崩溃都会被
-Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆 0 线程的 `MisaTV.exe`，既关不掉也锁住 `build` 目录。
+Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆 0 线程的 `JuJu.exe`，既关不掉也锁住 `build` 目录。
 
 ## 便携数据目录：原子写与迁移安全
 
@@ -677,20 +677,20 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 
 ## 数据存储
 
-全部 `shared_preferences`，键前缀 `kniephos.`（键名集中在 `lib/services/local_store.dart`）：
+全部 `shared_preferences`，键前缀 `juju.`（键名集中在 `lib/services/local_store.dart`）：
 
 | 键 | 内容 |
 | --- | --- |
-| `kniephos.profiles` / `activeProfile` / `activeSite` | 订阅档案与当前站点 |
-| `kniephos.activeLive` / `activeLiveProfile` / `localLives` | 当前直播源、直播订阅档案、本地导入的 TXT / M3U |
-| `kniephos.themeMode` / `accentIndex` / `navBarSize` / `homeColumns` / `homeBrowseMode` | 外观与首页布局 |
-| `kniephos.favorites` / `history` / `searchHistory` / `skipSegments` | 收藏、历史、搜索历史、跳过片头片尾 |
-| `kniephos.historyTombstones` | 历史墓碑（见「历史墓碑」一节） |
-| `kniephos.sourceSpeed` | 源搜索耗时档案（见「搜索耗时档案」一节） |
-| `kniephos.playerSettings` / `danmakuSettings` / `contentFilter` | 播放、弹幕、内容过滤设置（键名不变；内容过滤的入口在「功能」页） |
-| `kniephos.driveAccounts` / `xunleiAccount` / `davServers` / `proxy` | 网盘 Cookie（DPAPI 加密）、迅雷、WebDAV 与代理 |
-| `kniephos.assrtToken` | assrt 字幕 token（DPAPI 加密） |
-| `kniephos.customSubtitleApis` / `liveUaPolicy` / `movieQuotes` / `eulaAccepted` / `windowSize` | 字幕 API、自定义直播 UA、台词缓存、协议标记、窗口尺寸 |
+| `juju.profiles` / `activeProfile` / `activeSite` | 订阅档案与当前站点 |
+| `juju.activeLive` / `activeLiveProfile` / `localLives` | 当前直播源、直播订阅档案、本地导入的 TXT / M3U |
+| `juju.themeMode` / `accentIndex` / `navBarSize` / `homeColumns` / `homeBrowseMode` | 外观与首页布局 |
+| `juju.favorites` / `history` / `searchHistory` / `skipSegments` | 收藏、历史、搜索历史、跳过片头片尾 |
+| `juju.historyTombstones` | 历史墓碑（见「历史墓碑」一节） |
+| `juju.sourceSpeed` | 源搜索耗时档案（见「搜索耗时档案」一节） |
+| `juju.playerSettings` / `danmakuSettings` / `contentFilter` | 播放、弹幕、内容过滤设置（键名不变；内容过滤的入口在「功能」页） |
+| `juju.driveAccounts` / `xunleiAccount` / `davServers` / `proxy` | 网盘 Cookie（DPAPI 加密）、迅雷、WebDAV 与代理 |
+| `juju.assrtToken` | assrt 字幕 token（DPAPI 加密） |
+| `juju.customSubtitleApis` / `liveUaPolicy` / `movieQuotes` / `eulaAccepted` / `windowSize` | 字幕 API、自定义直播 UA、台词缓存、协议标记、窗口尺寸 |
 
 网盘 Cookie、迅雷 Token、WebDAV 密码、代理认证与 assrt token 统一经
 `lib/core/platform/credential_vault.dart` 加密后落盘：Windows 走 DPAPI
@@ -700,7 +700,7 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 备份导出文件仍是明文，导入后重新加密。
 
 数据目录默认**软件安装目录下的 `userdata`**（`lib/core/platform/portable_app_data_io.dart`，
-绿色版可直接搬走），不可写时回落 `%APPDATA%\com.kniephos\MisaTV`。Windows 版自带一个
+绿色版可直接搬走），不可写时回落 `%APPDATA%\com.juju\聚剧`。Windows 版自带一个
 `shared_preferences` 文件存储实现（`PortablePrefsStore`），因为官方实现固定读 `PathProviderWindows()`，
 不跟随 `PathProviderPlatform.instance`。
 
@@ -721,7 +721,7 @@ Windows 错误报告留下进程快照克隆，表现为任务管理器里一堆
 
 ## 蜘蛛调试口（默认关闭）
 
-`--dart-define=MISA_SPIDER_DEBUG=true` 构建时，中继会挂上 `/debug/spider`：
+`--dart-define=JUJU_SPIDER_DEBUG=true` 构建时，中继会挂上 `/debug/spider`：
 
 ```text
 POST   /debug/spider/session                     → {session}

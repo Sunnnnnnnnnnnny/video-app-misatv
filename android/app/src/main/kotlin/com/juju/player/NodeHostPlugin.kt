@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import android.content.Context
 import android.os.Build
@@ -20,7 +20,7 @@ import java.io.File
 class NodeHostPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     companion object {
-        const val CHANNEL = "com.kniephos.kniephos/node"
+        const val CHANNEL = "com.juju.player/node"
         const val NODE_VERSION = "24.22.1"
         private const val MIN_SDK = 29
         private const val LAUNCHER = "libnode_launcher.so"

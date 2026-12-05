@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/user_data.dart';
+import 'package:juju/models/user_data.dart';
 
 /// JAR 源并发相关的设置语义。
 ///

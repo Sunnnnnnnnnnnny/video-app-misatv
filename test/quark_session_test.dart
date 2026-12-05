@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/quark_session.dart';
+import 'package:juju/services/drive/quark_session.dart';
 
 void main() {
   test('mergeSetCookies 覆盖同名键并追加新键', () {

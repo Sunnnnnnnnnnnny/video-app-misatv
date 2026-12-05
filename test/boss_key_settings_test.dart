@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/user_data.dart';
+import 'package:juju/models/user_data.dart';
 
 /// 老板键语义：**默认不占用任何全局热键**，只有用户显式选择的组合才生效。
 /// 这些用例锁住该约定，防止以后有人再把某个组合加回默认值。

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
+import 'package:juju/core/net/app_http.dart';
 
 /// WebDAV / 坚果云订阅常把账号密码写在地址里：
 /// `https://user:pass@dav.jianguoyun.com/dav/x.json`。

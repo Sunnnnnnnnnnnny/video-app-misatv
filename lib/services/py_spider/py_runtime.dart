@@ -173,7 +173,7 @@ class PyRuntime {
   /// runner / 基类资源是否是当前版本（老版本安装的运行时需要原地升级）。
   Future<bool> assetsCurrent() async {
     final dir = await _dir();
-    return File(p.join(dir.path, 'base', '.kniephos-assets-v$assetsVersion'))
+    return File(p.join(dir.path, 'base', '.juju-assets-v$assetsVersion'))
         .existsSync();
   }
 
@@ -341,7 +341,7 @@ class PyRuntime {
   Future<void> _installWheels(Directory dir, HttpClient http) async {
     final sitePackages = Directory(p.join(dir.path, sitePackagesRelativePath));
     sitePackages.createSync(recursive: true);
-    final marker = File(p.join(sitePackages.path, '.kniephos-libs-v2'));
+    final marker = File(p.join(sitePackages.path, '.juju-libs-v2'));
     if (marker.existsSync() &&
         _wheels.every((wheel) => _wheelInstalled(sitePackages, wheel))) {
       // Windows 发布包已带完整依赖与标记；本地复制后直接复用，不测速、不联网。
@@ -450,7 +450,7 @@ class PyRuntime {
 
   String _wheelMarker(Directory sitePackages, _WheelSpec wheel) => p.join(
     sitePackages.path,
-    '.kniephos-wheel-${wheel.project}-${wheel.version}',
+    '.juju-wheel-${wheel.project}-${wheel.version}',
   );
 
   Future<String?> _resolveWheel(
@@ -465,7 +465,7 @@ class PyRuntime {
         http,
         uri,
         tag: 'py',
-        userAgent: 'kniephos/0.1',
+        userAgent: 'juju/0.1',
       );
       if (html == null) continue;
       try {
@@ -561,7 +561,7 @@ class PyRuntime {
     base.createSync(recursive: true);
     File(p.join(base.path, 'spider.py')).writeAsStringSync(spider);
     File(p.join(base.path, '__init__.py')).writeAsStringSync('');
-    File(p.join(base.path, '.kniephos-assets-v$assetsVersion'))
+    File(p.join(base.path, '.juju-assets-v$assetsVersion'))
         .writeAsStringSync(DateTime.now().toIso8601String());
   }
 
@@ -607,7 +607,7 @@ class PyRuntime {
       Uri.parse(url),
       target,
       tag: 'py',
-      userAgent: 'kniephos/0.1',
+      userAgent: 'juju/0.1',
       minBytes: minBytes,
       onProgress: (received, total) {
         if (onProgress != null && total != null && total > 0) {

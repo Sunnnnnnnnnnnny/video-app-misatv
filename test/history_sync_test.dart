@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/user_data.dart';
-import 'package:kniephos/services/sync/history_sync.dart';
+import 'package:juju/models/user_data.dart';
+import 'package:juju/services/sync/history_sync.dart';
 
 HistoryItem _h(String key, {int updatedAt = 1000, int position = 0}) =>
     HistoryItem(

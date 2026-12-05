@@ -43,7 +43,7 @@ class PartyMedia {
   final int positionMs;
 
   /// 编码后的前缀，用来与真正的文件名区分。
-  static const String prefix = 'MISAURL1:';
+  static const String prefix = 'JUJUURL1:';
 
   /// Set.file.name 能塞的实用上限。协议没有明确规定，服务端可能拒绝过长的
   /// 字段，留足余量；超了就回落手动粘贴而不是赌。

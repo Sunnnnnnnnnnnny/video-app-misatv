@@ -632,12 +632,12 @@ class _SniffDialogState extends State<_SniffDialog> {
 
   static const String _hookScript = r'''
 (function () {
-  if (window.__kniephosSniff) return;
-  window.__kniephosSniff = [];
+  if (window.__jujuSniff) return;
+  window.__jujuSniff = [];
   function push(u) {
     try {
-      if (typeof u === 'string' && u.length > 0 && window.__kniephosSniff.length < 200) {
-        window.__kniephosSniff.push(u);
+      if (typeof u === 'string' && u.length > 0 && window.__jujuSniff.length < 200) {
+        window.__jujuSniff.push(u);
       }
     } catch (e) {}
   }
@@ -674,7 +674,7 @@ class _SniffDialogState extends State<_SniffDialog> {
     if (media.length < 60) media.push(u);
   }
   try {
-    var hooked = window.__kniephosSniff || [];
+    var hooked = window.__jujuSniff || [];
     for (var h = 0; h < hooked.length && h < 50; h++) add(hooked[h], location.href);
   } catch (e) {}
   try {

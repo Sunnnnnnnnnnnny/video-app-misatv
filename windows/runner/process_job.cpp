@@ -48,7 +48,7 @@ std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
 RegisterProcessJobChannel(flutter::BinaryMessenger* messenger) {
   auto channel =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          messenger, "misatv/process_job",
+          messenger, "juju/process_job",
           &flutter::StandardMethodCodec::GetInstance());
   channel->SetMethodCallHandler(
       [](const flutter::MethodCall<flutter::EncodableValue>& call,

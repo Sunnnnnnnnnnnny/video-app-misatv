@@ -8,5 +8,5 @@ String defaultSyncDeviceName() {
   } catch (_) {
     // 某些宿主环境不允许读主机名。
   }
-  return 'MisaTV 设备';
+  return '聚剧 设备';
 }

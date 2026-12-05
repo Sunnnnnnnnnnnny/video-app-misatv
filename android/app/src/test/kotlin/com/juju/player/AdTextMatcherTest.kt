@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

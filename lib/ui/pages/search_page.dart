@@ -778,7 +778,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: EmptyState(
                       icon: Icons.playlist_add_rounded,
                       title: '导入配置后开始搜索',
-                      message: 'MisaTV 不内置内容源，请先导入你自己的订阅',
+                      message: '聚剧 不内置内容源，请先导入你自己的订阅',
                       action: FilledButton.icon(
                         onPressed: () => showImportConfigSheet(context),
                         icon: const Icon(Icons.add_rounded),

@@ -3,19 +3,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/app.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/dav.dart';
-import 'package:kniephos/models/user_data.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/search_service.dart';
-import 'package:kniephos/services/source_service.dart';
-import 'package:kniephos/state/app_state.dart';
-import 'package:kniephos/ui/pages/sync_page.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/dav.dart';
+import 'package:juju/models/user_data.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/sync_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 两台「设备」共用同一个本地 WebDAV 服务时的真实同步流程。
@@ -116,7 +116,7 @@ void main() {
     ];
     final reportA = await a.syncViaWebDav(serverId: savedA.id);
     expect(reportA.pushed, isTrue);
-    expect(files['/dav/MisaTV/sync.json'], contains('测试影片'));
+    expect(files['/dav/聚剧/sync.json'], contains('测试影片'));
     expect(a.syncSettings.lastSyncAt, greaterThan(0));
 
     // 模拟另一台全新设备：本地存储清空，只保留同一个 WebDAV 地址。

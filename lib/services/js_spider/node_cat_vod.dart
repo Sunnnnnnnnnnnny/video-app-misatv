@@ -170,7 +170,7 @@ Map<String, dynamic> flattenCatVodConfig(
 class NodeCatVodService {
   NodeCatVodService._({required this.rootOverride, required this.nodeOverride});
 
-  static const _androidChannel = MethodChannel('com.kniephos.kniephos/node');
+  static const _androidChannel = MethodChannel('com.juju.player/node');
 
   /// 动作 → bundle 注册的子路由（CatVodOpen 的 `/spider/<key>/<type>` 只注册
   /// `/home`、`/category` 等子路径，POST 基础路径会 404）。

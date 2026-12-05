@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import com.github.catvod.spider.Cloud_quark
 import com.github.catvod.spider.DexNative

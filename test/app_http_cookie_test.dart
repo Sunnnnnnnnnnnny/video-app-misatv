@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kniephos/core/net/app_http.dart';
+import 'package:juju/core/net/app_http.dart';
 
 void main() {
   group('Set-Cookie 解析', () {

@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/utils/file_url.dart';
-import 'package:kniephos/services/local_import_service.dart';
+import 'package:juju/core/utils/file_url.dart';
+import 'package:juju/services/local_import_service.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -15,7 +15,7 @@ void main() {
     late Directory root;
 
     setUp(() {
-      root = Directory.systemTemp.createTempSync('kniephos-pkg-');
+      root = Directory.systemTemp.createTempSync('juju-pkg-');
       File(p.join(root.path, 'spider.jar'))
           .writeAsBytesSync([0x50, 0x4b, 1, 2]);
       File(p.join(root.path, 'logo.png')).writeAsBytesSync([1, 2, 3]);
@@ -189,7 +189,7 @@ void main() {
 
   group('本地包订阅 JSON 查找', () {
     test('优先 config.json，并支持子目录', () {
-      final root = Directory.systemTemp.createTempSync('kniephos-find-');
+      final root = Directory.systemTemp.createTempSync('juju-find-');
       try {
         File(p.join(root.path, 'manifest.json'))
             .writeAsStringSync('{"name":"x"}');
@@ -205,7 +205,7 @@ void main() {
     });
 
     test('TXT 格式订阅可被安卓配置目录导入识别', () {
-      final root = Directory.systemTemp.createTempSync('kniephos-find-txt-');
+      final root = Directory.systemTemp.createTempSync('juju-find-txt-');
       try {
         File(p.join(root.path, 'README.txt'))
             .writeAsStringSync('说明文本提到 "sites"，但不是合法 JSON');
@@ -221,7 +221,7 @@ void main() {
     });
 
     test('没有 sites / urls 的 JSON 不误选', () {
-      final root = Directory.systemTemp.createTempSync('kniephos-find-');
+      final root = Directory.systemTemp.createTempSync('juju-find-');
       try {
         File(p.join(root.path, 'version.json'))
             .writeAsStringSync('{"version":1}');
@@ -232,7 +232,7 @@ void main() {
     });
 
     test('订阅字段类型错误时继续查找其他配置', () {
-      final root = Directory.systemTemp.createTempSync('kniephos-find-types-');
+      final root = Directory.systemTemp.createTempSync('juju-find-types-');
       try {
         File(p.join(root.path, 'config.txt'))
             .writeAsStringSync('{"sites":"不是订阅列表"}');
@@ -249,7 +249,7 @@ void main() {
 
     test('带注释和尾逗号的宽容 JSON 配置仍可识别', () {
       final root = Directory.systemTemp.createTempSync(
-        'kniephos-find-lenient-',
+        'juju-find-lenient-',
       );
       try {
         final config = File(p.join(root.path, 'config.txt'))
@@ -274,7 +274,7 @@ void main() {
     late Directory support;
 
     setUp(() {
-      support = Directory.systemTemp.createTempSync('kniephos-managed-pkg-');
+      support = Directory.systemTemp.createTempSync('juju-managed-pkg-');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
             pathProviderChannel,

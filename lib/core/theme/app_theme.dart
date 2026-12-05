@@ -12,7 +12,7 @@ class AppTheme {
   /// **TV 版不随包字体**：TV 端由 CI 删掉 MiSans 文件（省 5.3 MB），这里改成
   /// 系统字体。电视远看分辨不出字体差异，用 `null` 让 Flutter 走平台默认，
   /// 中文由系统的思源/苹方/雅黑渲染，显示完全正常。
-  static String? get fontFamily => kMisaTv ? null : 'MiSans';
+  static String? get fontFamily => kJuJuLite ? null : 'MiSans';
 
   /// MiSans 不含 emoji / 部分生僻符号，交给系统字体兜底。
   ///

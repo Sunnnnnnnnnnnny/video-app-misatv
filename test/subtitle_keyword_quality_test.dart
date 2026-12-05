@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/normalize_query.dart';
-import 'package:kniephos/services/subtitle/subtitle_models.dart';
-import 'package:kniephos/services/subtitle/subtitle_service.dart';
+import 'package:juju/services/subtitle/normalize_query.dart';
+import 'package:juju/services/subtitle/subtitle_models.dart';
+import 'package:juju/services/subtitle/subtitle_service.dart';
 
 /// 文件名 → 检索词的「垃圾词」治理。
 ///

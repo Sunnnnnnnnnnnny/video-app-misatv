@@ -1,6 +1,6 @@
 part of '../player_page.dart';
 
-/// 设备流转：把当前正在播的这一集交给局域网里另一台 MisaTV。
+/// 设备流转：把当前正在播的这一集交给局域网里另一台 聚剧。
 ///
 /// 由 [player_page.dart] 的 part 拆出，仍可访问 State 私有成员。
 extension _PlayerFlowExt on _PlayerPageState {
@@ -81,7 +81,7 @@ extension _PlayerFlowExt on _PlayerPageState {
   }
 }
 
-/// 设备选择面板：列出局域网里在线的 MisaTV，点击即流转。
+/// 设备选择面板：列出局域网里在线的 聚剧，点击即流转。
 Future<LanDevice?> showFlowDeviceSheet(
   BuildContext context, {
   required LanDiscovery devices,
@@ -161,7 +161,7 @@ class _FlowDeviceSheetState extends State<_FlowDeviceSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '把当前这一集推到同一局域网的 MisaTV 上继续播。'
+              '把当前这一集推到同一局域网的 聚剧 上继续播。'
               '推送成功后本机会退出播放。',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -180,7 +180,7 @@ class _FlowDeviceSheetState extends State<_FlowDeviceSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2.4),
                     ),
                     const SizedBox(height: 14),
-                    Text('正在查找局域网里的 MisaTV…', style: theme.textTheme.bodySmall),
+                    Text('正在查找局域网里的 聚剧…', style: theme.textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Text(
                       '目标设备只要在「功能 → 接收设备流转」里开启接收即可，'

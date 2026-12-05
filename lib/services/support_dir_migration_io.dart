@@ -2,20 +2,20 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// 改名 MisaTV 后，Windows 应用数据目录（`%APPDATA%\<company>\<product>`）随版本信息改变。
+/// 改名 聚剧 后，Windows 应用数据目录（`%APPDATA%\<company>\<product>`）随版本信息改变。
 ///
-/// 首次启动时把旧的 `com.kniephos\Kniephos` 整体搬到新目录，
+/// 首次启动时把旧的 `com.juju\JuJu` 整体搬到新目录，
 /// 避免订阅、网盘登录态与已下载运行时“凭空消失”。只搬一次：
 /// 新目录已有内容时不动（回滚旧版或二次启动都安全）。
 Future<void> migrateLegacySupportDir(String newPath) async {
   if (!Platform.isWindows) return;
   final appData = Platform.environment['APPDATA'];
   if (appData != null && appData.isNotEmpty) {
-    final legacy = Directory(p.join(appData, 'com.kniephos', 'Kniephos'));
+    final legacy = Directory(p.join(appData, 'com.juju', 'JuJu'));
     final target = Directory(newPath);
     if (legacy.existsSync()) {
       try {
-        final marker = File(p.join(target.path, '.migrated-from-kniephos'));
+        final marker = File(p.join(target.path, '.migrated-from-juju'));
         var ready = false;
         if (target.existsSync()) {
           if (target.listSync().isEmpty) {
@@ -55,7 +55,7 @@ Future<void> migrateLegacySupportDir(String newPath) async {
   try {
     final exe = Platform.resolvedExecutable;
     final legacyWebView = Directory(
-      p.join(p.dirname(exe), 'kniephos.exe.WebView2'),
+      p.join(p.dirname(exe), 'juju.exe.WebView2'),
     );
     final targetWebView = Directory('$exe.WebView2');
     if (legacyWebView.existsSync() && !targetWebView.existsSync()) {

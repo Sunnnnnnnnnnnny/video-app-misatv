@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/kazumi/kazumi_rule.dart';
-import 'package:kniephos/services/kazumi/kazumi_source.dart';
+import 'package:juju/services/kazumi/kazumi_rule.dart';
+import 'package:juju/services/kazumi/kazumi_source.dart';
 
 void main() {
   group('Kazumi 规则解析', () {

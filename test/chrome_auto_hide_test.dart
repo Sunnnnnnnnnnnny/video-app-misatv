@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/ui/pages/player/chrome_auto_hide.dart';
+import 'package:juju/ui/pages/player/chrome_auto_hide.dart';
 
 /// 播放器控制栏自动隐藏。
 ///

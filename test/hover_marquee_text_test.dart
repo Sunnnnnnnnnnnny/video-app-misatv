@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/ui/widgets/hover_marquee_text.dart';
+import 'package:juju/ui/widgets/hover_marquee_text.dart';
 
 void main() {
   testWidgets('长标题悬停后循环滚动，移出后恢复省略号', (tester) async {

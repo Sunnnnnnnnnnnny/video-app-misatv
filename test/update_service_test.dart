@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/app_version.dart';
-import 'package:kniephos/services/update/update_service.dart';
+import 'package:juju/core/app_version.dart';
+import 'package:juju/services/update/update_service.dart';
 
 Map<String, Object?> asset(
   String name, {
@@ -85,23 +85,23 @@ void main() {
     final release = UpdateService.parseGithubRelease({
       'tag_name': 'v0.9.1',
       'body': '### 更新内容\n- 修好封面',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/v0.9.1',
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v0.9.1',
       'published_at': '2026-11-11T10:00:00Z',
       'assets': [
-        asset('MisaTV-0.9.1-linux.zip'),
-        asset('MisaTV-0.9.1-windows-x64.zip'),
+        asset('JuJu-0.9.1-linux.zip'),
+        asset('JuJu-0.9.1-windows-x64.zip'),
       ],
     }, platform: TargetPlatform.windows);
     expect(release.version, '0.9.1');
     expect(release.notes, contains('修好封面'));
-    expect(release.assetName, 'MisaTV-0.9.1-windows-x64.zip');
+    expect(release.assetName, 'JuJu-0.9.1-windows-x64.zip');
     expect(release.openUrl, 'https://x/a.zip');
   });
 
   test('没有资产时用 release 页面兜底', () {
     final release = UpdateService.parseGithubRelease({
       'tag_name': '0.9.2',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/0.9.2',
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/0.9.2',
       'assets': const [],
     });
     expect(release.assetName, isEmpty);
@@ -111,11 +111,11 @@ void main() {
   test('挑资产：Windows 只选 Windows 包，不跨平台回退', () {
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV.apk'),
-        asset('MisaTV-0.9.1-linux.zip'),
-        asset('MisaTV-0.9.1-windows-x64.zip'),
+        asset('聚剧.apk'),
+        asset('JuJu-0.9.1-linux.zip'),
+        asset('JuJu-0.9.1-windows-x64.zip'),
       ], platform: TargetPlatform.windows)?.name,
-      'MisaTV-0.9.1-windows-x64.zip',
+      'JuJu-0.9.1-windows-x64.zip',
     );
     expect(
       UpdateService.pickAsset([
@@ -141,10 +141,10 @@ void main() {
 
   test('四类官方资产乱序时仍按平台精确选择', () {
     final assets = [
-      asset('MisaTV-macos-arm64.zip'),
-      asset('MisaTV-TV-arm64.apk'),
-      asset('MisaTV-windows-x64.zip'),
-      asset('MisaTV-android-arm64.apk'),
+      asset('JuJu-macos-arm64.zip'),
+      asset('JuJu-TV-arm64.apk'),
+      asset('JuJu-windows-x64.zip'),
+      asset('JuJu-android-arm64.apk'),
     ];
 
     expect(
@@ -153,7 +153,7 @@ void main() {
         platform: TargetPlatform.android,
         isTv: false,
       )?.name,
-      'MisaTV-android-arm64.apk',
+      'JuJu-android-arm64.apk',
     );
     expect(
       UpdateService.pickAsset(
@@ -161,30 +161,30 @@ void main() {
         platform: TargetPlatform.android,
         isTv: true,
       )?.name,
-      'MisaTV-TV-arm64.apk',
+      'JuJu-TV-arm64.apk',
     );
     expect(
       UpdateService.pickAsset(assets, platform: TargetPlatform.windows)?.name,
-      'MisaTV-windows-x64.zip',
+      'JuJu-windows-x64.zip',
     );
     expect(
       UpdateService.pickAsset(assets, platform: TargetPlatform.macOS)?.name,
-      'MisaTV-macos-arm64.zip',
+      'JuJu-macos-arm64.zip',
     );
   });
 
   test('macOS 选择 macOS 资产并直接下载对应 ZIP', () {
     final release = UpdateService.parseGithubRelease({
       'tag_name': 'v1.4.1',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/v1.4.1',
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v1.4.1',
       'assets': [
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-macos-arm64.zip', url: 'https://x/macos.zip'),
-        asset('MisaTV-TV-arm64.apk'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-macos-arm64.zip', url: 'https://x/macos.zip'),
+        asset('JuJu-TV-arm64.apk'),
       ],
     }, platform: TargetPlatform.macOS);
 
-    expect(release.assetName, 'MisaTV-macos-arm64.zip');
+    expect(release.assetName, 'JuJu-macos-arm64.zip');
     expect(release.downloadUrl, 'https://x/macos.zip');
     expect(release.openUrl, 'https://x/macos.zip');
   });
@@ -192,25 +192,25 @@ void main() {
   test('macOS 也支持 DMG / PKG 安装包', () {
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-arm64.dmg'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-arm64.dmg'),
       ], platform: TargetPlatform.macOS)?.name,
-      'MisaTV-arm64.dmg',
+      'JuJu-arm64.dmg',
     );
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-arm64.pkg'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-arm64.pkg'),
       ], platform: TargetPlatform.macOS)?.name,
-      'MisaTV-arm64.pkg',
+      'JuJu-arm64.pkg',
     );
   });
 
   test('macOS 缺少本平台资产时打开发布页，不下载 Windows 包', () {
     final release = UpdateService.parseGithubRelease({
       'tag_name': 'v1.4.1',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/v1.4.1',
-      'assets': [asset('MisaTV-windows-x64.zip')],
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v1.4.1',
+      'assets': [asset('JuJu-windows-x64.zip')],
     }, platform: TargetPlatform.macOS);
 
     expect(release.assetName, isEmpty);
@@ -221,8 +221,8 @@ void main() {
   test('Windows 缺少本平台资产时不会误下 macOS 包', () {
     final release = UpdateService.parseGithubRelease({
       'tag_name': 'v1.4.1',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/v1.4.1',
-      'assets': [asset('MisaTV-macos-arm64.zip')],
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v1.4.1',
+      'assets': [asset('JuJu-macos-arm64.zip')],
     }, platform: TargetPlatform.windows);
 
     expect(release.assetName, isEmpty);
@@ -233,16 +233,16 @@ void main() {
   test('Linux 只选 Linux 包；没有时打开发布页', () {
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-linux-x64.AppImage'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-linux-x64.AppImage'),
       ], platform: TargetPlatform.linux)?.name,
-      'MisaTV-linux-x64.AppImage',
+      'JuJu-linux-x64.AppImage',
     );
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-macos-arm64.zip'),
-        asset('MisaTV-android-arm64.apk'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-macos-arm64.zip'),
+        asset('JuJu-android-arm64.apk'),
       ], platform: TargetPlatform.linux),
       isNull,
     );
@@ -251,8 +251,8 @@ void main() {
   test('不支持直接更新的平台不返回其他平台资产', () {
     expect(
       UpdateService.pickAsset([
-        asset('MisaTV-windows-x64.zip'),
-        asset('MisaTV-macos-arm64.zip'),
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-macos-arm64.zip'),
       ], platform: TargetPlatform.iOS),
       isNull,
     );
@@ -263,15 +263,15 @@ void main() {
       {
         'tag_name': 'v1.4.1',
         'assets': [
-          asset('MisaTV-windows-x64.zip'),
-          asset('MisaTV-TV-arm64.apk'),
-          asset('MisaTV-android-arm64.apk'),
+          asset('JuJu-windows-x64.zip'),
+          asset('JuJu-TV-arm64.apk'),
+          asset('JuJu-android-arm64.apk'),
         ],
       },
       platform: TargetPlatform.android,
       isTv: false,
     );
-    expect(release.assetName, 'MisaTV-android-arm64.apk');
+    expect(release.assetName, 'JuJu-android-arm64.apk');
     expect(release.downloadUrl, 'https://x/a.zip');
   });
 
@@ -280,22 +280,22 @@ void main() {
       {
         'tag_name': 'v1.4.1',
         'assets': [
-          asset('MisaTV-android-arm64.apk'),
-          asset('MisaTV-windows-x64.zip'),
-          asset('MisaTV-TV-arm64.apk'),
+          asset('JuJu-android-arm64.apk'),
+          asset('JuJu-windows-x64.zip'),
+          asset('JuJu-TV-arm64.apk'),
         ],
       },
       platform: TargetPlatform.android,
       isTv: true,
     );
-    expect(release.assetName, 'MisaTV-TV-arm64.apk');
+    expect(release.assetName, 'JuJu-TV-arm64.apk');
   });
 
   test('安卓没有匹配 APK 时打开发布页，绝不退回 Windows 包', () {
     final release = UpdateService.parseGithubRelease({
       'tag_name': 'v1.4.1',
-      'html_url': 'https://github.com/yagami-hue/MisaTV/releases/tag/v1.4.1',
-      'assets': [asset('MisaTV-windows-x64.zip')],
+      'html_url': 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v1.4.1',
+      'assets': [asset('JuJu-windows-x64.zip')],
     }, platform: TargetPlatform.android);
     expect(release.assetName, isEmpty);
     expect(release.downloadUrl, isEmpty);
@@ -305,7 +305,7 @@ void main() {
   test('TV 版不会误下包名不同的全功能 APK', () {
     expect(
       UpdateService.pickAsset(
-        [asset('MisaTV-android-arm64.apk')],
+        [asset('JuJu-android-arm64.apk')],
         platform: TargetPlatform.android,
         isTv: true,
       ),
@@ -316,7 +316,7 @@ void main() {
   test('全功能版不会误下包名不同的 TV APK', () {
     expect(
       UpdateService.pickAsset(
-        [asset('MisaTV-TV-arm64.apk')],
+        [asset('JuJu-TV-arm64.apk')],
         platform: TargetPlatform.android,
         isTv: false,
       ),
@@ -327,22 +327,22 @@ void main() {
   test('安卓通用 APK 可作为未标注变体时的兜底', () {
     expect(
       UpdateService.pickAsset(
-        [asset('MisaTV-arm64.apk')],
+        [asset('JuJu-arm64.apk')],
         platform: TargetPlatform.android,
         isTv: true,
       )?.name,
-      'MisaTV-arm64.apk',
+      'JuJu-arm64.apk',
     );
   });
 
   test('同时有通用包和全功能包时优先明确标注的全功能 APK', () {
     expect(
       UpdateService.pickAsset(
-        [asset('MisaTV-arm64.apk'), asset('MisaTV-android-arm64.apk')],
+        [asset('JuJu-arm64.apk'), asset('JuJu-android-arm64.apk')],
         platform: TargetPlatform.android,
         isTv: false,
       )?.name,
-      'MisaTV-android-arm64.apk',
+      'JuJu-android-arm64.apk',
     );
   });
 

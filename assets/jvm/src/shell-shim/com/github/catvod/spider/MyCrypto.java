@@ -251,11 +251,11 @@ public final class MyCrypto {
                 for (File lib : candidates) {
                     try {
                         if (loadCryptoLib(bridge, lib)) {
-                            System.err.println("[MisaTV] aowu native loaded: " + lib);
+                            System.err.println("[聚剧] aowu native loaded: " + lib);
                             return;
                         }
                         last = new IllegalStateException("JNI_OnLoad 未登记该库");
-                        System.err.println("[MisaTV] aowu native candidate failed: "
+                        System.err.println("[聚剧] aowu native candidate failed: "
                                 + lib + " -> 未登记（库内环境校验可能拒绝装载）");
                     } catch (Throwable t) {
                         Throwable cause = t;
@@ -264,13 +264,13 @@ public final class MyCrypto {
                             cause = cause.getCause();
                         }
                         last = cause;
-                        System.err.println("[MisaTV] aowu native candidate failed: "
+                        System.err.println("[聚剧] aowu native candidate failed: "
                                 + lib + " -> " + cause);
                     }
                 }
                 if (last != null) last.printStackTrace();
             } catch (Throwable t) {
-                System.err.println("[MisaTV] aowu native load failed: " + t);
+                System.err.println("[聚剧] aowu native load failed: " + t);
             }
         }
     }
@@ -343,7 +343,7 @@ public final class MyCrypto {
     /** 用壳里同样的文件名落一份临时副本，保持和 awenc/awdm 原始模块名一致。 */
     private static File stageCachedLib(File src, String name) {
         try {
-            File out = new File(System.getProperty("java.io.tmpdir", "."), "misa-aowu-" + name);
+            File out = new File(System.getProperty("java.io.tmpdir", "."), "juju-aowu-" + name);
             if (!out.isFile() || out.length() != src.length()) {
                 InputStream in = new FileInputStream(src);
                 FileOutputStream fos = new FileOutputStream(out);
@@ -357,7 +357,7 @@ public final class MyCrypto {
             }
             return out;
         } catch (Throwable t) {
-            System.err.println("[MisaTV] aowu stage " + src + " failed: " + t);
+            System.err.println("[聚剧] aowu stage " + src + " failed: " + t);
             return src;
         }
     }
@@ -437,7 +437,7 @@ public final class MyCrypto {
             while (cause.getCause() != null && cause instanceof java.lang.reflect.InvocationTargetException) {
                 cause = cause.getCause();
             }
-            System.err.println("[MisaTV] aowu md5 probe failed: " + cause);
+            System.err.println("[聚剧] aowu md5 probe failed: " + cause);
             return false;
         }
     }
@@ -451,7 +451,7 @@ public final class MyCrypto {
             if (!jar.isFile()) return null;
             return extractZipEntry(jar, name);
         } catch (Throwable t) {
-            System.err.println("[MisaTV] aowu extract " + name + " failed: " + t);
+            System.err.println("[聚剧] aowu extract " + name + " failed: " + t);
             return null;
         }
     }
@@ -460,7 +460,7 @@ public final class MyCrypto {
     private static File copyForReload(File src) {
         try {
             File out = new File(System.getProperty("java.io.tmpdir", "."),
-                    "misa-aowu-reload-" + System.nanoTime() + "-" + src.getName());
+                    "juju-aowu-reload-" + System.nanoTime() + "-" + src.getName());
             InputStream in = new FileInputStream(src);
             FileOutputStream fos = new FileOutputStream(out);
             byte[] buffer = new byte[8192];
@@ -472,7 +472,7 @@ public final class MyCrypto {
             in.close();
             return out;
         } catch (Throwable t) {
-            System.err.println("[MisaTV] aowu copy for reload failed: " + t);
+            System.err.println("[聚剧] aowu copy for reload failed: " + t);
             return null;
         }
     }
@@ -499,7 +499,7 @@ public final class MyCrypto {
                 if (entry == null) return null;
                 File out = new File(
                         System.getProperty("java.io.tmpdir", "."),
-                        "misa-aowu-" + name);
+                        "juju-aowu-" + name);
                 if (!out.isFile()
                         || (entry.getSize() >= 0 && out.length() != entry.getSize())) {
                     InputStream in = zip.getInputStream(entry);
@@ -517,7 +517,7 @@ public final class MyCrypto {
                 zip.close();
             }
         } catch (Throwable t) {
-            System.err.println("[MisaTV] aowu extract " + jar + "!" + name + " failed: " + t);
+            System.err.println("[聚剧] aowu extract " + jar + "!" + name + " failed: " + t);
             return null;
         }
     }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/quotes/movie_quotes.dart';
+import 'package:juju/services/quotes/movie_quotes.dart';
 
 void main() {
   group('影视台词库', () {

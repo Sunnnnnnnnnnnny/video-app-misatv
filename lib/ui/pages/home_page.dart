@@ -1669,7 +1669,7 @@ class _OnboardingView extends StatelessWidget {
                 Text('把你的源带进来', style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 10),
                 Text(
-                  'MisaTV 不内置任何影视源。导入你自己的 TVBox 订阅后，\n即可浏览、搜索与播放。数据只保存在本机。',
+                  '聚剧 不内置任何影视源。导入你自己的 TVBox 订阅后，\n即可浏览、搜索与播放。数据只保存在本机。',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.74),

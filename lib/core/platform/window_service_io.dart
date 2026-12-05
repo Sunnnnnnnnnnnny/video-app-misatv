@@ -49,7 +49,7 @@ class _WindowChromeObserver with WindowListener {
   /// runner：`windowManager.destroy()` 发出 WM_QUIT，runner 退出消息循环后
   /// 先销毁窗口、再直接 TerminateProcess。以前在 Dart 里 `exit(0)` 会让退出
   /// 走进 flutter_windows / WebView2 的析构崩溃路径，Windows 错误报告每次都
-  /// 生成一个快照克隆进程，任务管理器里就会堆一串关不掉的 kniephos.exe。
+  /// 生成一个快照克隆进程，任务管理器里就会堆一串关不掉的 juju.exe。
   @override
   void onWindowClose() async {
     if (_closing) return;
@@ -158,7 +158,7 @@ Future<void> setupDesktopWindow({Size? size}) async {
     size: await _startupWindowSize(size),
     minimumSize: const Size(_minWindowWidth, _minWindowHeight),
     center: true,
-    title: 'MisaTV',
+    title: '聚剧',
     titleBarStyle: hasCustomWindowChrome
         ? TitleBarStyle.hidden
         : TitleBarStyle.normal,

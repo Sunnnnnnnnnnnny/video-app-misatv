@@ -755,7 +755,7 @@ class HeroFontService extends ChangeNotifier {
   }) async {
     final dir = await _fontsDir();
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final family = 'MisaHero${pack.role.name}$stamp';
+    final family = 'JuJuHero${pack.role.name}$stamp';
     final file = File(p.join(dir.path, '${pack.role.name}-$stamp.ttf'));
     await file.writeAsBytes(bytes, flush: true);
     try {
@@ -806,7 +806,7 @@ class HeroFontService extends ChangeNotifier {
         final client = HttpClient()
           ..connectionTimeout = const Duration(seconds: 10)
           ..idleTimeout = const Duration(seconds: 30)
-          ..userAgent = 'MisaTV/1.1';
+          ..userAgent = 'JuJu/2.0';
         if (directive != null) {
           client.findProxy = (_) => directive;
         }

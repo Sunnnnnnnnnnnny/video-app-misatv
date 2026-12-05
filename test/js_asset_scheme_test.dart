@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/js_spider/js_asset_key.dart';
+import 'package:juju/services/js_spider/js_asset_key.dart';
 
 /// `assets://` 脚本解析。
 ///

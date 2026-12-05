@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/platform/portable_app_data_io.dart';
+import 'package:juju/core/platform/portable_app_data_io.dart';
 
 /// 这些用例针对「重启后 userdata 全部消失」和并发丢更新的真实故障。
 Future<void> _writeKeysFromIsolate(List<Object?> message) async {
@@ -35,7 +35,7 @@ void main() {
   late Directory dir;
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('misa_prefs_');
+    dir = await Directory.systemTemp.createTemp('juju_prefs_');
   });
 
   tearDown(() async {

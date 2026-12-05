@@ -48,7 +48,7 @@ void main(List<String> args) {
 /// v2.0.0 移除，`main_tv.dart` 已删除，目前无调用方，保留以备后续需要）。
 ///
 /// [rootBuilder] 决定根界面。
-void runKniephosTv(
+void runJuJuLite(
   List<String> args,
   Widget Function() rootBuilder, {
   void Function()? installDetailOpener,
@@ -76,7 +76,7 @@ Future<void> _bootstrap(
   ProxyRuntime.installHttpOverrides();
 
   // desktop_multi_window 的子窗口会带着 `multi_window <id> <argument>` 参数
-  // 重跑同一入口；参数里是带 `misa-player:` 前缀的载荷路径，两条入口都要先解前缀，
+  // 重跑同一入口；参数里是带 `juju-player:` 前缀的载荷路径，两条入口都要先解前缀，
   // 否则子窗口会读一个不存在的文件、直接落到「播放会话已失效」。
   if (!kIsWeb) {
     final rawArgument = args.length >= 3 && args.first == 'multi_window'
@@ -118,7 +118,7 @@ Future<void> _bootstrap(
 
   // 数据与运行时默认放在软件安装目录（<exe>/userdata），实现便携/绿色版；
   // 安装目录不可写（Program Files 等）时回落到系统默认目录。
-  // 改名 MisaTV 会改变 Windows 的默认应用数据目录（版本信息里的产品名），
+  // 改名 聚剧 会改变 Windows 的默认应用数据目录（版本信息里的产品名），
   // 所以要在读取偏好与应用数据之前先把旧目录整体搬过来，否则订阅/登录态/运行时全丢。
   String? supportPath;
   if (!kIsWeb) {
@@ -197,7 +197,7 @@ Future<void> _bootstrap(
   // **不广播**。这样即使本机从没点过流转，别的设备也能在列表里找到它；
   // 反过来，本机点流转前不会有任何外发流量。
   //
-  // 开关持久化在 `kniephos.flowReceiveEnabled`（默认关闭，用户在功能页
+  // 开关持久化在 `juju.flowReceiveEnabled`（默认关闭，用户在功能页
   // 显式开启后长期生效）；关闭状态下不占用 9979/9981。
   //
   // 失败（端口被占用等）只记日志：流转不可用不该影响正常启动。
@@ -271,9 +271,9 @@ Future<void> _bootstrap(
     } catch (e) {
       AppLog.w('relay', '本地中继启动失败（回退直连）', e);
     }
-    // 蜘蛛调试口默认关闭：只有 `--dart-define=MISA_SPIDER_DEBUG=true` 的构建
+    // 蜘蛛调试口默认关闭：只有 `--dart-define=JUJU_SPIDER_DEBUG=true` 的构建
     // 才会注册（这个路由能执行任意蜘蛛脚本，不能默认敞开）。
-    const spiderDebugEnabled = bool.fromEnvironment('MISA_SPIDER_DEBUG');
+    const spiderDebugEnabled = bool.fromEnvironment('JUJU_SPIDER_DEBUG');
     if (spiderDebugEnabled) {
       state.spiderDebug.enabled = true;
       LocalRelay.instance.debugService = state.spiderDebug;
@@ -332,7 +332,7 @@ Future<void> _bootstrap(
     onClosed: state.reloadUserDataFromStore,
   );
 
-  runApp(KniephosApp(state: state, rootBuilder: rootBuilder));
+  runApp(JuJuApp(state: state, rootBuilder: rootBuilder));
   // 首帧之后才初始化托盘 / 老板键：此时窗口与消息循环都已就绪，
   // 原生托盘 API 才能安全调用（原因见上面 `bossKey` 处的注释）。
   if (bossKey != null) {
@@ -340,9 +340,9 @@ Future<void> _bootstrap(
       unawaited(bossKey.init(state));
     });
   }
-  // 开发用冒烟钩子：`--dart-define=MISA_TEST_POPOUT=<视频地址>` 启动后自动弹一个
+  // 开发用冒烟钩子：`--dart-define=JUJU_TEST_POPOUT=<视频地址>` 启动后自动弹一个
   // 独立播放器窗口，用来验证多窗口链路（正式构建不带这个 define，等于空操作）。
-  const testPopoutUrl = String.fromEnvironment('MISA_TEST_POPOUT');
+  const testPopoutUrl = String.fromEnvironment('JUJU_TEST_POPOUT');
   if (testPopoutUrl.isNotEmpty) {
     unawaited(
       Future<void>.delayed(const Duration(seconds: 2), () async {

@@ -6,7 +6,7 @@ import '../models/site_config.dart';
 /// 设置备份的格式校验与旧版 Win-Box 备份迁移。
 ///
 /// 本应用导出的原生备份：
-/// `{ kind: "kniephos-backup", version: 1, profiles: [...], ... }`
+/// `{ kind: "juju-backup", version: 1, profiles: [...], ... }`
 ///
 /// 同时兼容旧版 Electron Win-Box 的 `win-box-backup`（v1）以及它的
 /// `user-config.json`：把其中的 `sources/parses/global` 或 `profiles[].json`
@@ -14,7 +14,7 @@ import '../models/site_config.dart';
 class BackupData {
   const BackupData._();
 
-  static const kind = 'kniephos-backup';
+  static const kind = 'juju-backup';
   static const version = 1;
 
   static Map<String, dynamic> parse(String text) {
@@ -42,7 +42,7 @@ class BackupData {
     // 直接选了 user-config.json 的情况（外层可能是 JsonStore 的字符串包裹）。
     final userConfig = _decodeUserConfig(map['user-config'] ?? map);
     if (userConfig != null) return _fromUserConfig(userConfig, sourceUrl: '');
-    throw const FormatException('不是 MisaTV 或 Win-Box 的设置备份文件');
+    throw const FormatException('不是 聚剧 或 Win-Box 的设置备份文件');
   }
 
   static Map<String, dynamic> _fromWinBox(Map<String, dynamic> map) {

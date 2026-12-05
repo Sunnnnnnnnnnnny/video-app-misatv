@@ -644,7 +644,7 @@ class LocalRelay {
       if (path.startsWith('/proxy/')) {
         return await _handleJvmProxyPath(request);
       }
-      if (path == '/') return await _text(res, 200, 'MisaTV local relay');
+      if (path == '/') return await _text(res, 200, '聚剧 local relay');
       return await _text(res, 404, 'not found');
     } catch (e, s) {
       AppLog.e('relay', '$path 处理失败', e, s);

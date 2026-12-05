@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/ui/widgets/danmaku_overlay.dart';
+import 'package:juju/ui/widgets/danmaku_overlay.dart';
 
 DanmakuLine _scroll(double time, [String text = '弹幕']) =>
     DanmakuLine(time: time, type: 'scroll', text: text);

@@ -142,8 +142,8 @@ PYTHON_SITE="$RUNTIME_DIR/python/lib/python3.11/site-packages"
   requests urllib3 certifi charset-normalizer idna lxml beautifulsoup4 soupsieve \
   pycryptodome pyquery cssselect chardet requests-toolbelt typing-extensions \
   websocket-client 'pywasm==0.4.8'
-printf 'bundled-by-kniephos\n' > "$PYTHON_SITE/.kniephos-libs-v2"
-printf '0.4.8\n' > "$PYTHON_SITE/.kniephos-wheel-pywasm-0.4.8"
+printf 'bundled-by-juju\n' > "$PYTHON_SITE/.juju-libs-v2"
+printf '0.4.8\n' > "$PYTHON_SITE/.juju-wheel-pywasm-0.4.8"
 "$PYTHON_BIN" -B -c "import requests,urllib3,certifi,charset_normalizer,idna,lxml,bs4,soupsieve,Crypto,pyquery,cssselect,chardet,requests_toolbelt,typing_extensions,websocket,pywasm; print('Python runtime imports OK')"
 
 NODE_VERSION="22.22.2"

@@ -1,4 +1,4 @@
-MisaTV Android Node.js runtime notice
+聚剧 Android Node.js runtime notice
 =====================================
 
 Node.js: v24.22.1
@@ -14,10 +14,10 @@ Archive SHA-256:
 
 The Android libnode.so is a modified Node.js build. DSH-Android applies
 Termux-derived Android/libuv compatibility fixes and Android-specific V8,
-OpenSSL, zlib and symbol-visibility patches. MisaTV renames upstream's
+OpenSSL, zlib and symbol-visibility patches. 聚剧 renames upstream's
 libdshnode.so to libnode_launcher.so for packaging; the binary is otherwise
 unchanged. The corresponding source and patches are available at:
 https://github.com/jackwener/DSH-Android/tree/main/native
 
 The launcher is an executable packaged as lib*.so so Android extracts it into
-nativeLibraryDir. MisaTV does not execute downloaded runtimes from app data.
+nativeLibraryDir. 聚剧 does not execute downloaded runtimes from app data.

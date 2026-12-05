@@ -211,10 +211,10 @@ String _buildLoginScript(_WebLoginConfig config) {
   return '''
 (function () {
   var cfg = $payload;
-  var style = document.getElementById('__kniephos_login_style');
+  var style = document.getElementById('__juju_login_style');
   if (!style) {
     style = document.createElement('style');
-    style.id = '__kniephos_login_style';
+    style.id = '__juju_login_style';
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = cfg.css || '';

@@ -232,7 +232,7 @@ class SettingsPageState extends State<SettingsPage> {
   Future<void> _exportSkipSegments(AppState app) async {
     final messenger = ScaffoldMessenger.of(context);
     final path = await FileDialogService.saveText(
-      suggestedName: 'misatv-skip-segments.json',
+      suggestedName: 'juju-skip-segments.json',
       text: app.skipSegmentsJson(),
     );
     messenger.showSnackBar(
@@ -264,7 +264,7 @@ class SettingsPageState extends State<SettingsPage> {
       return;
     }
     final path = await FileDialogService.saveText(
-      suggestedName: 'misatv-source-audit.txt',
+      suggestedName: 'juju-source-audit.txt',
       text: text,
     );
     if (!mounted) return;
@@ -1992,7 +1992,7 @@ class SettingsPageState extends State<SettingsPage> {
                           _ActionRow(
                             icon: Icons.settings_backup_restore_rounded,
                             title: '导入设置备份',
-                            subtitle: '支持 MisaTV 备份与旧版 Win-Box 备份',
+                            subtitle: '支持 聚剧 备份与旧版 Win-Box 备份',
                             onTap: () => _restoreBackup(context),
                           ),
                           const Divider(height: 24),
@@ -2078,7 +2078,7 @@ class SettingsPageState extends State<SettingsPage> {
                           title: '运行日志',
                           subtitle: AppLog.directory.isEmpty
                               ? 'Web 版不写本地日志'
-                              : '${AppLog.directory}（点此打开目录或导出到下载/MisaTV）',
+                              : '${AppLog.directory}（点此打开目录或导出到下载/聚剧）',
                           onTap: AppLog.directory.isEmpty
                               ? null
                               : () async {
@@ -2144,7 +2144,7 @@ class SettingsPageState extends State<SettingsPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'MisaTV',
+                                  '聚剧',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 16,
@@ -2184,20 +2184,14 @@ class SettingsPageState extends State<SettingsPage> {
                             FilledButton.tonalIcon(
                               onPressed: () => launchUrl(
                                 Uri.parse(
-                                  'https://github.com/yagami-hue/MisaTV',
+                                  'https://github.com/Sunnnnnnnnnnnny/video-app-misatv',
                                 ),
                               ),
                               icon: const Icon(
                                 Icons.open_in_new_rounded,
                                 size: 16,
                               ),
-                              label: const Text('官方网站'),
-                            ),
-                            FilledButton.tonalIcon(
-                              onPressed: () =>
-                                  launchUrl(Uri.parse('https://t.me/MisaTV1')),
-                              icon: const Icon(Icons.groups_rounded, size: 16),
-                              label: const Text('官方群组'),
+                              label: const Text('项目主页'),
                             ),
                           ],
                         ),
@@ -2269,7 +2263,7 @@ const List<int> _tvVisiblePages = <int>[0, 2];
 /// 当前构建下分页条要显示的 (真实下标, 图标, 标题)。
 List<(int, IconData, String)> get _visibleSettingsPages => [
   for (final i
-      in kMisaTv
+      in kJuJuLite
           ? _tvVisiblePages
           : List<int>.generate(_allSettingsPages.length, (x) => x))
     (i, _allSettingsPages[i].$1, _allSettingsPages[i].$2),

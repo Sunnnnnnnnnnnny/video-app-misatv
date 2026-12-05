@@ -18,12 +18,12 @@ class FileDialogService {
   /// keep-screen-on 与 exportLogFile 挂在同一个 MethodChannel 上。改通道名要
   /// 同步改 Kotlin 侧，否则 Android 上备份导出会静默失败。
   static const _exportChannel = MethodChannel(
-    'com.kniephos.kniephos/sleep_inhibitor',
+    'com.juju.player/sleep_inhibitor',
   );
 
   /// 安卓 SAF 目录导入：原生递归复制到应用私有目录，不依赖存储权限。
   static const _importChannel = MethodChannel(
-    'com.kniephos.kniephos/file_import',
+    'com.juju.player/file_import',
   );
 
   static const jsonType = XTypeGroup(
@@ -32,7 +32,7 @@ class FileDialogService {
   );
   static const pyType = XTypeGroup(label: 'Python 蜘蛛', extensions: ['py']);
   static const backupType = XTypeGroup(
-    label: 'MisaTV / Win-Box 备份',
+    label: '聚剧 / Win-Box 备份',
     extensions: ['json'],
   );
   static const liveType = XTypeGroup(
@@ -107,14 +107,14 @@ class FileDialogService {
     XTypeGroup? type,
   }) async {
     // Android 没有系统「另存为」对话框（file_selector 的 getSaveLocation 在
-    // Android 上不可用），改为写进 MediaStore 的 Downloads/MisaTV。
+    // Android 上不可用），改为写进 MediaStore 的 Downloads/聚剧。
     // 走 exportLogFile 通道复用 MainActivity 里现成的 MediaStore 写入实现。
     if (Platform.isAndroid) {
       final safeName = suggestedName.trim().isEmpty
-          ? 'misatv-export.txt'
+          ? 'juju-export.txt'
           : suggestedName.trim();
       final tmp = File(
-        '${Directory.systemTemp.path}/misatv_export_${DateTime.now().millisecondsSinceEpoch}_$safeName',
+        '${Directory.systemTemp.path}/juju_export_${DateTime.now().millisecondsSinceEpoch}_$safeName',
       );
       await tmp.writeAsString(text);
       try {

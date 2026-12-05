@@ -42,7 +42,7 @@ class RuntimeFetch {
     HttpClient http,
     Uri uri, {
     String tag = 'fetch',
-    String userAgent = 'MisaTV/0.1',
+    String userAgent = 'JuJu/2.0',
   }) async {
     for (var attempt = 1; attempt <= attemptsPerUrl; attempt++) {
       try {
@@ -84,7 +84,7 @@ class RuntimeFetch {
     Uri uri,
     File target, {
     String tag = 'fetch',
-    String userAgent = 'MisaTV/0.1',
+    String userAgent = 'JuJu/2.0',
     int minBytes = 1,
     void Function(int received, int? total)? onProgress,
   }) async {
@@ -159,7 +159,7 @@ class RuntimeFetch {
     List<String> urls,
     Future<File> Function(String url) targetOf, {
     String tag = 'fetch',
-    String userAgent = 'MisaTV/0.1',
+    String userAgent = 'JuJu/2.0',
     int minBytes = 1,
     void Function(String url, int received, int? total)? onProgress,
   }) async {

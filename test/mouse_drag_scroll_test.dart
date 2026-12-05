@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/ui/widgets/mouse_drag_scroll.dart';
+import 'package:juju/ui/widgets/mouse_drag_scroll.dart';
 
 /// 单行横向列表：桌面端默认不让鼠标拖动，套上 MouseDragScrollBehavior 才可以。
 Widget harness({required bool draggable}) {

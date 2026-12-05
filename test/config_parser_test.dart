@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/config_parser.dart';
+import 'package:juju/services/config_parser.dart';
 import 'package:pointycastle/export.dart';
 
 /// 按潇洒 wire format 生成样本：hex(`$#key#$` + AES-CBC/PKCS7 + 13 字节 IV)。

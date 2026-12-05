@@ -8,7 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kniephos/services/subtitle/subtitle.dart';
+import 'package:juju/services/subtitle/subtitle.dart';
 
 const Map<String, String> _jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',

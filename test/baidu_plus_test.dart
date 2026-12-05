@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/baidu_native.dart';
+import 'package:juju/services/drive/baidu_native.dart';
 
 /// CAT 系壳（`csp_MoggCAT` 的 `d盘` 线路）的 `++` 描述串。
 ///

@@ -41,7 +41,7 @@ class MpvExtension {
           final response = await client.get(
             Uri.parse(api),
             headers: const {
-              'User-Agent': 'MisaTV/0.1',
+              'User-Agent': 'JuJu/2.0',
               'Accept': 'application/vnd.github+json',
             },
           );
@@ -197,7 +197,7 @@ class MpvExtension {
         try {
           onProgress?.call(MpvProgress(0, total, '正在下载 $name'));
           final request = http.Request('GET', Uri.parse(mirror));
-          request.headers['User-Agent'] = 'MisaTV/0.1';
+          request.headers['User-Agent'] = 'JuJu/2.0';
           final response = await client.send(request);
           if (response.statusCode != 200) {
             await response.stream.drain<void>();
@@ -389,7 +389,7 @@ class MpvExtension {
         try {
           final response = await client.get(
             Uri.parse(url),
-            headers: const {'User-Agent': 'MisaTV/0.1'},
+            headers: const {'User-Agent': 'JuJu/2.0'},
           );
           if (response.statusCode != 200 ||
               response.bodyBytes.length < 100 * 1024) {
@@ -430,7 +430,7 @@ class MpvExtension {
     if (exe.isEmpty) {
       throw const MpvException('MPV 扩展尚未安装');
     }
-    final args = <String>['--force-window=yes', '--title=MisaTV · Yaozhi MPV'];
+    final args = <String>['--force-window=yes', '--title=聚剧 · Yaozhi MPV'];
     if (startSeconds > 0) args.add('--start=$startSeconds');
     if (headers.isNotEmpty) {
       final fields = headers.entries

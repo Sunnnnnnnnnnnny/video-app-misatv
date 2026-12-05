@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/ui/detail_opener.dart';
-import 'package:kniephos/ui/immersive/immersive_widgets.dart';
-import 'package:kniephos/ui/widgets/poster_card.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/ui/detail_opener.dart';
+import 'package:juju/ui/immersive/immersive_widgets.dart';
+import 'package:juju/ui/widgets/poster_card.dart';
 
 void main() {
   test('普通源缺少 vod_id 时不再被误判为推荐源', () {

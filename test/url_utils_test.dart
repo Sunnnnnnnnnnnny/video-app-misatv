@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/url_utils.dart';
-import 'package:kniephos/services/config_parser.dart';
+import 'package:juju/core/net/url_utils.dart';
+import 'package:juju/services/config_parser.dart';
 
 void main() {
   group('normalizeHostUrl', () {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/jar_spider/hyms_native.dart';
+import 'package:juju/services/jar_spider/hyms_native.dart';
 
 void main() {
   group('HymsNative API 响应解密', () {

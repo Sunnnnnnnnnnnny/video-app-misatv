@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/subtitle/archive.dart';
-import 'package:kniephos/services/subtitle/subtitle_from_bytes.dart';
-import 'package:kniephos/services/subtitle/pick_entry.dart';
-import 'package:kniephos/services/subtitle/subtitle_models.dart';
-import 'package:kniephos/services/subtitle/subtitle_package_store.dart';
+import 'package:juju/services/subtitle/archive.dart';
+import 'package:juju/services/subtitle/subtitle_from_bytes.dart';
+import 'package:juju/services/subtitle/pick_entry.dart';
+import 'package:juju/services/subtitle/subtitle_models.dart';
+import 'package:juju/services/subtitle/subtitle_package_store.dart';
 
 /// RAR / 7Z / BZ2 解包（koni_archive，纯 Dart）。
 ///

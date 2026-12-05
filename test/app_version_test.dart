@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/app_version.dart';
+import 'package:juju/core/app_version.dart';
 
 void main() {
   test('应用版本号与 pubspec 保持一致', () {

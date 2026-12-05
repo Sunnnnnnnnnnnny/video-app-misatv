@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 import android.content.ContentValues
 import android.content.Context
@@ -26,9 +26,9 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val SLEEP_CHANNEL = "com.kniephos.kniephos/sleep_inhibitor"
-        private const val UPDATE_CHANNEL = "com.kniephos.kniephos/update_install"
-        private const val IMPORT_CHANNEL = "com.kniephos.kniephos/file_import"
+        private const val SLEEP_CHANNEL = "com.juju.player/sleep_inhibitor"
+        private const val UPDATE_CHANNEL = "com.juju.player/update_install"
+        private const val IMPORT_CHANNEL = "com.juju.player/file_import"
         private const val OPEN_DOCUMENT_TREE_REQUEST = 0x4B4E
         private const val MAX_IMPORT_ENTRIES = 20_000
         private const val MAX_IMPORT_FILE_BYTES = 256L * 1024 * 1024
@@ -66,7 +66,7 @@ class MainActivity : FlutterActivity() {
                 }
             )
             if (isSpiderThread) {
-                Log.e("MisaTV", "Intercepted uncaught spider thread crash on ${thread.name}", throwable)
+                Log.e("聚剧", "Intercepted uncaught spider thread crash on ${thread.name}", throwable)
             } else {
                 prev?.uncaughtException(thread, throwable)
             }
@@ -88,17 +88,17 @@ class MainActivity : FlutterActivity() {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, displayName)
                 put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/MisaTV")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/聚剧")
             }
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("无法创建下载目录文件")
             contentResolver.openOutputStream(uri)?.use { out ->
                 src.inputStream().use { input -> input.copyTo(out) }
             } ?: throw IllegalStateException("无法写入目标文件")
-            return "Download/MisaTV/$displayName"
+            return "Download/聚剧/$displayName"
         } else {
             val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-            val outDir = File(dir, "MisaTV").apply { mkdirs() }
+            val outDir = File(dir, "聚剧").apply { mkdirs() }
             val dst = File(outDir, displayName)
             src.copyTo(dst, overwrite = true)
             return dst.absolutePath
@@ -420,7 +420,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "exportLogFile" -> {
                         val path = call.argument<String>("path") ?: ""
-                        val name = call.argument<String>("name") ?: "misatv.log"
+                        val name = call.argument<String>("name") ?: "juju.log"
                         try {
                             val saved = exportLogFileToDownloads(path, name)
                             result.success(saved)

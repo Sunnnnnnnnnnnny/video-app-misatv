@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/js_spider/js_spider_script.dart';
-import 'package:kniephos/services/js_spider/node_cat_vod.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/js_spider/js_spider_script.dart';
+import 'package:juju/services/js_spider/node_cat_vod.dart';
 
 void main() {
   test('猫源分区配置压平为 TVBox 根级 sites，并改写 api', () {

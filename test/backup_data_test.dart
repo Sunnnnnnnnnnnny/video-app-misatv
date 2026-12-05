@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/backup_data.dart';
-import 'package:kniephos/services/config_parser.dart';
+import 'package:juju/services/backup_data.dart';
+import 'package:juju/services/config_parser.dart';
 
 void main() {
   test('原生备份可以原样解析', () {
     final text = jsonEncode({
-      'kind': 'kniephos-backup',
+      'kind': 'juju-backup',
       'version': 1,
       'profiles': [
         {
@@ -20,7 +20,7 @@ void main() {
       'activeProfileId': 'p1',
     });
     final parsed = BackupData.parse(text);
-    expect(parsed['kind'], 'kniephos-backup');
+    expect(parsed['kind'], 'juju-backup');
     expect((parsed['profiles'] as List).length, 1);
   });
 
@@ -74,7 +74,7 @@ void main() {
 
   test('备份版本高于当前会拒绝', () {
     final text = jsonEncode({
-      'kind': 'kniephos-backup',
+      'kind': 'juju-backup',
       'version': 99,
       'profiles': [],
     });

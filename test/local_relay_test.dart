@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/dav.dart';
-import 'package:kniephos/services/discover/cover_images.dart';
-import 'package:kniephos/services/relay/proxy_rules.dart';
-import 'package:kniephos/services/relay/local_relay.dart';
-import 'package:kniephos/services/torrent/bt_stream.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/dav.dart';
+import 'package:juju/services/discover/cover_images.dart';
+import 'package:juju/services/relay/proxy_rules.dart';
+import 'package:juju/services/relay/local_relay.dart';
+import 'package:juju/services/torrent/bt_stream.dart';
 
 /// `/bt` 测试用的假会话源（不依赖 aria2）。
 class _FakeBtSource implements BtStreamSource {
@@ -58,7 +58,7 @@ void main() {
   var imgCacheHits = 0;
 
   setUpAll(() async {
-    root = await Directory.systemTemp.createTemp('kniephos-relay-');
+    root = await Directory.systemTemp.createTemp('juju-relay-');
     File('${root.path}/hello.txt').writeAsStringSync('local-file-ok');
     final btFile = File('${root.path}/bt-source.bin');
     btFile.writeAsBytesSync(List<int>.generate(4096, (i) => i % 256));

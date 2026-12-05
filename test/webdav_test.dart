@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/proxy_runtime.dart';
-import 'package:kniephos/models/dav.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/webdav/dav.dart';
-import 'package:kniephos/services/webdav/dav_service.dart';
+import 'package:juju/core/net/proxy_runtime.dart';
+import 'package:juju/models/dav.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/webdav/dav.dart';
+import 'package:juju/services/webdav/dav_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -244,14 +244,14 @@ void main() {
             password: 'pw',
           ),
         );
-        expect(await service.getText(saved.id, '/MisaTV/sync.json'), isNull);
-        await service.putText(saved.id, '/MisaTV/sync.json', '{"ok":1}');
-        expect(files['/dav/MisaTV/sync.json'], '{"ok":1}');
+        expect(await service.getText(saved.id, '/JuJu/sync.json'), isNull);
+        await service.putText(saved.id, '/JuJu/sync.json', '{"ok":1}');
+        expect(files['/dav/聚剧/sync.json'], '{"ok":1}');
         expect(
-          await service.getText(saved.id, '/MisaTV/sync.json'),
+          await service.getText(saved.id, '/JuJu/sync.json'),
           '{"ok":1}',
         );
-        expect(log, contains('MKCOL /dav/MisaTV/'));
+        expect(log, contains('MKCOL /dav/聚剧/'));
         expect(auth, davBasicAuth('alice', 'pw'));
       } finally {
         await upstream.close(force: true);

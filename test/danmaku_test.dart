@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kniephos/services/danmaku/danmaku.dart';
+import 'package:juju/services/danmaku/danmaku.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 const _xmlHeaders = {'content-type': 'text/xml; charset=utf-8'};

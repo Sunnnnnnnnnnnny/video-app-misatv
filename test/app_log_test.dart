@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/logging/app_log.dart';
-import 'package:kniephos/core/logging/log_redact.dart';
+import 'package:juju/core/logging/app_log.dart';
+import 'package:juju/core/logging/log_redact.dart';
 
 void main() {
   test('AppLog 写入 logs 目录、按行落盘并可 flush', () async {
-    final tmp = Directory.systemTemp.createTempSync('misa_log_');
+    final tmp = Directory.systemTemp.createTempSync('juju_log_');
     try {
       await AppLog.init(supportDir: tmp.path);
       AppLog.i('test', 'hello');
@@ -20,7 +20,7 @@ void main() {
       expect(text, contains('[I][test] hello'));
       expect(text, contains('[E][test] boom'));
       expect(text, contains('bad state'));
-      expect(text, contains('===== MisaTV 启动 ====='));
+      expect(text, contains('===== 聚剧 启动 ====='));
     } finally {
       await AppLog.dispose();
       tmp.deleteSync(recursive: true);

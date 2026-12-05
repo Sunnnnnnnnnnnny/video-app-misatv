@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/bundled_runtime.dart';
+import 'package:juju/services/bundled_runtime.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -40,12 +40,12 @@ void main() {
 
     test('locate 命中 macOS Contents/Resources/runtime/<name>', () {
       final macos = Directory(
-        p.join(tmp.path, 'kniephos.app', 'Contents', 'MacOS'),
+        p.join(tmp.path, 'juju.app', 'Contents', 'MacOS'),
       )..createSync(recursive: true);
       final bundled = Directory(
         p.join(
           tmp.path,
-          'kniephos.app',
+          'juju.app',
           'Contents',
           'Resources',
           'runtime',
@@ -136,7 +136,7 @@ void main() {
       });
       expect(BundledRuntime.directMode, isTrue);
       expect(
-        File(p.join(tmp.path, 'runtime', '.misa-write-probe')).existsSync(),
+        File(p.join(tmp.path, 'runtime', '.juju-write-probe')).existsSync(),
         isFalse,
       );
     });

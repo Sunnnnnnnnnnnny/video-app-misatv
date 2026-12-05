@@ -244,7 +244,7 @@ class ArmBridgeRuntime {
       Uri.parse(url),
       target,
       tag: 'arm-bridge',
-      userAgent: 'MisaTV/0.1',
+      userAgent: 'JuJu/2.0',
       minBytes: 1024,
     );
   }

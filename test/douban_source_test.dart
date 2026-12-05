@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/services/discover/cover_images.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/services/discover/cover_images.dart';
 
 void main() {
   test('豆瓣图床域名识别', () {

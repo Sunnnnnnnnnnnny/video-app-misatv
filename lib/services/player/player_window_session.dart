@@ -73,7 +73,7 @@ class VodWindowSession {
 }
 
 /// 独立播放器窗口的启动参数前缀；后面跟载荷 JSON 文件的绝对路径。
-const standalonePlayerWindowArgPrefix = 'misa-player:';
+const standalonePlayerWindowArgPrefix = 'juju-player:';
 
 /// 从窗口参数里取出载荷文件路径。
 ///

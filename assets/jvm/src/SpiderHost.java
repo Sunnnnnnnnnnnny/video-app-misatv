@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  *   常驻:   SpiderHost --serve <spiderJar>[;<jar2>...]
  * 结果 JSON 打到 stdout；错误/日志走 stderr。
  *
- * ★ Kniephos fork 说明（2026-10-27，自 stubs.jar 内 SpiderRunner 源码复制）：
+ * ★ JuJu fork 说明（2026-10-27，自 stubs.jar 内 SpiderRunner 源码复制）：
  *   唯一改动 = `serve()` 的请求**在主线程顺序执行**，不再提交 WORKERS 线程池。
  *   实证：池化线程上执行时，加固壳家族（wex / AiNew*）的 detailContent 会拿到空
  *   站点基址（okhttp `Expected URL scheme 'http' or 'https' but no colon was found`），
@@ -109,7 +109,7 @@ public class SpiderHost {
         return; // serve 靠 EOF / quit 自然返回，不 System.exit（保持 JVM 退出码 0）
       }
       if (args.length < 3) throw new IllegalArgumentException("usage: SpiderHost <jars;...> <className> <method> [args...]");
-      // ★ Kniephos fork：--hold <jars;...> <className> <method> [args...]
+      // ★ JuJu fork：--hold <jars;...> <className> <method> [args...]
       //   打完结果后**不退出**（挂住 JVM，让壳内自解链服务 / 宿主代理活着），
       //   直到 stdin EOF 或收到 quit 行。播放链路必须走这条：网盘取流地址是
       //   `http://127.0.0.1:<shellPort>/chunk?...`（壳自己的多线程取流服务）
@@ -302,7 +302,7 @@ public class SpiderHost {
         writeEnvelope(realOut, gson, reqId, err.isEmpty(), err);
         continue;
       }
-// ★ Kniephos fork：主线程顺序执行（见类注释）。原实现为 WORKERS.submit(new Runnable(){…})，
+// ★ JuJu fork：主线程顺序执行（见类注释）。原实现为 WORKERS.submit(new Runnable(){…})，
       //   池化线程上加固壳家族解析不出站点基址。
       boolean ok = false;
       String data = "";

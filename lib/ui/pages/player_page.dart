@@ -233,7 +233,7 @@ class _PlayerPageState extends State<PlayerPage>
   bool _immersiveMode = false;
   bool _landscapeUiApplied = false;
   static const MethodChannel _androidDeviceChannel = MethodChannel(
-    'com.kniephos.kniephos/sleep_inhibitor',
+    'com.juju.player/sleep_inhibitor',
   );
   bool _portraitFullscreen = false;
   bool _manualOrientationLocked = false;
@@ -584,7 +584,7 @@ class _PlayerPageState extends State<PlayerPage>
     // TV 版**无条件**横屏，不看 autoLandscape 设置：那个包只有横屏形态，
     // 让它受一个「普通 App 竖屏播放」的开关控制没有任何意义，关掉就会
     // 在播放器里竖过来。
-    if (_isMobile && (kMisaTv || _app.playerSettings.autoLandscape)) {
+    if (_isMobile && (kJuJuLite || _app.playerSettings.autoLandscape)) {
       unawaited(
         SystemChrome.setPreferredOrientations(<DeviceOrientation>[
           DeviceOrientation.landscapeLeft,
@@ -2608,9 +2608,9 @@ class _PlayerPageState extends State<PlayerPage>
             defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.macOS);
     // 沉浸观影 / TV 版回到外壳仍要保持全屏，不能把系统栏放出来。
-    // TV 包整个 UI 只有沉浸形态，它不读 immersiveMode 设置，所以这里也要认 kMisaTv。
+    // TV 包整个 UI 只有沉浸形态，它不读 immersiveMode 设置，所以这里也要认 kJuJuLite。
     final keepImmersive =
-        (_immersiveMode || kMisaTv) &&
+        (_immersiveMode || kJuJuLite) &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android;
     if (_fullscreen && isDesktop && !_immersiveMode) {
@@ -2634,7 +2634,7 @@ class _PlayerPageState extends State<PlayerPage>
     //   · 沉浸观影：保持横屏，否则回到大屏外壳会立刻竖屏闪一下。
     //   · 其它（普通竖屏 App 形态）：解除锁定，交还系统。
     if (_opened && _isMobile) {
-      final forceLandscape = kMisaTv || _immersiveMode;
+      final forceLandscape = kJuJuLite || _immersiveMode;
       if (forceLandscape &&
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android) {
@@ -3522,7 +3522,7 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                   ),
                 if (!mini &&
-                    !kMisaTv &&
+                    !kJuJuLite &&
                     defaultTargetPlatform == TargetPlatform.android)
                   IconButton(
                     tooltip: _sleepTimer.active
@@ -4004,12 +4004,12 @@ class _PlayerPageState extends State<PlayerPage>
                                           ),
                                         ),
                                 ),
-                                // 设备流转：把这一集推给局域网内另一台 MisaTV。
+                                // 设备流转：把这一集推给局域网内另一台 聚剧。
                                 //
                                 // TV 版**只保留接收**、不提供推送：电视通常是被推的
                                 // 那一端（手机/电脑上选片更方便），而且推送逻辑会把
                                 // flow_client 与整个发现流程拉进编译单元。
-                                if (!_live && !kMisaTv)
+                                if (!_live && !kJuJuLite)
                                   TextButton.icon(
                                     onPressed: _flowToDevice,
                                     icon: const Icon(
@@ -4033,7 +4033,7 @@ class _PlayerPageState extends State<PlayerPage>
                         ),
                       ),
                       // TV 版强制横屏，不需要手动切换（电视机没有竖屏形态）。
-                      if (_isAndroid && !kMisaTv)
+                      if (_isAndroid && !kJuJuLite)
                         IconButton(
                           tooltip: _portraitFullscreen ? '横屏全屏' : '竖屏全屏',
                           onPressed: () {

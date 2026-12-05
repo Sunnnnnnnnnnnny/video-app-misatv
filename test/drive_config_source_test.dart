@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/ui/widgets/drive_config_sheet.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/ui/widgets/drive_config_sheet.dart';
 
 SourceBean _site(String key, String name, String api) =>
     SourceBean(key: key, name: name, type: 3, api: api);

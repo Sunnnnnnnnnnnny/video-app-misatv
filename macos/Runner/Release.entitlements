@@ -9,7 +9,7 @@
 	<true/>
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
-	<!-- MisaTV 全部内容来自网络：源站接口、封面、字幕、EPG、中继拉流。
+	<!-- 聚剧 全部内容来自网络：源站接口、封面、字幕、EPG、中继拉流。
 	     沙盒下不开这项，进程连 DNS 都发不出去，表现为「所有源都空白」。 -->
 	<key>com.apple.security.network.client</key>
 	<true/>

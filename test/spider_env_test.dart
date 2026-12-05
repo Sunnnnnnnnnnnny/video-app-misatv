@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/jar_spider/spider_env.dart';
+import 'package:juju/services/jar_spider/spider_env.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

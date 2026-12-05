@@ -1,18 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/app.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/core/theme/app_theme.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/search_service.dart';
-import 'package:kniephos/services/source_service.dart';
-import 'package:kniephos/state/app_state.dart';
-import 'package:kniephos/ui/pages/settings_page.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/core/theme/app_theme.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 「设置 → 播放与外观 → 解码内核」的平台门控。

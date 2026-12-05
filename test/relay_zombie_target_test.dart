@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/local_relay.dart';
+import 'package:juju/services/relay/local_relay.dart';
 
 /// 僵尸地址拦截。
 ///

@@ -203,7 +203,7 @@ class _EntryView extends StatelessWidget {
                   autofocus: true,
                   decoration: InputDecoration(
                     labelText: '邀请码（可选）',
-                    hintText: '粘贴房主发来的 MISAPARTY1.…',
+                    hintText: '粘贴房主发来的 JUJUPARTY1.…',
                     helperText: '邀请码会自动填好服务器和房间名',
                     errorText: inviteError.isEmpty ? null : inviteError,
                   ),
@@ -226,7 +226,7 @@ class _EntryView extends StatelessWidget {
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
                     labelText: '房间名',
-                    hintText: '向房主要 MisaTV-XXXXXX',
+                    hintText: '向房主要 JuJu-XXXXXX',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -459,7 +459,7 @@ class _RoomView extends StatelessWidget {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('邀请码已复制；只有 MisaTV 能读取，发给朋友即可加入'),
+                        content: Text('邀请码已复制；只有 聚剧 能读取，发给朋友即可加入'),
                       ),
                     );
                   },

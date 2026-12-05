@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/proxy_config.dart';
-import 'package:kniephos/core/net/system_proxy.dart';
+import 'package:juju/core/net/proxy_config.dart';
+import 'package:juju/core/net/system_proxy.dart';
 
 void main() {
   group('系统代理解析', () {

@@ -9,7 +9,7 @@ import '../models/vod.dart';
 ///   TV 版用 `tv_detail_page.dart`（精简版）。如果沉浸界面直接
 ///   `import 'pages/detail_page.dart'`，**TV 构建也会把 4152 行编译进
 ///   `libapp.so`** —— Dart 的 tree-shaking 不跨 import 剪枝，
-///   靠 `kMisaTv ? TvDetailPage : DetailPage` 这种运行时分支省不掉体积。
+///   靠 `kJuJuLite ? TvDetailPage : DetailPage` 这种运行时分支省不掉体积。
 ///
 /// 做法：沉浸界面只依赖这个 typedef，具体实现由各入口在启动时注入：
 ///   · `main.dart`    → `installDetailOpener(openFullDetail)`

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/app_version.dart';
-import 'package:kniephos/services/update/update_service.dart';
-import 'package:kniephos/ui/widgets/update_dialog.dart';
+import 'package:juju/core/app_version.dart';
+import 'package:juju/services/update/update_service.dart';
+import 'package:juju/ui/widgets/update_dialog.dart';
 
 void main() {
   const release = AppRelease(
     version: '0.9.1',
     tag: 'v0.9.1',
     notes: '### 更新内容\n- 修好封面抓取\n- 设置页重新分类',
-    htmlUrl: 'https://github.com/yagami-hue/MisaTV/releases/tag/v0.9.1',
-    downloadUrl: 'https://example.com/MisaTV-0.9.1-windows-x64.zip',
-    assetName: 'MisaTV-0.9.1-windows-x64.zip',
+    htmlUrl: 'https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v0.9.1',
+    downloadUrl: 'https://example.com/JuJu-0.9.1-windows-x64.zip',
+    assetName: 'JuJu-0.9.1-windows-x64.zip',
   );
 
   testWidgets('更新弹窗展示版本、更新内容与三个按钮', (tester) async {

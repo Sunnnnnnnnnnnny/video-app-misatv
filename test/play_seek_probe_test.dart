@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/play_seek_probe.dart';
+import 'package:juju/services/relay/play_seek_probe.dart';
 
 /// 顺读看门狗的判据。
 ///

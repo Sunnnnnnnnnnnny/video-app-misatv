@@ -34,7 +34,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"MisaTV", origin, size)) {
+  if (!window.Create(L"JuJu", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
@@ -54,7 +54,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Skip the rest of static teardown: WebView2 (coremessaging.dll) fail-fasts
   // while the DLLs detach, so every normal close was reported as an APPCRASH.
   // Windows Error Reporting answers each of those with a snapshot clone of this
-  // process, which is what left unwakeable MisaTV.exe entries in the process
+  // process, which is what left unwakeable JuJu.exe entries in the process
   // list (and kept the release folder locked). TerminateProcess is a plain exit,
   // so nothing gets queued.
   ::TerminateProcess(::GetCurrentProcess(), 0);

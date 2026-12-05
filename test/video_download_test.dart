@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/video_download.dart';
-import 'package:kniephos/models/video_download_record.dart';
-import 'package:kniephos/services/download/hls_playlist.dart';
-import 'package:kniephos/services/download/video_download_manager.dart';
-import 'package:kniephos/services/download/video_download_service.dart';
-import 'package:kniephos/services/local_store.dart';
+import 'package:juju/models/video_download.dart';
+import 'package:juju/models/video_download_record.dart';
+import 'package:juju/services/download/hls_playlist.dart';
+import 'package:juju/services/download/video_download_manager.dart';
+import 'package:juju/services/download/video_download_service.dart';
+import 'package:juju/services/local_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -288,7 +288,7 @@ seg0.ts
 
   group('下载目录助手', () {
     test('同名文件自动追加序号', () async {
-      final dir = await Directory.systemTemp.createTemp('kniephos_dl_');
+      final dir = await Directory.systemTemp.createTemp('juju_dl_');
       addTearDown(() async {
         try {
           await dir.delete(recursive: true);
@@ -312,7 +312,7 @@ seg0.ts
     });
 
     test('deleteDownloadFile 同时删除 .part', () async {
-      final dir = await Directory.systemTemp.createTemp('kniephos_dl_');
+      final dir = await Directory.systemTemp.createTemp('juju_dl_');
       addTearDown(() async {
         try {
           await dir.delete(recursive: true);

@@ -1,4 +1,4 @@
-package com.kniephos.kniephos
+package com.juju.player
 
 /**
  * 加固壳的网盘登录闸门绕过，与桌面 SpiderHost.skipDriveLoginGuard 保持一致。

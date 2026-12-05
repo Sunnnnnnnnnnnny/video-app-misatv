@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/lan/lan_server.dart';
-import 'package:kniephos/services/party/syncplay_endpoint.dart';
-import 'package:kniephos/services/party/watch_party.dart';
+import 'package:juju/services/lan/lan_server.dart';
+import 'package:juju/services/party/syncplay_endpoint.dart';
+import 'package:juju/services/party/watch_party.dart';
 
 void main() {
   group('Syncplay 端点解析', () {
@@ -47,8 +47,8 @@ void main() {
     test('带前缀、长度固定、字符集安全', () {
       for (var i = 0; i < 50; i++) {
         final name = generateRoomName();
-        expect(name.startsWith('MisaTV-'), isTrue);
-        final body = name.substring('MisaTV-'.length);
+        expect(name.startsWith('JuJu-'), isTrue);
+        final body = name.substring('JuJu-'.length);
         expect(body.length, 6);
         // 去掉 0/O/1/I 等容易读错的字符，方便口头传达。
         expect(

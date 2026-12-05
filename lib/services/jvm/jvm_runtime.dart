@@ -605,7 +605,7 @@ class JvmRuntime {
       Uri.parse(url),
       target,
       tag: 'jvm',
-      userAgent: 'MisaTV/0.1',
+      userAgent: 'JuJu/2.0',
       minBytes: minBytes,
       onProgress: (received, total) {
         if (onProgress != null && total != null && total > 0) {

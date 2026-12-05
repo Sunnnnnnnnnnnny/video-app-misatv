@@ -296,7 +296,7 @@ class SpiderEnv {
         continue;
       }
       // quark / uc 的登录判定是「三字段均非空」→ 保留旧文件里的真实昵称/会员态，缺省占位。
-      var nickname = 'MisaTV';
+      var nickname = '聚剧';
       var memberType = '1';
       var userId = '';
       var username = '';
@@ -368,7 +368,7 @@ class SpiderEnv {
         } catch (_) {}
       }
       if (deviceId.isEmpty) {
-        final seed = utf8.encode('MisaTV:${entry.key}:$accessToken');
+        final seed = utf8.encode('聚剧:${entry.key}:$accessToken');
         final bytes = List<int>.filled(16, 0);
         for (var i = 0; i < seed.length; i++) {
           bytes[i % 16] = (bytes[i % 16] * 31 + seed[i] + i) & 0xff;
@@ -387,7 +387,7 @@ class SpiderEnv {
           'expires_end': expiresEnd,
         },
         'deviceid': deviceId,
-        'username': 'MisaTV',
+        'username': '聚剧',
       };
       dir.createSync(recursive: true);
       file.writeAsStringSync(jsonEncode(payload), flush: true);

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/party/party_media.dart';
+import 'package:juju/services/party/party_media.dart';
 
 void main() {
   group('一起看共享播放地址', () {

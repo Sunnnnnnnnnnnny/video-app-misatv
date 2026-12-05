@@ -1,7 +1,7 @@
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/platform/video_window_fit.dart';
+import 'package:juju/core/platform/video_window_fit.dart';
 
 void main() {
   test('视频宽高比：未知分辨率返回 0', () {

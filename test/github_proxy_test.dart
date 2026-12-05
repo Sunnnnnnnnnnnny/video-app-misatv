@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/core/net/github_proxy.dart';
+import 'package:juju/core/net/github_proxy.dart';
 
 void main() {
   group('gh-proxy 线路', () {

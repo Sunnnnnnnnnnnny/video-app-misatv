@@ -682,7 +682,7 @@ class AppState extends ChangeNotifier {
 
   String auditReportText() {
     final buffer = StringBuffer()
-      ..writeln('MisaTV 源审计')
+      ..writeln('聚剧 源审计')
       ..writeln(DateTime.now().toIso8601String())
       ..writeln('共 ${auditResults.length} 个源');
     for (final health in auditResults) {

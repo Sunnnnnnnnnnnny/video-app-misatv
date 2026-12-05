@@ -1,23 +1,23 @@
 # 推到 GitHub 并出安装包
 
-本 fork 的目标仓库（待创建）：`Sunnnnnnnnnnnny/video-app-misatv`
+本 fork 的目标仓库（待创建）：`Sunnnnnnnnnnnny/video-app-juju`
 （GitHub 已连接，账号 `Sunnnnnnnnnnnny`，见 `~/workspace/custom-connectors/custom.github/CONNECTOR.md`）。
 本文件只写命令，不含任何密钥；密钥只放在 GitHub 仓库的 Secrets 里，
 不要写进文件、不要贴到聊天里。
 
 ## 1. 建空仓库
 
-在 GitHub 上新建公开仓库 `video-app-misatv`（不要勾选 README / .gitignore /
+在 GitHub 上新建公开仓库 `video-app-juju`（不要勾选 README / .gitignore /
 LICENSE 初始化，空仓库即可；LICENSE 已在 fork 里）。
 
 ## 2. 推代码
 
 ```bash
-cd ~/workspace/video-app-misatv
+cd ~/workspace/video-app-juju
 git init -b main
 git add -A
-git commit -m "Fork MisaTV: built-in sources, auto-update, source discovery"
-git remote add origin https://github.com/Sunnnnnnnnnnnny/video-app-misatv.git
+git commit -m "Fork 聚剧: built-in sources, auto-update, source discovery"
+git remote add origin https://github.com/Sunnnnnnnnnnnny/video-app-juju.git
 git push -u origin main
 ```
 
@@ -38,7 +38,7 @@ Android 任务（`.github/workflows/build-android.yml`）要求 4 个 secret，
 没有现成 keystore 时先生成一个（只做一次，妥善保存）：
 
 ```bash
-keytool -genkeypair -v -keystore release.jks -alias misatv \
+keytool -genkeypair -v -keystore release.jks -alias juju \
   -keyalg RSA -keysize 2048 -validity 10000
 base64 -w0 release.jks
 ```
@@ -59,8 +59,8 @@ git push origin v0.1.0
 
 等两个任务都变绿后，到仓库 Releases 页下载：
 
-- Windows：`MisaTV-windows-x64.zip`（解压即用，绿色版）
-- Android：`MisaTV-android-arm64.apk`（arm64 全功能版）
+- Windows：`JuJu-windows-x64.zip`（解压即用，绿色版）
+- Android：`JuJu-android-arm64.apk`（arm64 全功能版）
 
 也可以在 GitHub 仓库页直接点 Releases → 新建 Release（选一个 `v*` tag
 并点 Publish），效果相同；单独补某个平台的包时用 Actions 页的

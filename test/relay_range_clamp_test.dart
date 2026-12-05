@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/local_relay.dart';
+import 'package:juju/services/relay/local_relay.dart';
 
 /// 上游 Range 夹取（网盘 CDN 跨度限速）。
 ///

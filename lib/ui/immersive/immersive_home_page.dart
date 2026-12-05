@@ -628,7 +628,7 @@ class _ImmersiveHomePageState extends State<ImmersiveHomePage> {
                 height: heroHeight,
                 // TV 推荐位不自行跳页；桌面大屏保留缓慢轮播，鼠标 / 焦点
                 // 进入主按钮时自动暂停。
-                autoRotate: !kMisaTv,
+                autoRotate: !kJuJuLite,
               ),
               if (continueShelf >= 0) ...[
                 _buildShelf(context, continueShelf, wide: true),

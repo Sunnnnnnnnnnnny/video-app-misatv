@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/player/sleep_timer.dart';
+import 'package:juju/services/player/sleep_timer.dart';
 
 void main() {
   group('固定时长', () {

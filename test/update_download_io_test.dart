@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/update/update_download_io.dart';
+import 'package:juju/services/update/update_download_io.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.kniephos.kniephos/update_install');
+  const channel = MethodChannel('com.juju.player/update_install');
 
   setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
   tearDown(() {
@@ -24,13 +24,13 @@ void main() {
 
     expect(UpdateDownloader.openDownloadedLabel, '安装更新');
     await UpdateDownloader.openDownloaded(
-      '/downloads/MisaTV-android-arm64.apk',
+      '/downloads/JuJu-android-arm64.apk',
     );
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'installApk');
     expect(calls.single.arguments, {
-      'path': '/downloads/MisaTV-android-arm64.apk',
+      'path': '/downloads/JuJu-android-arm64.apk',
     });
   });
 
@@ -43,7 +43,7 @@ void main() {
         });
 
     await expectLater(
-      UpdateDownloader.openDownloaded('/downloads/MisaTV-windows-x64.zip'),
+      UpdateDownloader.openDownloaded('/downloads/JuJu-windows-x64.zip'),
       throwsStateError,
     );
     expect(called, isFalse);
@@ -54,7 +54,7 @@ void main() {
         .setMockMethodCallHandler(channel, (_) async => 'permission_required');
 
     await expectLater(
-      UpdateDownloader.openDownloaded('/downloads/MisaTV-TV-arm64.apk'),
+      UpdateDownloader.openDownloaded('/downloads/JuJu-TV-arm64.apk'),
       throwsA(isA<UpdateInstallPermissionRequired>()),
     );
   });

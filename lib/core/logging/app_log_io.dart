@@ -50,7 +50,7 @@ class AppLog {
         const Duration(seconds: 2),
         (_) => unawaited(flush()),
       );
-      i('app', '===== MisaTV 启动 =====');
+      i('app', '===== 聚剧 启动 =====');
       i('app', '数据目录: ${p.dirname(dir.path)}');
       i(
         'app',
@@ -114,10 +114,10 @@ class AppLog {
   }
 
   static const _androidChannel = MethodChannel(
-    'com.kniephos.kniephos/sleep_inhibitor',
+    'com.juju.player/sleep_inhibitor',
   );
 
-  /// Android 端一键导出最新日志文件到公共「下载/MisaTV」目录；
+  /// Android 端一键导出最新日志文件到公共「下载/聚剧」目录；
   /// 非 Android 平台返回 null（调用方继续走 openDirectory）。
   static Future<String?> exportLatestLog() async {
     if (!Platform.isAndroid) return null;
@@ -145,7 +145,7 @@ class AppLog {
     String two(int n) => n.toString().padLeft(2, '0');
     final stamp =
         '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}';
-    final name = 'misatv-$stamp.log';
+    final name = 'juju-$stamp.log';
     return _androidChannel.invokeMethod<String>('exportLogFile', {
       'path': target.path,
       'name': name,

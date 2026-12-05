@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/source_circuit_breaker.dart';
+import 'package:juju/services/source_circuit_breaker.dart';
 
 void main() {
   late DateTime now;

@@ -1338,7 +1338,7 @@ class JarSpiderService {
       socket.write(
         'GET $path HTTP/1.1\r\n'
         'Host: ${uri.host}:$port\r\n'
-        'User-Agent: MisaTV\r\n'
+        'User-Agent: JuJu/2.0\r\n'
         'Accept: */*\r\n'
         'Accept-Encoding: identity\r\n'
         'Range: bytes=0-1023\r\n'

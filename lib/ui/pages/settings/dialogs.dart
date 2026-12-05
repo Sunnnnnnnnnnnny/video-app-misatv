@@ -574,7 +574,7 @@ Future<void> _exportMerged(BuildContext context) async {
   try {
     final text = app.exportMergedConfig(picked);
     final path = await FileDialogService.saveText(
-      suggestedName: 'misatv-merged.json',
+      suggestedName: 'juju-merged.json',
       text: text,
       type: FileDialogService.jsonType,
     );
@@ -592,7 +592,7 @@ Future<void> _exportBackup(BuildContext context) async {
     final text = const JsonEncoder.withIndent('  ').convert(data);
     final stamp = DateTime.now();
     final name =
-        'misatv-backup-${stamp.year}'
+        'juju-backup-${stamp.year}'
         '${stamp.month.toString().padLeft(2, '0')}'
         '${stamp.day.toString().padLeft(2, '0')}-'
         '${stamp.hour.toString().padLeft(2, '0')}'
@@ -1059,7 +1059,7 @@ Future<void> _pickDefaultPlayer(BuildContext context, AppState app) async {
               _DefaultPlayerTile(
                 icon: Icons.desktop_windows_outlined,
                 title: '内置播放器',
-                subtitle: 'MisaTV 内置 fvp 内核',
+                subtitle: '聚剧 内置 fvp 内核',
                 selected:
                     normalizeDefaultPlayer(current) == kDefaultPlayerBuiltin,
                 onTap: () => Navigator.of(ctx).pop(kDefaultPlayerBuiltin),

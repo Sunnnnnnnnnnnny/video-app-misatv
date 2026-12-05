@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/quark_native.dart';
+import 'package:juju/services/drive/quark_native.dart';
 
 /// CAT 系壳（`csp_MoggCAT` 等）的夸克线路返回的 `~~` 串。
 ///

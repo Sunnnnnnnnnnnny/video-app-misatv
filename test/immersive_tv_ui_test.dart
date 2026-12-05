@@ -4,22 +4,22 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/app.dart';
-import 'package:kniephos/core/app_variant.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/search_service.dart';
-import 'package:kniephos/services/source_service.dart';
-import 'package:kniephos/state/app_state.dart';
-import 'package:kniephos/ui/immersive/immersive_shell.dart';
-import 'package:kniephos/ui/immersive/immersive_widgets.dart';
-import 'package:kniephos/ui/tv_detail_page.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/app_variant.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/immersive/immersive_shell.dart';
+import 'package:juju/ui/immersive/immersive_widgets.dart';
+import 'package:juju/ui/tv_detail_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _site = SourceBean(
@@ -227,7 +227,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 240));
     final navLabel = _navLabel(tester, '搜索');
     final navTop = tester.getTopLeft(navLabel).dy;
-    if (kMisaTv) {
+    if (kJuJuLite) {
       expect(navTop, greaterThanOrEqualTo(0));
       expect(find.byTooltip('退出沉浸观影'), findsNothing);
     } else {
@@ -249,7 +249,7 @@ void main() {
   });
 
   testWidgets('TV 详情恢复历史线路与集数，主按钮自动聚焦且收藏可用', (tester) async {
-    final support = Directory.systemTemp.createTempSync('kniephos-tv-ui-');
+    final support = Directory.systemTemp.createTempSync('juju-tv-ui-');
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (_) async => support.path);

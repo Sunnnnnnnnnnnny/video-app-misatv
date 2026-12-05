@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/play_speed_meter.dart';
+import 'package:juju/services/relay/play_speed_meter.dart';
 
 /// 播放下行速率的计量窗口。
 ///

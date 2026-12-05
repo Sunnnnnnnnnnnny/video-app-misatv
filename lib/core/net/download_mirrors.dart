@@ -7,7 +7,7 @@ import 'dart:io';
 /// 安装失败。这里把「多个镜像 + GitHub 加速代理」统一成候选列表，测速后取最快
 /// 的一条；失败时调用方继续试下一条。
 
-const _userAgent = 'MisaTV/0.1';
+const _userAgent = 'JuJu/2.0';
 
 /// 测速只读取开头这一小段，既能判断可用性也能测出带宽，不会白下整个文件。
 const _probeBytes = 256 * 1024;

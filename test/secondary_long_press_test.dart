@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/ui/widgets/secondary_long_press.dart';
+import 'package:juju/ui/widgets/secondary_long_press.dart';
 
 void main() {
   testWidgets('右键按住 600ms 触发长按，短按右键只触发 tap', (tester) async {

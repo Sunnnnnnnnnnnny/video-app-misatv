@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/quotes/movie_quotes.dart';
-import 'package:kniephos/services/quotes/quote_service.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/quotes/movie_quotes.dart';
+import 'package:juju/services/quotes/quote_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};

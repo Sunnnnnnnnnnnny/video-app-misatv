@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/state/app_state.dart';
+import 'package:juju/state/app_state.dart';
 
 /// CatVod 猫源的 `xxx.js.md5` 导入适配。
 ///

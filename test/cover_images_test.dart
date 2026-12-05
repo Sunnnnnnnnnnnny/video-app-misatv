@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/discover/cover_images.dart';
+import 'package:juju/services/discover/cover_images.dart';
 
 void main() {
   test('同片名并发只查一次，结果缓存复用', () async {

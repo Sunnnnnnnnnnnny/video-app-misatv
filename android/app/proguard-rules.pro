@@ -4,12 +4,12 @@
 # ClassNotFoundException / NoClassDefFoundError。必须原样保留。
 -keep class com.github.catvod.crawler.** { *; }
 -keepnames class com.github.catvod.crawler.**
--keep class com.kniephos.kniephos.SpiderHostPlugin { *; }
--keepnames class com.kniephos.kniephos.SpiderHostPlugin
--keep class com.kniephos.kniephos.PythonHostPlugin { *; }
--keepnames class com.kniephos.kniephos.PythonHostPlugin
--keep class com.kniephos.kniephos.NodeHostPlugin { *; }
--keepnames class com.kniephos.kniephos.NodeHostPlugin
+-keep class com.juju.player.SpiderHostPlugin { *; }
+-keepnames class com.juju.player.SpiderHostPlugin
+-keep class com.juju.player.PythonHostPlugin { *; }
+-keepnames class com.juju.player.PythonHostPlugin
+-keep class com.juju.player.NodeHostPlugin { *; }
+-keepnames class com.juju.player.NodeHostPlugin
 
 # 壳入口 / 宿主类的名字是以字符串常量写在插件里的（Class.forName），
 # R8 不会去改写外部 jar 里的类名，这里不做 -adaptclassstrings，保持原样即可。
@@ -22,7 +22,7 @@
 -keep class com.google.gson.** { *; }
 -keep class org.jsoup.** { *; }
 -keep class com.alibaba.fastjson.** { *; }
--keep class com.kniephos.kniephos.MainActivity { *; }
+-keep class com.juju.player.MainActivity { *; }
 
 # Gson / fastjson / OkHttp 的反射需要泛型签名与注解信息；R8 默认可能丢掉 Signature，
 # 会导致外部蜘蛛 new TypeToken<List<X>>(){} 解析不到类型。

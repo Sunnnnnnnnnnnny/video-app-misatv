@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/drive/baidu_native.dart';
+import 'package:juju/services/drive/baidu_native.dart';
 
 void main() {
   group('百度 bdstoken 解析', () {

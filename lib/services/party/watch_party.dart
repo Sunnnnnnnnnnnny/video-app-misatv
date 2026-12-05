@@ -41,7 +41,7 @@ class WatchPartyService extends ChangeNotifier {
   /// 房主身份。
   ///
   /// Syncplay 协议本身没有「房主」概念，这里用一条内部聊天控制消息
-  /// (`@misa:host`) 声明；房主本人始终以本地 `hosting` 为准。
+  /// (`@juju:host`) 声明；房主本人始终以本地 `hosting` 为准。
   String hostName = '';
 
   /// 房间成员（含自己）。来自 `List` 应答 + 成员的 joined / left 事件。
@@ -307,8 +307,8 @@ class WatchPartyService extends ChangeNotifier {
   void _onChat(SyncplayChatMessage message) {
     final text = message.message.trim();
     if (text.isEmpty) return;
-    if (text.startsWith('@misa:')) {
-      _handleControl(message.username, text.substring('@misa:'.length));
+    if (text.startsWith('@juju:')) {
+      _handleControl(message.username, text.substring('@juju:'.length));
       return;
     }
     // 服务端通常会把我们刚发的消息回显回来；本地已经立即显示过，
@@ -380,7 +380,7 @@ class WatchPartyService extends ChangeNotifier {
 
   Future<void> _sendControl(String payload) async {
     try {
-      await _client?.sendChat('@misa:$payload');
+      await _client?.sendChat('@juju:$payload');
     } catch (e) {
       AppLog.w('party', '发送房间控制消息失败：$e');
     }
@@ -602,5 +602,5 @@ String generateRoomName() {
     6,
     (_) => alphabet.codeUnitAt(random.nextInt(alphabet.length)),
   );
-  return 'MisaTV-${String.fromCharCodes(code)}';
+  return 'JuJu-${String.fromCharCodes(code)}';
 }

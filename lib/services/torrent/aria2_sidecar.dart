@@ -283,7 +283,7 @@ class Aria2Sidecar {
       final body = utf8.encode(
         jsonEncode({
           'jsonrpc': '2.0',
-          'id': 'kniephos',
+          'id': 'juju',
           'method': method,
           'params': ['token:$secret', ...params],
         }),

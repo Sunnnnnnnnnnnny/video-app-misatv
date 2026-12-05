@@ -7,9 +7,9 @@ import 'package:pointycastle/export.dart';
 
 import 'syncplay_endpoint.dart';
 
-/// 一起看邀请码：把「服务器 + 房间名」打包成只有 MisaTV 能读的密文。
+/// 一起看邀请码：把「服务器 + 房间名」打包成只有 聚剧 能读的密文。
 ///
-/// 格式：`MISAPARTY1.` + base64url(版本(1) + IV(16) + AES-256-CBC/PKCS7 密文 +
+/// 格式：`JUJUPARTY1.` + base64url(版本(1) + IV(16) + AES-256-CBC/PKCS7 密文 +
 /// HMAC-SHA256 前 12 字节)。
 ///
 /// **安全边界**：密钥随客户端分发，目标是让普通用户看不出内容、手改后校验
@@ -26,7 +26,7 @@ class PartyInvite {
   final String room;
 }
 
-const String partyInvitePrefix = 'MISAPARTY1.';
+const String partyInvitePrefix = 'JUJUPARTY1.';
 
 const int _version = 1;
 const int _ivLength = 16;
@@ -37,11 +37,11 @@ const int _maxEndPointLength = 255;
 
 /// 密钥固定随包分发：见类注释里的安全边界说明。
 final Uint8List _encKey = Uint8List.fromList(
-  crypto.sha256.convert(utf8.encode('kniephos.party.invite.v1.enc')).bytes,
+  crypto.sha256.convert(utf8.encode('juju.party.invite.v1.enc')).bytes,
 );
 final crypto.Hmac _mac = crypto.Hmac(
   crypto.sha256,
-  utf8.encode('kniephos.party.invite.v1.mac'),
+  utf8.encode('juju.party.invite.v1.mac'),
 );
 
 /// 生成邀请码。服务器或房间名为空时返回空串（界面不应展示空邀请码）。

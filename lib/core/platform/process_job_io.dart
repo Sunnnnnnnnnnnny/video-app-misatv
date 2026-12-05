@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 class ProcessJob {
   const ProcessJob._();
 
-  static const MethodChannel _channel = MethodChannel('misatv/process_job');
+  static const MethodChannel _channel = MethodChannel('juju/process_job');
 
   /// 收养成功返回 true；非 Windows、原生侧未注册（旧 runner / 测试）或
   /// 调用失败返回 false。失败只影响崩溃兜底，不影响进程正常使用。

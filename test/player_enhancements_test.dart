@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/player_fit.dart';
-import 'package:kniephos/models/user_data.dart';
-import 'package:kniephos/services/player/external_players.dart';
-import 'package:kniephos/services/player/skip_segments.dart';
+import 'package:juju/models/player_fit.dart';
+import 'package:juju/models/user_data.dart';
+import 'package:juju/services/player/external_players.dart';
+import 'package:juju/services/player/skip_segments.dart';
 
 void main() {
   group('PlayerFit / PlayerSettings', () {

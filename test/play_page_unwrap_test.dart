@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/play_page_unwrap.dart';
+import 'package:juju/services/play_page_unwrap.dart';
 
 void main() {
   group('PlayPageUnwrap', () {

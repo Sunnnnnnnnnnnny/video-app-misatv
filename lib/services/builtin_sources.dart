@@ -7,7 +7,7 @@ import '../state/app_state.dart';
 
 /// Fork 内置源：手动导入默认源（v2.0.0 起不再自动导入）。
 ///
-/// 上游 MisaTV 刻意不内置任何源（见 README「本项目不内置任何影视源」）。
+/// 上游 聚剧 刻意不内置任何源（见 README「本项目不内置任何影视源」）。
 /// 本 fork 面向自用，把 `assets/builtin-sources.json` 里的 TVBox 配置
 /// 由用户在设置页手动点「导入默认源」逐条走 AppState 已有的
 /// `importFromUrl` 导入，多仓合并、墓碑、体检全部复用上游逻辑。

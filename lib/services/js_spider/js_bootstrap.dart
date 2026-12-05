@@ -77,7 +77,7 @@ const String spiderJsBootstrap = r'''
       return { headers: headers, body: parts.join('&') };
     }
     if (pt === 'form-data') {
-      var boundary = '----KniephosBoundary' + Math.floor(Math.random() * 1e9);
+      var boundary = '----JuJuBoundary' + Math.floor(Math.random() * 1e9);
       var lines = [];
       var fd = opts.data;
       if (fd && typeof fd === 'object') {
@@ -557,7 +557,7 @@ const String spiderJsBootstrap = r'''
     if (!Array.isArray(args)) args = [args];
     return __callSpider(action, args);
   }
-  G.__kniephosInitSpider = function (source, apiUrl, extJson, isModule) {
+  G.__jujuInitSpider = function (source, apiUrl, extJson, isModule) {
     try {
       var style = __initSpider(
         String(source == null ? '' : source),
@@ -570,7 +570,7 @@ const String spiderJsBootstrap = r'''
       return JSON.stringify({ ok: false, error: __errText(e) });
     }
   };
-  G.__kniephosInvoke = function (action, argsJson) {
+  G.__jujuInvoke = function (action, argsJson) {
     if (!__SPIDER) return Promise.resolve(JSON.stringify({ __error: '蜘蛛未初始化' }));
     var args = Array.isArray(argsJson) ? argsJson : __json(String(argsJson || '[]'), []);
     if (!Array.isArray(args)) args = [args];

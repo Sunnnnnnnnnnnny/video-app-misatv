@@ -1,7 +1,7 @@
-name: kniephos
-description: "MisaTV — 轻量、本地优先的 TVBox 客户端（Flutter 重构）"
+name: juju
+description: "聚剧 — 只看剧集、电影、综艺的点播播放器（自用）"
 publish_to: 'none'
-version: 0.1.2+18
+version: 2.0.0+19
 
 environment:
   sdk: ^3.13.7
@@ -74,5 +74,5 @@ flutter:
     - assets/jvm/
     - assets/jvm/shell-real/
     - assets/aria2/
-    # Fork 内置源清单：首次启动自动导入（见 lib/services/builtin_sources.dart）。
+    # 内置源清单：用户在设置页手动点「导入默认源」（见 lib/services/builtin_sources.dart）。
     - assets/builtin-sources.json

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/player/auto_line_switch.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/player/auto_line_switch.dart';
 
 Episode _ep(String name) => Episode(name: name, url: '/$name');
 

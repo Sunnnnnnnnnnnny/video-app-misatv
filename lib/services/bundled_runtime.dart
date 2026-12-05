@@ -75,7 +75,7 @@ class BundledRuntime {
   /// 真实写一个探针文件再删掉：ACL 可能允许建目录却不允许写文件。
   static bool _probeWritable(Directory dir) {
     try {
-      final probe = File(p.join(dir.path, '.misa-write-probe'));
+      final probe = File(p.join(dir.path, '.juju-write-probe'));
       probe.writeAsStringSync('ok', flush: true);
       probe.deleteSync();
       return true;

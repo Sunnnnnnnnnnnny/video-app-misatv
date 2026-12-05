@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/torrent/aria2_sidecar.dart';
-import 'package:kniephos/services/torrent/magnet.dart';
+import 'package:juju/services/torrent/aria2_sidecar.dart';
+import 'package:juju/services/torrent/magnet.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -121,7 +121,7 @@ void main() {
 
   group('aria2 协议', () {
     test('可执行文件按平台命名', () {
-      final sidecar = Aria2Sidecar(supportDir: p.join('tmp', 'misatv'));
+      final sidecar = Aria2Sidecar(supportDir: p.join('tmp', 'juju'));
       expect(
         sidecar.exePath,
         endsWith(Platform.isWindows ? 'aria2c.exe' : p.join('bin', 'aria2c')),

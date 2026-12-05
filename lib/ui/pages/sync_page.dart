@@ -312,7 +312,7 @@ class _SyncPageState extends State<SyncPage> {
                 controller: _path,
                 decoration: const InputDecoration(
                   labelText: '远端文件路径',
-                  hintText: '/MisaTV/sync.json',
+                  hintText: '/JuJu/sync.json',
                 ),
               ),
               const SizedBox(height: 8),
@@ -381,7 +381,7 @@ class _SyncPageState extends State<SyncPage> {
             icon: Icons.devices_rounded,
             children: [
               Text(
-                '在播放器里点「流转」，选择同一局域网的另一台 MisaTV，'
+                '在播放器里点「流转」，选择同一局域网的另一台 聚剧，'
                 '就能把正在看的这一集推过去接着播。',
                 style: theme.textTheme.bodySmall?.copyWith(height: 1.6),
               ),

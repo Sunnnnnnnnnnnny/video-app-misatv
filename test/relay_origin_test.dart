@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/relay/relay_origin.dart';
+import 'package:juju/services/relay/relay_origin.dart';
 
 void main() {
   group('normalizeOrigin', () {
