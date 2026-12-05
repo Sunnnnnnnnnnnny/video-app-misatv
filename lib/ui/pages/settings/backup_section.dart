@@ -40,8 +40,7 @@ Widget dataBackupSection(
           _ActionRow(
             icon: Icons.content_cut_rounded,
             title: '导出片头片尾',
-            subtitle:
-                '${app.skipSegments.length} 条记录（JSON，可分享给其他设备）',
+            subtitle: '${app.skipSegments.length} 条记录（JSON，可分享给其他设备）',
             onTap: app.skipSegments.isEmpty
                 ? null
                 : () => state._exportSkipSegments(app),
@@ -109,9 +108,7 @@ Widget dataBackupSection(
           icon: Icons.search_off_rounded,
           title: '清空搜索历史',
           subtitle: '${app.searchHistory.length} 条关键词',
-          onTap: app.searchHistory.isEmpty
-              ? null
-              : app.clearSearchHistory,
+          onTap: app.searchHistory.isEmpty ? null : app.clearSearchHistory,
         ),
         const Divider(height: 24),
         _ActionRow(
@@ -124,26 +121,20 @@ Widget dataBackupSection(
               ? null
               : () async {
                   try {
-                    final exported =
-                        await AppLog.exportLatestLog();
+                    final exported = await AppLog.exportLatestLog();
                     if (exported != null) {
                       if (!context.mounted) return;
                       final msg = exported.isEmpty
                           ? '暂无可导出的日志文件'
                           : '已导出运行日志到：$exported';
                       ScaffoldMessenger.of(context)
-                          .showSnackBar(
-                            SnackBar(content: Text(msg)),
-                          );
+                          .showSnackBar(SnackBar(content: Text(msg)));
                       return;
                     }
                   } catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(
-                        SnackBar(content: Text('导出日志失败：$e')),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('导出日志失败：$e')));
                     }
                     return;
                   }

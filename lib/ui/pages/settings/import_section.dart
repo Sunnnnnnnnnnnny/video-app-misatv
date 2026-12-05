@@ -41,74 +41,42 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
                 children: [
                   if (!kIsWeb) ...[
                     TextButton.icon(
-                      onPressed: () =>
-                          _importLocalJsonFile(context),
-                      icon: const Icon(
-                        Icons.file_open_outlined,
-                        size: 17,
-                      ),
-                      label: Text(
-                        _androidSettingsUi
-                            ? '本地配置目录'
-                            : '本地 JSON',
-                      ),
+                      onPressed: () => _importLocalJsonFile(context),
+                      icon: const Icon(Icons.file_open_outlined, size: 17),
+                      label: Text(_androidSettingsUi ? '本地配置目录' : '本地 JSON'),
                     ),
                     TextButton.icon(
-                      onPressed: () =>
-                          _importLocalPyFiles(context),
-                      icon: const Icon(
-                        Icons.code_rounded,
-                        size: 17,
-                      ),
+                      onPressed: () => _importLocalPyFiles(context),
+                      icon: const Icon(Icons.code_rounded, size: 17),
                       label: const Text('本地 PY（可多选）'),
                     ),
                     TextButton.icon(
-                      onPressed: () =>
-                          _importLocalPackage(context),
-                      icon: const Icon(
-                        Icons.folder_open_rounded,
-                        size: 17,
-                      ),
+                      onPressed: () => _importLocalPackage(context),
+                      icon: const Icon(Icons.folder_open_rounded, size: 17),
                       label: const Text('本地包'),
                     ),
                     TextButton.icon(
-                      onPressed: () => _importLocalPackage(
-                        context,
-                        zip: true,
-                      ),
-                      icon: const Icon(
-                        Icons.archive_outlined,
-                        size: 17,
-                      ),
+                      onPressed: () => _importLocalPackage(context, zip: true),
+                      icon: const Icon(Icons.archive_outlined, size: 17),
                       label: const Text('本地包 ZIP'),
                     ),
                     TextButton.icon(
-                      onPressed: () =>
-                          _showProfileHistory(context, app),
-                      icon: const Icon(
-                        Icons.history_rounded,
-                        size: 17,
-                      ),
-                      label: Text(
-                        '订阅历史（${app.profileHistory.length}）',
-                      ),
+                      onPressed: () => _showProfileHistory(context, app),
+                      icon: const Icon(Icons.history_rounded, size: 17),
+                      label: Text('订阅历史（${app.profileHistory.length}）'),
                     ),
                     TextButton.icon(
                       onPressed: app.vodProfiles.length < 2
                           ? null
                           : () => _exportMerged(context),
-                      icon: const Icon(
-                        Icons.merge_rounded,
-                        size: 17,
-                      ),
+                      icon: const Icon(Icons.merge_rounded, size: 17),
                       label: const Text('合并导出'),
                     ),
                   ],
                 ],
               ),
               const SizedBox(height: 8),
-              for (final profile
-                  in app.standaloneVodProfiles) ...[
+              for (final profile in app.standaloneVodProfiles) ...[
                 _ProfileTile(profile: profile, app: app),
                 const SizedBox(height: 8),
               ],

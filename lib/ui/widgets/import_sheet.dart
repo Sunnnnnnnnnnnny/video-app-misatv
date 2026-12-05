@@ -23,9 +23,8 @@ Future<ImportOutcome?> showImportConfigSheet(BuildContext context) async {
   // 所有入口（首页 / 设置）共用同一条成功提示：以前只有首页自己弹 SnackBar，
   // 从设置里导入时转圈结束什么都不提示，看起来像没导入成功。
   if (outcome == null || !context.mounted) return null;
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(importOutcomeMessage(outcome))));
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(importOutcomeMessage(outcome))));
   return outcome;
 }
 
@@ -401,9 +400,8 @@ class _ImportSheetState extends State<_ImportSheet>
           return;
         }
         if (result.message != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(result.message!)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(result.message!)));
         }
         if (!mounted) return;
         Navigator.of(context).pop(result.outcome);

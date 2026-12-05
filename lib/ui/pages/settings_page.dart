@@ -133,7 +133,6 @@ class SettingsPageState extends State<SettingsPage> {
     );
   }
 
-
   Future<void> _exportSkipSegments(AppState app) async {
     final messenger = ScaffoldMessenger.of(context);
     final path = await FileDialogService.saveText(
