@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/logging/app_log.dart';
+import '../../core/logging/log_redact.dart';
 import '../../core/net/app_http.dart';
 import '../../models/site_config.dart';
 
@@ -32,6 +34,11 @@ class ParseService {
   ParseService(this.http);
   final AppHttp http;
 
+  /// 最近一次解析失败的原因（接口名 + 错误摘要）：解析接口的失败不能
+  /// 静默吞掉，调用方（parse_play）把它拼进给用户看的失败消息里。
+  /// 每次 [resolve] 开始时清空，避免把上一轮的错误带到这一轮。
+  String lastError = '';
+
   static const int _maxJsonParses = 4;
   static const int _maxPageParses = 2;
   static const Duration _jsonTimeout = Duration(seconds: 8);
@@ -42,6 +49,7 @@ class ParseService {
     String target, {
     SniffFn? sniff,
   }) async {
+    lastError = '';
     final url = unwrapRelayUrl(target.trim());
     if (url.isEmpty ||
         !RegExp(r'^https?://', caseSensitive: false).hasMatch(url)) {
@@ -105,8 +113,13 @@ class ParseService {
           via: 'json:${parse.name}',
         );
       }
-    } catch (_) {
-      // GET 失败继续试 POST
+      // 接口回了 200 但没给可用地址：同样记一笔，别让调用方以为没试过。
+      lastError = '解析接口「${parse.name}」未返回可用地址';
+      AppLog.w('parse', '解析接口 ${parse.name} 未返回可用地址 ${redactUrl(url)}');
+    } catch (e) {
+      // GET 失败继续试 POST；失败要记日志，不能静默吞掉。
+      lastError = '解析接口「${parse.name}」GET 失败：$e';
+      AppLog.w('parse', '解析接口 ${parse.name} GET 失败 ${redactUrl(url)}', e);
     }
     try {
       final res = await http.postForm(
@@ -122,8 +135,12 @@ class ParseService {
           via: 'json:${parse.name}',
         );
       }
-    } catch (_) {
-      // 单接口失败不影响其它接口
+      lastError = '解析接口「${parse.name}」未返回可用地址';
+      AppLog.w('parse', '解析接口 ${parse.name} POST 未返回可用地址');
+    } catch (e) {
+      // 单接口失败不影响其它接口，但要记日志 + 留给调用方上屏。
+      lastError = '解析接口「${parse.name}」失败：$e';
+      AppLog.w('parse', '解析接口 ${parse.name} POST 失败', e);
     }
     return null;
   }

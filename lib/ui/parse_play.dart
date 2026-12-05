@@ -65,17 +65,27 @@ Future<PlayResult> resolveParsedPlay(
     target,
     // 蜘蛛返回的 UA / Referer 也要带进嗅探窗口：PandaLive 这类站点用桌面
     // UA 会拿到验证页，必须有源内 UA 才可能出 m3u8。
-    sniff: (url) =>
-        sniffWebMedia(context, url, click: site.click, headers: play.headers),
+    // 嗅探超时 28 秒（与 Kazumi 路径一致）：验证页 / 慢站 15 秒不够，
+    // 用户还可以在嗅探窗口里点「显示网页」手动确认、点「延长」再加 30 秒。
+    sniff: (url) => sniffWebMedia(
+      context,
+      url,
+      click: site.click,
+      timeout: const Duration(seconds: 28),
+      headers: play.headers,
+    ),
   );
   if (hit == null) {
+    // 解析接口的失败原因不能吞掉：拼进给用户看的消息里（接口名 + 错误摘要）。
+    final parseError = app.parseService.lastError;
+    final suffix = parseError.isEmpty ? '' : '（$parseError）';
     return PlayResult(
       url: '',
       flag: play.flag,
       parse: play.parse,
       message: play.message.isNotEmpty
-          ? '${play.message}；解析接口与网页嗅探都没有找到可播放地址'
-          : '解析失败：解析接口与网页嗅探都没有找到可播放地址',
+          ? '${play.message}；解析接口与网页嗅探都没有找到可播放地址$suffix'
+          : '解析失败：解析接口与网页嗅探都没有找到可播放地址$suffix',
     );
   }
   return PlayResult(
