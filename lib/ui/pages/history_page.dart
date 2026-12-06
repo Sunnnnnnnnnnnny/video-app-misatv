@@ -106,7 +106,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                 Text(
                                   '观看历史',
                                   style: theme.textTheme.headlineSmall
-                                      ?.copyWith(fontSize: 26),
+                                      ?.copyWith(fontSize: 24),
                                 ),
                               if (!widget.embedded) const SizedBox(height: 3),
                               Text(

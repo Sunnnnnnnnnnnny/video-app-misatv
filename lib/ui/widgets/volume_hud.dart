@@ -49,7 +49,7 @@ class VolumeHud extends StatelessWidget {
                 '${(volume * 100).round()}%',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),

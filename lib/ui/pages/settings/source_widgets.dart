@@ -645,7 +645,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                 ),
                 minLines: 3,
                 maxLines: 8,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
                 onChanged: (_) => setState(_validateExt),
               ),
               if (_extError != null)
@@ -655,7 +655,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                     _extError!,
                     style: TextStyle(
                       color: theme.colorScheme.error,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                   ),
                 )
@@ -677,7 +677,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                   _error!,
                   style: TextStyle(
                     color: theme.colorScheme.error,
-                    fontSize: 12,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -1241,7 +1241,7 @@ class _KindBadge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9,
+          fontSize: 8,
           fontWeight: FontWeight.w700,
           color: ok ? theme.colorScheme.primary : theme.colorScheme.error,
         ),

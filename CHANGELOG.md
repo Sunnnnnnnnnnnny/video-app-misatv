@@ -2,11 +2,12 @@
 
 ## [3.0.4] — 2026-12-06
 
-点视频不再自动横屏；横屏矮屏下空状态不再溢出。
+点视频不再自动横屏；横屏矮屏下空状态不再溢出；全 App 字体小一号。
 
 - **点视频不再自动横屏（用户 2026-12-06 15:18 反馈）**：原来点视频进播放器就强制横屏 + 隐藏系统栏，还会按视频比例锁方向。改成进播放器保持手机当前方向，不锁方向也不强制沉浸；横屏视频横着播、竖屏视频竖着播，由画面比例决定；手机物理旋转仍可转（方向不锁 = 跟随传感器）。想横屏用播放器里的全屏按钮或方向按钮手动切（竖屏全屏 / 横屏全屏切换保留，退出时仍恢复方向与系统栏）。删掉已死的 `PlayerSettings.autoLandscape`（字段、默认值、序列化、copyWith、设置页「播放时自动横屏」开关）；旧存盘 JSON 里残留这个 key 时解析不崩（手动解析本来就忽略多余 key）。
 - **横屏矮屏下空状态不再溢出（v3.0.3 遗留）**：`EmptyState` 本身解决，所有用法一起受益：可用高度不足 200px 时自动用紧凑样式（小图标 46、小 padding 12），再矮就内部滚动，保证任何高度都不溢出；高度够时观感不变。横屏手机（高约 390px）上搜索页、片库的无数据态不再报溢出。
-- **测试**：新增 `test/player_no_auto_landscape_test.dart`（旧存盘残留 key 解析不崩、toJson 不写 autoLandscape、进播放器不调 setPreferredOrientations、方向按钮手动切横/竖屏）；新增 `test/empty_state_test.dart`（75px 盒子、SliverFillRemaining 剩余 75px、高屏完整样式）。
+- **全 App 字体小一号（用户 2026-12-06 15:21 要求）**：每一档字号往下挪一档，相对层级不变（标题仍大于正文、正文仍大于说明文字）。字阶映射：主题 `headlineLarge 34→28、headlineMedium 28→24、headlineSmall 24→22、titleLarge 22→20、titleMedium 16→14、titleSmall 14→12、bodyLarge 16→14、bodyMedium 14→12、bodySmall 12→11、labelLarge 14→12、labelMedium 12→11、labelSmall 11→10`；Apple token `largeTitleSize 34→28、titleSize 17→16、bodySize 16→14、footnoteSize 13→12、captionSize 12→11`；全仓 66 处显式 `fontSize` 同步下调（34→28、26→24、24→22、22→20、20→18、19→18、18→16、16→14、14→12、13→12、12.5→11、12→11、11.5→10、11→10、10→9、9→8），另有详情页标题三档 22/26/34→20/24/28、播放器角标 13/12→12/11。只动字号：图标大小、间距、布局尺寸、颜色 token（次要文字 #8E8E93、强调蓝 #007AFF）一律不动。用户可调的默认值也跟降一档：弹幕字号默认 24→22（滑杆 12–40 不变）、播放器角标字号默认 14→12；已存的旧设置值不受影响（下次打开设置改回默认才会变）。
+- **测试**：新增 `test/player_no_auto_landscape_test.dart`（旧存盘残留 key 解析不崩、toJson 不写 autoLandscape、进播放器不调 setPreferredOrientations、方向按钮手动切横/竖屏）；新增 `test/empty_state_test.dart`（75px 盒子、SliverFillRemaining 剩余 75px、高屏完整样式）；`test/apple_tokens_test.dart` 与 `test/danmaku_test.dart` 的字号默认值断言同步改成新值（28/16/14/12/11、弹幕 22）。
 
 ## [3.0.3] — 2026-12-06
 

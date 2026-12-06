@@ -239,7 +239,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 12,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                         color: active ? theme.colorScheme.primary : null,
                       ),
@@ -248,7 +248,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
                   Text(
                     unsupported ? '暂不支持搜索' : (empty ? '暂无内容' : '可用'),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       // 警告文字用深橙（浅色 #A85400，过 4.5:1），
                       // 圆点保持亮橙（装饰性）；次要文字与强调蓝保持苹果原值。
                       color: unsupported

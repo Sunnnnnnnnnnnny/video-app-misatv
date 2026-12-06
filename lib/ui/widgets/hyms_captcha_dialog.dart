@@ -464,7 +464,7 @@ class _HymsCaptchaDialogState extends State<_HymsCaptchaDialog> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '按住滑块拖动，直到图片完全拼合；失败时点右上角刷新图标换一张再试。',
-                    style: TextStyle(fontSize: 12, color: Colors.white54),
+                    style: TextStyle(fontSize: 11, color: Colors.white54),
                   ),
                 ),
               ),

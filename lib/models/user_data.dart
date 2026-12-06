@@ -379,7 +379,7 @@ class PlayerSettings {
     this.historyLimit = 200,
     this.overlayMetrics = kDefaultPlayerOverlayMetrics,
     this.liveOverlayMetrics = kDefaultLivePlayerOverlayMetrics,
-    this.overlayFontSize = 14,
+    this.overlayFontSize = 12,
     this.overlayVisible = false,
     this.volume = 1.0,
     this.m3u8Purify = false,
@@ -628,7 +628,7 @@ class PlayerSettings {
               .where((e) => kLivePlayerOverlayMetrics.any((m) => m.id == e))
               .toList() ??
           kDefaultLivePlayerOverlayMetrics,
-      overlayFontSize: (j['overlayFontSize'] as num?)?.toDouble() ?? 14,
+      overlayFontSize: (j['overlayFontSize'] as num?)?.toDouble() ?? 12,
       overlayVisible: (j['overlayVisible'] as bool?) ?? false,
       volume: ((j['volume'] as num?)?.toDouble() ?? 1.0)
           .clamp(0.0, 1.0)

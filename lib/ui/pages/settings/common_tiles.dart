@@ -143,7 +143,7 @@ class _DriveAccountRow extends StatelessWidget {
       void Function() onTap, {
       bool primary = false,
     }) {
-      final text = Text(label, style: const TextStyle(fontSize: 12));
+      final text = Text(label, style: const TextStyle(fontSize: 11));
       return Tooltip(
         message: tip,
         child: primary
@@ -310,7 +310,7 @@ class _ThemeModeTabs extends StatelessWidget {
                             overflow: TextOverflow.fade,
                             softWrap: false,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 10,
                               fontWeight: value == item.$1
                                   ? FontWeight.w800
                                   : FontWeight.w500,

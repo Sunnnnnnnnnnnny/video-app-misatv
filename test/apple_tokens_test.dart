@@ -58,12 +58,12 @@ void main() {
       expect(AppleTokens.radiusSheet, 20);
     });
 
-    test('字号层级：大标题 34 > 标题 17 > 正文 16 > 脚注 13 > 备注 12', () {
-      expect(AppleTokens.largeTitleSize, 34);
-      expect(AppleTokens.titleSize, 17);
-      expect(AppleTokens.bodySize, 16);
-      expect(AppleTokens.footnoteSize, 13);
-      expect(AppleTokens.captionSize, 12);
+    test('字号层级：大标题 28 > 标题 16 > 正文 14 > 脚注 12 > 备注 11', () {
+      expect(AppleTokens.largeTitleSize, 28);
+      expect(AppleTokens.titleSize, 16);
+      expect(AppleTokens.bodySize, 14);
+      expect(AppleTokens.footnoteSize, 12);
+      expect(AppleTokens.captionSize, 11);
     });
   });
 }

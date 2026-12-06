@@ -361,7 +361,7 @@ C@http://c.test:8080/x?y=1
       final s = DanmakuSettings.defaults();
       expect(s.enabled, isFalse);
       expect(s.regionRatio, 1);
-      expect(s.fontSize, 24);
+      expect(s.fontSize, 22);
       expect(s.opacity, 0.85);
       expect(s.density, 1);
       expect(s.speed, 110);

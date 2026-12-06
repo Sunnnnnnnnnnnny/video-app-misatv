@@ -179,7 +179,7 @@ class _Sidebar extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(10, 2, 10, 18),
             child: Text(
               '聚剧',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
           for (var i = 0; i < _AppShellState._items.length; i++)
@@ -248,7 +248,7 @@ class _SidebarItem extends StatelessWidget {
               Text(
                 item.label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -355,7 +355,7 @@ class _NavButton extends StatelessWidget {
             style: TextStyle(
               fontFamily: AppTheme.bodyFontFamily,
               fontFamilyFallback: AppTheme.bodyFontFamilyFallback,
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: color,
             ),

@@ -202,7 +202,7 @@ void main() {
     final title = find.text('测试标题');
     expect(title, findsOneWidget);
     // 大标题必须走主题 token，不写死字号 / 粗细（应用里 AppTheme 把
-    // headlineLarge 定成 34pt 加粗，组件直接用它）。
+    // headlineLarge 定成 28pt 加粗，组件直接用它）。
     final context = tester.element(find.byType(PageTitleBar));
     expect(
       tester.widget<Text>(title).style,

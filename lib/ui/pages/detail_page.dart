@@ -1560,7 +1560,7 @@ class _DetailHeader extends StatelessWidget {
         maxLines: 2,
         textAlign: narrow && !mobileLayout ? TextAlign.center : TextAlign.left,
         style: theme.textTheme.headlineMedium?.copyWith(
-          fontSize: mobileLayout ? 22 : (narrow ? 26 : 34),
+          fontSize: mobileLayout ? 20 : (narrow ? 24 : 28),
         ),
       ),
       const SizedBox(height: 12),
@@ -1763,14 +1763,14 @@ class _HeaderIntro extends StatelessWidget {
           height: 1.5,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
         ) ??
-        const TextStyle(fontSize: 12, height: 1.5);
+        const TextStyle(fontSize: 11, height: 1.5);
     return LayoutBuilder(
       builder: (context, constraints) {
         const linkHeight = 26.0;
         final available = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : 120.0;
-        final lineHeight = (style.fontSize ?? 12) * (style.height ?? 1.5);
+        final lineHeight = (style.fontSize ?? 11) * (style.height ?? 1.5);
         final maxLines = ((available - linkHeight) / lineHeight)
             .floor()
             .clamp(1, 12)
@@ -1813,7 +1813,7 @@ class _HeaderIntro extends StatelessWidget {
                       fromDouban ? '展开 · 豆瓣简介' : '展开',
                       style: TextStyle(
                         color: AppTheme.accentForeground(theme.colorScheme),
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1849,7 +1849,7 @@ class _MetaPill extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           color: color,
         ),
@@ -1904,7 +1904,7 @@ class _EpisodeGridState extends State<_EpisodeGrid> {
   Widget build(BuildContext context) {
     final episodes = widget.episodes;
     if (episodes.isEmpty) {
-      return const Text('暂无选集', style: TextStyle(fontSize: 13));
+      return const Text('暂无选集', style: TextStyle(fontSize: 12));
     }
     final start = _page * _pageSize;
     final end = (start + _pageSize) > episodes.length
@@ -2043,7 +2043,7 @@ class _CastCardState extends State<_CastCard> {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
+                        fontSize: 9,
                         height: 1.1,
                         color: theme.colorScheme.onSurface.withValues(
                           alpha: 0.58,
@@ -2161,7 +2161,7 @@ class _EpisodeTileState extends State<_EpisodeTile> {
             textAlign: TextAlign.center,
             externalHover: _hover,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
               color: labelColor,
             ),
@@ -2199,7 +2199,7 @@ class _RangeChip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: selected
                   ? AppTheme.accentForeground(theme.colorScheme)
@@ -2401,7 +2401,7 @@ class _TextTab extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
             color: selected
                 ? AppTheme.accentForeground(theme.colorScheme)

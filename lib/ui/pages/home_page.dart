@@ -1102,7 +1102,7 @@ class _HeaderState extends State<_Header> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 20,
+                                fontSize: 18,
                                 height: 1.3,
                               ),
                             ),
@@ -1267,7 +1267,7 @@ class _PageBar extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
     );
     final totalLabel = pageCount > 0 ? '$pageCount' : '?';
     return Wrap(
@@ -1352,7 +1352,7 @@ class _PageBar extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             textStyle: const TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1392,7 +1392,7 @@ class _Chip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: selected
                   ? color

@@ -1626,7 +1626,7 @@ class SettingsPageState extends State<SettingsPage> {
                                         '聚剧',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
-                                          fontSize: 16,
+                                          fontSize: 14,
                                         ),
                                       ),
                                       Text(
@@ -1832,7 +1832,7 @@ class _SettingsPager extends StatelessWidget {
                         Text(
                           page.$3,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: index == page.$1
                                 ? theme.colorScheme.onSurface

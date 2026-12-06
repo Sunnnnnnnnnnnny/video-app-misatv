@@ -756,7 +756,7 @@ class _SearchPageState extends State<SearchPage> {
                                         Icons.close_rounded,
                                         size: 16,
                                       ),
-                                      labelStyle: const TextStyle(fontSize: 12),
+                                      labelStyle: const TextStyle(fontSize: 11),
                                     ),
                                   ],
                                 ),
@@ -799,7 +799,7 @@ class _SearchPageState extends State<SearchPage> {
                                       child: Text(
                                         '清空',
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 10,
                                           color: theme.colorScheme.primary,
                                         ),
                                       ),
@@ -821,7 +821,7 @@ class _SearchPageState extends State<SearchPage> {
                                             .withValues(alpha: 0.1),
                                         side: BorderSide.none,
                                         labelStyle: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: theme.colorScheme.primary,
                                         ),
@@ -1162,7 +1162,7 @@ class _SourceChip extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 11,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected
                     ? accent

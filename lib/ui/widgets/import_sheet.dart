@@ -555,7 +555,7 @@ class _ImportSheetState extends State<_ImportSheet>
                                         child: Text(
                                           '导入时会按订阅地址解析 ./ 与 ../ 相对资源路径；配置仅保存在本机。',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: 11,
                                             height: 1.5,
                                           ),
                                         ),
@@ -571,7 +571,7 @@ class _ImportSheetState extends State<_ImportSheet>
                               maxLines: 10,
                               style: const TextStyle(
                                 fontFamily: 'monospace',
-                                fontSize: 12,
+                                fontSize: 11,
                               ),
                               decoration: const InputDecoration(
                                 hintText: '在此粘贴 TVBox 配置 JSON',
@@ -647,7 +647,7 @@ class _ImportSheetState extends State<_ImportSheet>
                             _error!,
                             style: TextStyle(
                               color: theme.colorScheme.onErrorContainer,
-                              fontSize: 12,
+                              fontSize: 11,
                             ),
                           ),
                         ),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// 标题栏本身不滚动：调用方把它放在滚动区外面（Column 上方固定 +
 /// 下方 Expanded 滚动区）。视觉与原来写在各页里的标题完全一致：
-/// 大标题用 `theme.textTheme.headlineLarge`（34pt 加粗，见
+/// 大标题用 `theme.textTheme.headlineLarge`（28pt 加粗，见
 /// [AppTheme]），字号 / 粗细 / 颜色 / 左右边距都不变。
 ///
 /// 左右边距各页现状不同（窄屏 18 / 宽屏 28，设置页 Android 14），

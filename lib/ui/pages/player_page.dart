@@ -2174,7 +2174,7 @@ class _PlayerPageState extends State<PlayerPage>
                       '${_fmt(target)} / ${_fmt(_duration)}',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
@@ -2186,7 +2186,7 @@ class _PlayerPageState extends State<PlayerPage>
                   '${diff.isNegative ? '-' : '+'}${_fmt(diff.abs())}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -2348,7 +2348,7 @@ class _PlayerPageState extends State<PlayerPage>
                     '${(value * 100).round()}%',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2697,7 +2697,7 @@ class _PlayerPageState extends State<PlayerPage>
           message,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 13,
+            fontSize: 12,
             height: 1.4,
           ),
         ),
@@ -3426,14 +3426,14 @@ class _PlayerPageState extends State<PlayerPage>
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: 16,
+                          fontSize: 14,
                         ),
                       ),
                       HoverMarqueeText(
                         '${_live ? '直播' : (_episodeName.isEmpty ? '正片' : _episodeName)} · ${_site.displayName} · $_flag',
                         style: const TextStyle(
                           color: Colors.white70,
-                          fontSize: 12,
+                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -3538,7 +3538,7 @@ class _PlayerPageState extends State<PlayerPage>
             '直播',
             style: TextStyle(
               color: Colors.white70,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -3547,7 +3547,7 @@ class _PlayerPageState extends State<PlayerPage>
             '实时',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.38),
-              fontSize: 11,
+              fontSize: 10,
             ),
           ),
         ],
@@ -3644,7 +3644,7 @@ class _PlayerPageState extends State<PlayerPage>
                       _fmt(_position),
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                     Expanded(
@@ -3722,7 +3722,7 @@ class _PlayerPageState extends State<PlayerPage>
                       _fmt(_duration),
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -3939,7 +3939,7 @@ class _PlayerPageState extends State<PlayerPage>
                                             'MPV',
                                             style: TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12,
+                                              fontSize: 11,
                                             ),
                                           ),
                                   ),
@@ -3956,7 +3956,7 @@ class _PlayerPageState extends State<PlayerPage>
                                           '${_rate.toStringAsFixed(_rate % 1 == 0 ? 0 : 2)}x',
                                           style: const TextStyle(
                                             color: Colors.white70,
-                                            fontSize: 12,
+                                            fontSize: 11,
                                           ),
                                         ),
                                 ),
@@ -3975,7 +3975,7 @@ class _PlayerPageState extends State<PlayerPage>
                                             '流转',
                                             style: TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12,
+                                              fontSize: 11,
                                             ),
                                           ),
                                   ),
@@ -4088,7 +4088,7 @@ class _PlayerPageState extends State<PlayerPage>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: color,
-                    fontSize: largeTargets ? 13 : 12,
+                    fontSize: largeTargets ? 12 : 11,
                   ),
                 ),
               ),
@@ -4225,7 +4225,7 @@ class _PlayerPageState extends State<PlayerPage>
                               child: HoverMarqueeText(
                                 episodes[index].name,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: active
                                       ? FontWeight.w800
                                       : FontWeight.w500,
@@ -4276,7 +4276,7 @@ class _PlayerPageState extends State<PlayerPage>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
           ),
         ),
