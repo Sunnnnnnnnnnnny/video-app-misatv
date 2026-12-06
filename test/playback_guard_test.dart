@@ -126,7 +126,7 @@ void main() {
       expect(health.ok, isTrue);
     });
 
-    test('JS 蜘蛛空主页且 ext 未配置 → needs-ext（可修复）', () {
+    test('JS 蜘蛛空主页且 ext 未配置 → needs-ext', () {
       final health = SourceHealth.fromHome(
         _site(api: 'https://example.com/spider.js'),
         const CmsResult(),
@@ -137,7 +137,7 @@ void main() {
 
     test('JAR 蜘蛛空主页且 ext 为空 → empty（不是 needs-ext）', () {
       // JAR 蜘蛛的 ext 本来就是空的（网址在 jar 包的蜘蛛代码里），空首页
-      // 是蜘蛛或目标站坏了，不是缺配置；不要挂「可修复」。
+      // 是蜘蛛或目标站坏了，不是缺配置；判 empty 不是 needs-ext。
       final health = SourceHealth.fromHome(_site(), const CmsResult());
       expect(health.status, 'empty');
       expect(health.needsExt, isFalse);

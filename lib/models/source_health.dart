@@ -2,21 +2,20 @@ import '../core/logging/log_redact.dart';
 import 'site_config.dart';
 import 'vod.dart';
 
-/// 站点健康标签（多标签制，任务 17/18）：一个站符合几个挂几个，不是单选。
+/// 站点健康标签（多标签制，任务 17；任务 21 拿掉「可修复」，只留三个）：
+/// 一个站符合几个挂几个，不是单选。
 ///
 /// - 健康：最近一次探测 ok（ok-content / ok-classes）；
 /// - 异常：最近一次探测不 ok（error / empty / needs-ext）；
-/// - 冷却中：熔断器正在冷却（叠加维度：可与健康或异常同时挂）；
-/// - 可修复：只有 needs-ext（站没坏、缺 ext 配置；任务 19 起只判 JS 蜘蛛）。
-/// 健康与异常互斥；最多同时挂三个（异常 + 冷却中 + 可修复）。
+/// - 冷却中：熔断器正在冷却（叠加维度：可与健康或异常同时挂）。
+/// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
 /// 没探过、也没冷却的站不挂标签。
 /// 标签由 [AppState.siteHealthTags] 统一算（最新探测结果 + 熔断器记录），
 /// 审计列表、设置页站点行、搜索页选择器都用它，不要各写一套。
 enum SiteHealthTag {
   healthy('健康'),
   abnormal('异常'),
-  cooling('冷却中'),
-  fixable('可修复');
+  cooling('冷却中');
 
   const SiteHealthTag(this.label);
 
@@ -92,7 +91,7 @@ class SourceHealth {
       );
     }
     // needs-ext 只判 JS 蜘蛛：JAR / PY 蜘蛛的 ext 本来就是空的，空首页是
-    // 蜘蛛或目标站坏了，不是缺配置（判 empty，不可修复）。
+    // 蜘蛛或目标站坏了，不是缺配置（判 empty，不是 needs-ext）。
     //
     // 为什么导入时不直接把 ext 补上（2026-12-06 实测 ccdyd 0821.json：
     // 80 个站、71 个 type-3；ext 为空的 16 个站全是 JAR 蜘蛛，api 是
@@ -100,7 +99,7 @@ class SourceHealth {
     // 路径）：源文件里根本没有要填的 siteUrl——JAR 蜘蛛的网址写在 jar 包
     // 的蜘蛛代码里，JS 蜘蛛的 ext 是规则文件路径，都不是网址。App 在导入
     // 时无法凭空补出正确的 siteUrl，瞎填只会把蜘蛛指到错的站，比不填
-    // 更坏。所以只在真正缺 ext 的 JS 通用蜘蛛上判 needs-ext（可修复），
+    // 更坏。所以只在真正缺 ext 的 JS 通用蜘蛛上判 needs-ext，
     // 其余空首页一律 empty。
     if (site.isJsSpider && site.ext.trim().isEmpty) {
       return SourceHealth(

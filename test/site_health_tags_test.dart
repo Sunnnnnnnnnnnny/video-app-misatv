@@ -116,7 +116,7 @@ const _emptySite = SourceBean(
   api: 'https://empty.example/api.php',
 );
 
-/// 任务 15/16/17/18 的健康层：多标签（健康 / 异常 / 冷却中 / 可修复）由
+/// 任务 15/16/17 的健康层：多标签（健康 / 异常 / 冷却中）由
 /// AppState.siteHealthTags 统一算（最新探测结果 + 熔断器记录）；片库健康
 /// 口径（可用且未冷却、未被标记失败）由 isSiteHealthyForLibrary 统一算；
 /// 用户切站后的单站审计由 probeSiteAfterUserSwitch 统一走。
@@ -201,7 +201,15 @@ void main() {
     });
   });
 
-  test('可修复只给真正的 needs-ext（JS 蜘蛛）；JAR 蜘蛛空首页不挂', () async {
+  test('「可修复」标签不存在：只剩健康 / 异常 / 冷却中三个', () {
+    expect(SiteHealthTag.values.map((t) => t.label).toList(), [
+      '健康',
+      '异常',
+      '冷却中',
+    ]);
+  });
+
+  test('needs-ext（JS 蜘蛛）只挂异常；JAR 蜘蛛空首页同样只挂异常', () async {
     final calls = <String, int>{};
     final app = await _newApp({}, calls);
     const jsSite = SourceBean(
@@ -219,10 +227,7 @@ void main() {
     await _setProfile(app, [jsSite, jarSite]);
 
     app.cacheHomeProbe(SourceHealth.fromHome(jsSite, const CmsResult()));
-    expect(app.siteHealthTags(jsSite), {
-      SiteHealthTag.abnormal,
-      SiteHealthTag.fixable,
-    });
+    expect(app.siteHealthTags(jsSite), {SiteHealthTag.abnormal});
 
     app.cacheHomeProbe(SourceHealth.fromHome(jarSite, const CmsResult()));
     expect(app.siteHealthTags(jarSite), {SiteHealthTag.abnormal});

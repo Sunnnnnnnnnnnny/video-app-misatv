@@ -715,11 +715,11 @@ class AppState extends ChangeNotifier {
   /// 该站最近一次探测结果（没探过返回 null）。
   SourceHealth? latestProbeOf(String siteKey) => _latestProbe[siteKey];
 
-  /// 该站的全部健康标签（多标签制，任务 17/18）。
+  /// 该站的全部健康标签（多标签制，任务 17；任务 21 只留三个标签）。
   ///
   /// 健康 / 异常来自最近一次探测（没探过就不挂）；冷却中来自熔断器记录
-  /// （叠加维度，可与健康或异常同时挂）；可修复只给 needs-ext。
-  /// 健康与异常互斥；最多同时挂三个（异常 + 冷却中 + 可修复）。
+  /// （叠加维度，可与健康或异常同时挂）。
+  /// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
   Set<SiteHealthTag> siteHealthTags(SourceBean site) {
     final tags = <SiteHealthTag>{};
     final latest = _latestProbe[site.key];
@@ -729,7 +729,6 @@ class AppState extends ChangeNotifier {
       } else {
         tags.add(SiteHealthTag.abnormal);
       }
-      if (latest.needsExt) tags.add(SiteHealthTag.fixable);
     }
     final record = searchService.breaker.recordOf(
       SearchService.healthKeyOf(site),
