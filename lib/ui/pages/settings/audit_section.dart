@@ -47,7 +47,7 @@ class _AuditSectionState extends State<AuditSection> {
             ? '${app.auditDone}/${app.auditTotal}'
             : app.auditResults.isEmpty
             ? '${app.usableSites.length} 个可用源'
-            : '${app.auditResults.where((e) => !e.ok).length} 个异常',
+            : '${app.auditResults.where((e) => !e.ok && !e.skipped).length} 个异常',
         style: theme.textTheme.labelSmall,
       ),
       summary: Text(
@@ -242,11 +242,17 @@ class _AuditSectionState extends State<AuditSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    health.ok
+                    // 未探测（JAR 站跳过）不是「坏了」：中性图标 + 次要文字色，
+                    // 别用红叉；健康打勾、异常红叉不变。
+                    health.skipped
+                        ? Icons.remove_circle_outline_rounded
+                        : health.ok
                         ? Icons.check_circle_outline_rounded
                         : Icons.error_outline_rounded,
                     size: 18,
-                    color: health.ok
+                    color: health.skipped
+                        ? theme.colorScheme.onSurface.withValues(alpha: 0.45)
+                        : health.ok
                         ? theme.colorScheme.primary
                         : theme.colorScheme.error,
                   ),

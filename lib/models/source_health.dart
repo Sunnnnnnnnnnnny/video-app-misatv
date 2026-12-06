@@ -30,7 +30,9 @@ enum SiteHealthTag {
 /// - `ok-classes`：主页没有条目，但有分类可点；
 /// - `needs-ext`：蜘蛛主页为空且 ext 未配置（补 ext 后可能可用）；
 /// - `empty`：请求成功但既无条目也无分类；
-/// - `error`：请求或蜘蛛执行抛错。
+/// - `error`：请求或蜘蛛执行抛错；
+/// - `skipped`：本次审计没探测（v3.0.5：JAR 蜘蛛站批量审计不主动探测，
+///   见 [AppState.auditSources]；不是「坏了」，只是没探）。
 class SourceHealth {
   const SourceHealth({
     required this.key,
@@ -54,6 +56,10 @@ class SourceHealth {
 
   bool get ok => status == 'ok-content' || status == 'ok-classes';
   bool get needsExt => status == 'needs-ext';
+
+  /// 本次审计没探测（JAR 蜘蛛站批量审计跳过）。不是「坏了」：不挂健康/
+  /// 异常标签，不写熔断器，不影响片库健康口径。
+  bool get skipped => status == 'skipped';
 
   SourceHealth withElapsed(int ms) => SourceHealth(
     key: key,
@@ -120,6 +126,13 @@ class SourceHealth {
     );
   }
 
+  factory SourceHealth.skipped(SourceBean site, String message) => SourceHealth(
+    key: site.key,
+    name: site.displayName,
+    status: 'skipped',
+    message: message,
+  );
+
   factory SourceHealth.failure(SourceBean site, Object error) {
     final raw = error is SourceException ? error.message : '$error';
     // 审计报告会导出给用户 / 贴到反馈里：先把 URL 里的凭据遮掉。
@@ -136,6 +149,7 @@ class SourceHealth {
     'ok-content' => '有内容',
     'ok-classes' => '有分类',
     'needs-ext' => '需补 ext',
+    'skipped' => '未探测',
     _ => '不可用',
   };
 }

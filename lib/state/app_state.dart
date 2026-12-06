@@ -888,6 +888,20 @@ class AppState extends ChangeNotifier {
   /// 批量源审计：并发 4 个 `probeSite`，结果按站点顺序流式回填。
   ///
   /// 与单源「体检」共用同一条调用链，所以成功 / 失败也会同步到健康度。
+  ///
+  /// JAR 蜘蛛站不主动探测（v3.0.5，用户 2026-12-06 22:10 反馈「点源审
+  /// 计之后就会闪退」）：安卓上 JAR 蜘蛛跑在进程内 ART 里（DexClassLoader
+  /// 直接加载 DEX + `System.load` 壳内 `.so`，见
+  /// `jar_spider_android.dart` / `SpiderHostPlugin.kt`），加固壳的原生
+  /// 代码一旦崩溃（SIGSEGV）会直接杀掉整个应用进程，Dart try/catch 拦
+  /// 不住（任务 7 的云盘配置项闪退就是同一机制，只是那条是详情页路径）。
+  /// 平时只看当前站时只碰一个蜘蛛，撞上的概率低；批量审计会把当前订阅
+  /// 里所有没浏览过的 JAR 站都跑一遍（老刘备旧数据 197 个站里大半是 JAR
+  /// 蜘蛛），还 4 个并发，撞上坏壳的概率大得多。串行探也防不住——单个坏
+  /// 壳自己就能把进程拖崩。所以 JAR 站只按已有健康度出结果（见
+  /// [_jarAuditResult]），不发新探测、不写熔断器、不记最新探测：没探过
+  /// 的站不挂健康 / 异常标签，片库健康口径不受影响，浏览该站时仍会正常
+  /// 探测。CMS / JS / PY / Kazumi 站照常探测。
   bool auditingSources = false;
   int auditDone = 0;
   int auditTotal = 0;
@@ -903,12 +917,27 @@ class AppState extends ChangeNotifier {
     auditResults = const [];
     notifyListeners();
     final results = List<SourceHealth?>.filled(sites.length, null);
+    // JAR 站先按已有健康度出结果，不发探测（见上）；其余站照常并发探测。
+    // 结果按站点顺序回填，JAR 站的位置不变。
+    for (var i = 0; i < sites.length; i++) {
+      if (sites[i].isJarSpider) {
+        results[i] = _jarAuditResult(sites[i]);
+        auditDone++;
+      }
+    }
+    auditResults = [for (final item in results) ?item];
+    notifyListeners();
+    final probeTargets = <(int, SourceBean)>[
+      for (var i = 0; i < sites.length; i++)
+        if (!sites[i].isJarSpider) (i, sites[i]),
+    ];
     var next = 0;
     Future<void> worker() async {
       while (true) {
         final index = next++;
-        if (index >= sites.length) return;
-        results[index] = await probeSite(sites[index]);
+        if (index >= probeTargets.length) return;
+        final (resultIndex, site) = probeTargets[index];
+        results[resultIndex] = await probeSite(site);
         auditDone++;
         auditResults = [for (final item in results) ?item];
         notifyListeners();
@@ -916,11 +945,20 @@ class AppState extends ChangeNotifier {
     }
 
     await Future.wait([
-      for (var i = 0; i < 4 && i < sites.length; i++) worker(),
+      for (var i = 0; i < 4 && i < probeTargets.length; i++) worker(),
     ]);
     auditResults = [for (final item in results) ?item];
     auditingSources = false;
     notifyListeners();
+  }
+
+  /// 审计里 JAR 站的结果（不发探测）：有最近一次探测结果就沿用它
+  /// （标签 / 片库口径都读它，这里不改写）；没探过就标「未探测」，
+  /// 不写熔断器、不记最新探测——不挂标签，不影响片库。
+  SourceHealth _jarAuditResult(SourceBean site) {
+    final latest = _latestProbe[site.key];
+    if (latest != null) return latest;
+    return SourceHealth.skipped(site, 'JAR 蜘蛛站：批量审计不主动探测（避免闪退）；浏览该站时会自动探测');
   }
 
   String auditReportText() {
@@ -949,7 +987,11 @@ class AppState extends ChangeNotifier {
           ? ''
           : ' · 标签：${tags.map((t) => t.label).join(' / ')}';
       buffer.writeln(
-        '${health.ok ? 'OK' : 'FAIL'}\t${health.name}\t${health.statusLabel}\t'
+        '${health.skipped
+            ? 'SKIP'
+            : health.ok
+            ? 'OK'
+            : 'FAIL'}\t${health.name}\t${health.statusLabel}\t'
         '${health.elapsedMs}ms\t${health.message}$tagText',
       );
     }
