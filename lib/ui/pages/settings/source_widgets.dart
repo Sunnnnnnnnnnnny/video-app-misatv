@@ -210,6 +210,23 @@ class _SiteListState extends State<_SiteList> {
                                 content: Text('已切换到 ${site.displayName}'),
                               ),
                             );
+                            // 用户主动切站：对新选中的站做一次单站审计（异步，
+                            // 不阻塞切换；不放进 setActiveSite——自动跳转、
+                            // 首次加载、恢复选中这些程序切换不要重复触发）。
+                            // 探出来不健康时按片库规则跳到下一个健康站，并
+                            // 明确提示，不要悄悄跳。
+                            final (:health, :jumpedTo) = await app
+                                .probeSiteAfterUserSwitch(site);
+                            if (!context.mounted) return;
+                            if (jumpedTo != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '「${site.displayName}」${health.message}，已切换到「${jumpedTo.displayName}」',
+                                  ),
+                                ),
+                              );
+                            }
                           }
                         : site.isJarSpider
                         ? () => ScaffoldMessenger.of(context).showSnackBar(
