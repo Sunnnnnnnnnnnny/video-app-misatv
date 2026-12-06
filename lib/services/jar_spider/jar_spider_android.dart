@@ -562,7 +562,7 @@ class JarSpiderAndroidService extends JarSpiderService {
       try {
         return await _invoke(site, 'homeContent', const []);
       } on SourceException catch (_) {
-        throw SourceException('首页接口返回空内容（源站超时或被限流），请稍后重试或切换站点');
+        throw SourceException('首页接口返回空内容（源站超时或被限流），请稍后重试，或从上方选择器切换站点');
       }
     }
   }

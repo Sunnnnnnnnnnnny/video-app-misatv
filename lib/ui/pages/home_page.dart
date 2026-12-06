@@ -18,7 +18,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/source_picker.dart';
 
 /// 只有明确标记为豆瓣/推荐型的源才用全源搜索代替详情页。
 ///
@@ -175,7 +174,7 @@ class _HomePageState extends State<HomePage> {
     if (site.isJarSpider) {
       return '「${site.displayName}」首次加载超时：正在后台转换 / 解包 JAR 蜘蛛，可能需要几分钟；稍后点重试即可';
     }
-    return '「${site.displayName}」加载超时（${_loadTimeout(site).inSeconds} 秒），请检查网络或切换站点后重试';
+    return '「${site.displayName}」加载超时（${_loadTimeout(site).inSeconds} 秒），请检查网络，或从上方选择器切换站点后重试';
   }
 
   /// 内容过滤开启时，把命中屏蔽词的条目从浏览列表里剔除。
@@ -732,7 +731,6 @@ class _HomePageState extends State<HomePage> {
                             siteName: site.displayName,
                             jarSource: site.isJarSpider,
                             slow: _slowLoading,
-                            onPickSource: () => showSourcePicker(context),
                           ),
                         ),
                       ),
@@ -749,22 +747,10 @@ class _HomePageState extends State<HomePage> {
                           icon: Icons.cloud_off_rounded,
                           title: '加载失败',
                           message: _error,
-                          action: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: _retry,
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('重试'),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => showSourcePicker(context),
-                                icon: const Icon(Icons.dns_rounded),
-                                label: const Text('切换站点'),
-                              ),
-                            ],
+                          action: FilledButton.tonalIcon(
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('重试'),
                           ),
                         ),
                       )
@@ -1487,13 +1473,11 @@ class _LoadingBanner extends StatelessWidget {
     required this.siteName,
     required this.jarSource,
     required this.slow,
-    required this.onPickSource,
   });
 
   final String siteName;
   final bool jarSource;
   final bool slow;
-  final VoidCallback onPickSource;
 
   @override
   Widget build(BuildContext context) {
@@ -1529,15 +1513,13 @@ class _LoadingBanner extends StatelessWidget {
                     child: Text(
                       jarSource
                           ? '首次使用该 JAR / 加固壳源会自动转换和解包，可能需要几分钟；也可以先切换其他站点。'
-                          : '网络较慢或站点无响应，请稍候或切换站点。',
+                          : '网络较慢或站点无响应，请稍候，或从上方选择器切换站点。',
                       style: hint,
                     ),
                   ),
               ],
             ),
           ),
-          if (slow)
-            TextButton(onPressed: onPickSource, child: const Text('切换站点')),
         ],
       ),
     );
@@ -1587,14 +1569,10 @@ class _UnsupportedSourceView extends StatelessWidget {
       child: EmptyState(
         icon: Icons.extension_off_rounded,
         title: '当前站点暂不支持',
+        // 切换站点统一从顶部手风琴走：这里只给指引，不再放切换按钮。
         message: site == null
-            ? '这份配置里没有轻量内核可用的 CMS 源'
-            : '${site!.displayName}：${site!.unsupportedReason}',
-        action: FilledButton.tonalIcon(
-          onPressed: () => showSourcePicker(context),
-          icon: const Icon(Icons.swap_horiz_rounded),
-          label: const Text('切换站点'),
-        ),
+            ? '这份配置里没有轻量内核可用的 CMS 源，请从上方选择器切换到其他源。'
+            : '${site!.displayName}：${site!.unsupportedReason}，请从上方选择器切换到其他站点。',
       ),
     );
   }
