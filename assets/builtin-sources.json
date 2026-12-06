@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "updated_at": "2026-12-06",
   "app": "聚剧",
   "note": "只含剧集/电影/综艺点播源，无任何直播源。",
@@ -22,16 +22,6 @@
       "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0827.json",
       "priority": 2,
       "note": "jar 包与配置来源于 FongMi",
-      "repo": "https://github.com/ccdyd/CatVod"
-    },
-    {
-      "id": "ccdyd-catvod-0707",
-      "name": "ccdyd CatVod 0707",
-      "category": "vod",
-      "type": "tvbox-json",
-      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0707.json",
-      "priority": 1,
-      "note": "分支 main 未逐个验证；导入失败时自动跳过并记日志",
       "repo": "https://github.com/ccdyd/CatVod"
     },
     {

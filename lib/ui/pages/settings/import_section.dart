@@ -1,13 +1,44 @@
 part of '../settings_page.dart';
 
+/// 设置页最上面的「导入」分组：导入入口的唯一位置，一眼可见。
+///
+/// v3.0.1（2026-12-06）：用户装完 v3.0.0 半天找不到导入入口，页面一直
+/// 显示「暂无内容」——原来入口埋在「订阅与站点」分组里。改成设置页内容分页
+/// 的第一组、单独成组、默认展开；标题行右侧显示导入状态。
+/// 仍遵守：导入入口只能有一个，就是设置里；片库 / 搜索页不加导入按钮，
+/// 不要弹窗引导。
+///
+/// 状态口径：顶级订阅数 = 独立订阅 + 多仓分组数（一个多仓只算一个源）；
+/// 0 条显示「未导入」，否则「已导入 N 个源」。
+/// AppScope 是 InheritedNotifier，导入完成后页面自动重建，状态跟着变。
+Widget importTopSection(BuildContext context, AppState app) {
+  final theme = Theme.of(context);
+  final count = app.standaloneVodProfiles.length + app.depotGroups.length;
+  return _Section(
+    title: '导入',
+    collapsible: false,
+    trailing: Text(
+      count == 0 ? '未导入' : '已导入 $count 个源',
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: count == 0
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+      ),
+    ),
+    child: const _ImportRows(),
+  );
+}
+
 /// 设置页「内容与订阅」分页里的「订阅与站点」分组：订阅与站点是联集选择，
 /// 不再是两个平级卡片。
 ///
-/// 结构（自上而下）：导入行（导入订阅 / 导入默认源）→ 本地导入与管理操作
-/// → 订阅列表（点按切换当前订阅）→ 当前订阅的站点（点按切换当前站点）。
+/// 结构（自上而下）：本地导入与管理操作 → 订阅列表（点按切换当前订阅）
+/// → 当前订阅的站点（点按切换当前站点）。
 /// 站点列表始终属于当前订阅；切换订阅后下方站点自动跟着变。
-/// 导入入口见 lib/ui/widgets/import_sheet.dart 的 showImportConfigSheet
-/// 与 lib/ui/widgets/import_defaults_action.dart 的 runImportDefaultSources。
+/// 导入入口在设置页最上面的「导入」分组（本文件的 importTopSection），
+/// 不在这里重复放。导入实现见 lib/ui/widgets/import_sheet.dart 的
+/// showImportConfigSheet 与 lib/ui/widgets/import_defaults_action.dart
+/// 的 runImportDefaultSources。
 Widget subscriptionConfigSection(BuildContext context, AppState app) {
   final theme = Theme.of(context);
   final profile = app.activeProfile;
@@ -24,7 +55,6 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _ImportRows(),
         if (app.vodProfiles.isEmpty)
           const EmptyState(
             icon: Icons.inbox_outlined,
@@ -170,7 +200,8 @@ class _SubscriptionSiteSummary extends StatelessWidget {
   }
 }
 
-/// 订阅分组里的两行导入入口（与其它行同款 ListTile，不是悬浮按钮）。
+/// 「导入」分组里的两行导入入口（与其它行同款 ListTile，不是悬浮按钮）。
+/// 导入入口全应用只有一个，就在这个分组里（设置页最上面）。
 ///
 /// 导入默认源共用 lib/ui/widgets/import_defaults_action.dart 的唯一实现；
 /// 进行中行内显示进度（「正在导入默认源 n/17」），完成后 SnackBar 报结果。
