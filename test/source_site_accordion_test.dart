@@ -18,14 +18,25 @@ import 'package:juju/state/app_state.dart';
 import 'package:juju/ui/widgets/source_site_accordion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeHttp extends AppHttp {
+/// 按 URL 返回写死的 CMS 首页体；不在表里的 URL 直接抛错（模拟请求失败）。
+class _ProbeFakeHttp extends AppHttp {
+  _ProbeFakeHttp(this.bodies, this.calls);
+
+  final Map<String, String> bodies;
+  final Map<String, int> calls;
+
   @override
   Future<HttpResponseText> getText(
     String url, {
     Map<String, String>? headers,
     Duration timeout = const Duration(seconds: 15),
     bool useDoh = false,
-  }) async => throw Exception('no network in accordion test: $url');
+  }) async {
+    calls[url] = (calls[url] ?? 0) + 1;
+    final body = bodies[url];
+    if (body == null) throw Exception('probe fake: no body for $url');
+    return HttpResponseText(url, body, 200);
+  }
 
   @override
   Future<HttpResponseText?> probeText(
@@ -34,41 +45,48 @@ class _FakeHttp extends AppHttp {
     Duration timeout = const Duration(seconds: 15),
     int maxBytes = 32 << 10,
     bool skipBinaryMedia = false,
-    useDoh = false,
+    bool useDoh = false,
   }) async => null;
 }
 
-Future<AppState> _newApp() async {
+String _cmsBody(List<String> names) => jsonEncode({
+  'list': [
+    for (var i = 0; i < names.length; i++)
+      {'vod_id': '$i', 'vod_name': names[i], 'vod_pic': ''},
+  ],
+  'class': [],
+});
+
+Future<AppState> _newApp(
+  Map<String, String> bodies,
+  Map<String, int> calls,
+) async {
   final tokens = <String, String>{};
+  final http = _ProbeFakeHttp(bodies, calls);
   final source = SourceService(
-    CmsSource(_FakeHttp()),
+    CmsSource(http),
     JsSpiderService(driveTokens: () => tokens, localSeed: () => {}),
     PySpiderService(driveTokens: () => tokens),
     JarSpiderService(
       driveTokens: () => tokens,
       driveSeed: () => {},
-      http: _FakeHttp(),
+      http: http,
     ),
   );
   return AppState(
     store: await LocalStore.create(),
-    http: _FakeHttp(),
+    http: http,
     sourceService: source,
     searchService: SearchService(source),
     driveTokens: tokens,
   );
 }
 
-List<SourceBean> _sites(
-  String prefix,
-  int count, {
-  int specialIndex = -1,
-  String specialName = '',
-}) => List.generate(
+List<SourceBean> _sites(String prefix, int count) => List.generate(
   count,
   (i) => SourceBean(
     key: '$prefix-$i',
-    name: i == specialIndex ? specialName : '$prefix$i',
+    name: '$prefix$i',
     type: 1,
     api: 'https://example.com/$prefix/$i',
   ),
@@ -78,6 +96,8 @@ ConfigProfile _profile({
   required String id,
   required String name,
   required List<SourceBean> sites,
+  String depotId = '',
+  String depotName = '',
 }) => ConfigProfile(
   id: id,
   name: name,
@@ -85,21 +105,21 @@ ConfigProfile _profile({
   rawJson: jsonEncode(SiteConfig(sites: sites).toJson()),
   importedAt: DateTime.now(),
   siteCount: sites.length,
+  depotId: depotId,
+  depotName: depotName,
 );
 
-/// 任务 16（用户 2026-12-06 16:01）：首页片库不再展示源的切换，只做当前源
-/// 下健康站点的切换。
+/// v3.0.5（用户 2026-12-06 22:18–22:19 重新设计；22:42 纠正「只是不要
+/// 选择」）：源和站点用一个联级手风琴选择——源行展开后下面就是它的站点；
+/// 只在设置页用（搜索页/片库里不要选择器，片库的浏览与搜索都不动）。
 ///
-/// - 选择器只切站点：去掉源切换那一级，不再能从这里换源（源的切换只在
-///   设置页的「源」分组里做，任务 15）。
-/// - 选择器只列当前源下的健康站点（健康口径与任务 15 一致：可用且未冷却、
-///   未被标记失败；没审计过、无失败记录的站按健康算）。
-/// - 选择器头部仍显示当前源（只作标识，不可点切换）+ 当前站点；副标题写
-///   该源的站点数（健康 / 可用）。
-/// - 设置页的「站点」分组不受这条限制：那里是管理列表，展示该源的全部
-///   站点并带健康标签（见 settings_site_list_test）。
-/// - 「搜索全部站」开关、类型 chips、搜索行为都不动。
-/// - 选中行高亮（底色 + 对勾）与展开自动定位（任务 5）保留，仍对健康列表生效。
+/// - 源列表直接展示；点一个源行激活它并展开它的站点（只展开一个源）。
+/// - 选源即触发后台自动检测：该源全部站点被探，标签（健康 / 异常 / 冷却中）
+///   由设置页的管理列表（_SiteList）打在站点行上；用户只看到
+///   「选中源 → 加载 → 站点带标签」，没有「审计」字样、没有检测进度 UI。
+/// - 多仓分组可展开看子仓，子仓行与独立订阅行一样，点按即选中。
+/// - 站点行本身的展示（标签、管理按钮）由调用方提供的 siteListBuilder
+///   决定，这里用桩列表代替，真实管理列表见 settings_site_list_test。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -121,6 +141,7 @@ void main() {
     }
   });
 
+  /// 直接泵手风琴：站点列表用桩（只显示站点名），不依赖设置页的管理列表。
   Future<void> pumpAccordion(WidgetTester tester, AppState app) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -129,106 +150,41 @@ void main() {
         state: app,
         child: MaterialApp(
           theme: ThemeData.light(useMaterial3: true),
-          home: const Scaffold(body: SourceSiteAccordion()),
+          home: Scaffold(
+            body: SourceSiteAccordion(
+              detailedSourceRows: true,
+              siteListBuilder: (context, sites) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final s in sites) Text(s.displayName)],
+              ),
+            ),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  /// 选择器头（一行当前源 · 当前站点）的点按区。
-  Finder headerButton(String title) =>
-      find.ancestor(of: find.text(title), matching: find.byType(InkWell));
-
-  /// 选中行高亮底色的断言：强调色 8% 透明的圆角容器，只选中行有。
-  Finder highlightBox() {
-    final primary = ThemeData.light(useMaterial3: true).colorScheme.primary;
-    return find.byWidgetPredicate(
-      (w) =>
-          w is Container &&
-          w.decoration is BoxDecoration &&
-          (w.decoration as BoxDecoration).color ==
-              primary.withValues(alpha: 0.08),
-    );
+  /// 后台自动检测是 fire-and-forget：等到指定站点的探测记录出现
+  /// （真时间轮询，compute 隔离线程与异步探测都跑在真时间里）。
+  Future<void> waitForProbe(
+    WidgetTester tester,
+    AppState app,
+    String key,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (app.latestProbeOf(key) == null) {
+      if (DateTime.now().isAfter(deadline)) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+    }
   }
 
-  testWidgets('展开当前源自动滚到选中站，选中行高亮', (tester) async {
-    final app = await _newApp();
-    await app.acceptEula();
-    final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
-    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
-    await app.activateProfile('laoliubei');
-    await app.setActiveSite('站点-150');
-    await pumpAccordion(tester, app);
-
-    // 展开前深处站点还没建出来。
-    expect(find.text('樱花'), findsNothing);
-
-    // 点选择器头，展开当前源。
-    await tester.tap(headerButton('老刘备 · 樱花'));
-    await tester.pumpAndSettle();
-
-    // 选中行已滚进视口、居中可见。
-    expect(find.text('樱花'), findsOneWidget);
-    final listRect = tester.getRect(find.byType(ListView).first);
-    expect(listRect.contains(tester.getCenter(find.text('樱花'))), isTrue);
-    // 选中行高亮：底色 + 行尾对勾，只此一行。
-    expect(highlightBox(), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
-    // 已滚走：首行不在视口里。
-    expect(find.text('站点0'), findsNothing);
-  });
-
-  testWidgets('只列健康站点，不健康的站不出现', (tester) async {
-    final app = await _newApp();
-    await app.acceptEula();
-    final sites = [
-      const SourceBean(
-        key: 'ok1',
-        name: '好站',
-        type: 1,
-        api: 'https://ok1.example/api',
-      ),
-      const SourceBean(
-        key: 'bad',
-        name: '坏站',
-        type: 1,
-        api: 'https://bad.example/api',
-      ),
-      const SourceBean(
-        key: 'cool',
-        name: '冷却站',
-        type: 1,
-        api: 'https://cool.example/api',
-      ),
-    ];
-    app.profiles = [_profile(id: 'p1', name: '源A', sites: sites)];
-    await app.activateProfile('p1');
-    await app.setActiveSite('ok1');
-    // 片库健康口径只看熔断器：失败 1 次 → 最近失败（不健康）；
-    // 失败 2 次 → 冷却中（不健康）；没失败过 → 健康。
-    final configSites = app.config!.sites;
-    app.searchService.markSiteFailed(
-      configSites.firstWhere((s) => s.key == 'bad'),
-      'fail 1',
-    );
-    final coolSite = configSites.firstWhere((s) => s.key == 'cool');
-    app.searchService.markSiteFailed(coolSite, 'fail 1');
-    app.searchService.markSiteFailed(coolSite, 'fail 2');
-    await pumpAccordion(tester, app);
-
-    await tester.tap(headerButton('源A · 好站'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('好站'), findsOneWidget);
-    expect(find.text('坏站'), findsNothing);
-    expect(find.text('冷却站'), findsNothing);
-    // 副标题：健康 / 可用。
-    expect(find.textContaining('1 / 3 个健康'), findsOneWidget);
-  });
-
-  testWidgets('没有源切换：展开后只有站点行', (tester) async {
-    final app = await _newApp();
+  testWidgets('点源行展开它的站点；点别的源切换并展开', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({}, calls);
     await app.acceptEula();
     final sitesA = _sites('站点', 5);
     final sitesB = _sites('乙站', 5);
@@ -240,33 +196,154 @@ void main() {
     await app.setActiveSite('站点-0');
     await pumpAccordion(tester, app);
 
-    await tester.tap(headerButton('老刘备 · 站点0'));
-    await tester.pumpAndSettle();
+    expect(find.text('老刘备'), findsOneWidget);
+    expect(find.text('小马'), findsOneWidget);
+    // 还没展开任何源：站点行没出现。
+    expect(find.text('站点0'), findsNothing);
+    expect(find.text('乙站0'), findsNothing);
 
-    // 别的源的名字不出现（没有源切换那一级）。
-    expect(find.text('小马'), findsNothing);
-    // 只有当前源的站点。
+    // 点当前源行：展开它的站点。
+    await tester.tap(find.text('老刘备'));
+    await tester.pumpAndSettle();
     expect(find.text('站点0'), findsOneWidget);
     expect(find.text('站点4'), findsOneWidget);
     expect(find.text('乙站0'), findsNothing);
+
+    // 点小马：激活它并展开它的站点，旧源的站点收掉。
+    await tester.tap(find.text('小马'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfileId, 'xiaoma');
+    expect(find.text('乙站0'), findsOneWidget);
+    expect(find.text('乙站4'), findsOneWidget);
+    expect(find.text('站点0'), findsNothing);
   });
 
-  testWidgets('选中站不在健康列表里时不滚动，列表保持在顶部', (tester) async {
-    final app = await _newApp();
+  testWidgets('选源触发后台自动检测；重复点不重复检测', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://example.com/站点/0': _cmsBody(['影片']),
+      'https://example.com/站点/1': _cmsBody(['影片']),
+    }, calls);
     await app.acceptEula();
-    final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
-    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
-    await app.activateProfile('laoliubei');
-    // 当前站被标失败 → 不健康，不在健康列表里；标题仍显示它。
-    final badSite = app.config!.sites.firstWhere((s) => s.key == '站点-150');
-    app.searchService.markSiteFailed(badSite, 'fail 1');
-    await app.setActiveSite('站点-150');
+    final sites = _sites('站点', 2);
+    app.profiles = [_profile(id: 'p1', name: '源A', sites: sites)];
+    await app.activateProfile('p1');
+    await app.setActiveSite('站点-0');
     await pumpAccordion(tester, app);
 
-    await tester.tap(headerButton('老刘备 · 樱花'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('源A'));
+    await waitForProbe(tester, app, '站点-1');
+    expect(calls['https://example.com/站点/0'], 1);
+    expect(calls['https://example.com/站点/1'], 1);
 
+    // 再点两次（收起、再展开）：两小时节流，不再发请求。
+    await tester.tap(find.text('源A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('源A'));
+    await tester.pumpAndSettle();
+    expect(calls['https://example.com/站点/0'], 1);
+    expect(calls['https://example.com/站点/1'], 1);
+    // 全程没有「审计」字样。
+    expect(find.textContaining('审计'), findsNothing);
+  });
+
+  /// 等到指定 URL 的请求次数达到目标值（真时间轮询，刷新按钮的
+  /// fire-and-forget 检测跑在真时间里）。
+  Future<void> waitForCalls(
+    WidgetTester tester,
+    Map<String, int> calls,
+    String url,
+    int target,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while ((calls[url] ?? 0) < target) {
+      if (DateTime.now().isAfter(deadline)) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+    }
+  }
+
+  testWidgets('源行上的刷新按钮立即重新检测，不受两小时节流限制', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://example.com/站点/0': _cmsBody(['影片']),
+      'https://example.com/站点/1': _cmsBody(['影片']),
+    }, calls);
+    await app.acceptEula();
+    final sites = _sites('站点', 2);
+    app.profiles = [_profile(id: 'p1', name: '源A', sites: sites)];
+    await app.activateProfile('p1');
+    await app.setActiveSite('站点-0');
+    await pumpAccordion(tester, app);
+
+    // 每个源行上都有一个小刷新按钮（不抢眼），不是管理按钮。
+    expect(find.byTooltip('刷新站点状态'), findsOneWidget);
+    expect(find.textContaining('审计'), findsNothing);
+
+    // 先点源行展开并自动检测一次。
+    await tester.tap(find.text('源A'));
+    await waitForProbe(tester, app, '站点-1');
+    expect(calls['https://example.com/站点/0'], 1);
+    expect(calls['https://example.com/站点/1'], 1);
+
+    // 两小时内再次自动检测不会跑；点刷新按钮立即重新检测。
+    await tester.tap(find.byTooltip('刷新站点状态'));
+    await waitForCalls(tester, calls, 'https://example.com/站点/0', 2);
+    expect(calls['https://example.com/站点/0'], 2);
+    expect(calls['https://example.com/站点/1'], 2);
+    // 刷新完行还展开着，标签仍在；全程没有「审计」字样。
+    // 刷新收尾会重新展开该源行（点行内按钮也可能顺带触发行切换），
+    // 检测是真时间异步跑的：先等一会让收尾的 setState 落下，再断言。
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('站点0'), findsOneWidget);
-    expect(find.text('樱花'), findsNothing);
+    expect(find.textContaining('审计'), findsNothing);
+  });
+
+  testWidgets('多仓分组可展开看子仓，点子仓即选中', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({}, calls);
+    await app.acceptEula();
+    app.profiles = [
+      _profile(id: 'solo', name: '独立源', sites: _sites('独站', 2)),
+      _profile(
+        id: 'c1',
+        name: '子仓一',
+        sites: _sites('仓一站', 2),
+        depotId: 'depot1',
+        depotName: '多仓A',
+      ),
+      _profile(
+        id: 'c2',
+        name: '子仓二',
+        sites: _sites('仓二站', 2),
+        depotId: 'depot1',
+        depotName: '多仓A',
+      ),
+    ];
+    await app.activateProfile('solo');
+    await app.setActiveSite('独站-0');
+    await pumpAccordion(tester, app);
+
+    expect(find.text('独立源'), findsOneWidget);
+    expect(find.text('多仓A'), findsOneWidget);
+    // 子仓还没展开：看不到。
+    expect(find.text('子仓一'), findsNothing);
+
+    await tester.tap(find.text('多仓A'));
+    await tester.pumpAndSettle();
+    expect(find.text('子仓一'), findsOneWidget);
+    expect(find.text('子仓二'), findsOneWidget);
+
+    // 点子仓二：激活它并展开它的站点。
+    await tester.tap(find.text('子仓二'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfileId, 'c2');
+    expect(find.text('仓二站0'), findsOneWidget);
+    expect(find.text('独站0'), findsNothing);
   });
 }

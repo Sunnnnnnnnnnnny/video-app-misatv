@@ -145,15 +145,6 @@ class SourceService {
     summarize: (items) => 'items=${items.length}',
   );
 
-  /// 直播蜘蛛（type=3）：调用 `liveContent(url)` 拿直播订阅原文。
-  Future<String> liveContent(SourceBean site, String url) => _logged(
-    'live',
-    site,
-    () => _adapterFor(site).live(site, url),
-    note: 'url=${redactUrl(url)}',
-    summarize: (text) => 'chars=${text.length}',
-  );
-
   /// 直链播放初始化超时后的换路重取：跳过原生免转存，直接让 serve host 出 `/chunk`。
   ///
   /// 只对 JAR 蜘蛛源有意义（只有它们有 serve host）。夸克直链被 libmdk 顺读时

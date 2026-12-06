@@ -293,39 +293,6 @@ const kDefaultPlayerOverlayMetrics = <String>[
   'net',
 ];
 
-/// 直播「详情」悬浮层指标：和点播共用四角布局与开关，但内容换成频道 /
-/// 分组 / 线路 / EPG。直播没有播放进度和倍速，改成「正在播 / 下一档」
-/// 与节目进度。
-const kLivePlayerOverlayMetrics = <PlayerOverlayMetric>[
-  PlayerOverlayMetric('title', '频道', 'tl'),
-  PlayerOverlayMetric('group', '分组', 'tl'),
-  PlayerOverlayMetric('resolution', '分辨率', 'tl'),
-  PlayerOverlayMetric('fps', '帧率', 'tl'),
-  PlayerOverlayMetric('codec', '视频编码', 'tl'),
-  PlayerOverlayMetric('format', '格式', 'tl'),
-  PlayerOverlayMetric('source', '直播源', 'tl'),
-  PlayerOverlayMetric('line', '线路', 'tl'),
-  PlayerOverlayMetric('clock', '当前时间', 'tr'),
-  PlayerOverlayMetric('status', '直播状态', 'tr'),
-  PlayerOverlayMetric('epg', '正在播', 'bl'),
-  PlayerOverlayMetric('epg_next', '下一档', 'bl'),
-  PlayerOverlayMetric('epg_progress', '节目进度', 'bl'),
-  PlayerOverlayMetric('net', '实时码率', 'br'),
-  PlayerOverlayMetric('buffer', '缓冲时长', 'br'),
-  PlayerOverlayMetric('audio', '音频编码', 'br'),
-  PlayerOverlayMetric('volume', '音量', 'br'),
-];
-
-const kDefaultLivePlayerOverlayMetrics = <String>[
-  'title',
-  'group',
-  'resolution',
-  'clock',
-  'epg',
-  'epg_next',
-  'net',
-];
-
 /// 默认播放器：内置 / Yaozhi MPV / 用户自定义第三方播放器（`custom:<exe路径>`）。
 const kDefaultPlayerBuiltin = 'builtin';
 const kDefaultPlayerYaozhiMpv = 'mpv';
@@ -378,7 +345,6 @@ class PlayerSettings {
     this.incognito = false,
     this.historyLimit = 200,
     this.overlayMetrics = kDefaultPlayerOverlayMetrics,
-    this.liveOverlayMetrics = kDefaultLivePlayerOverlayMetrics,
     this.overlayFontSize = 12,
     this.overlayVisible = false,
     this.volume = 1.0,
@@ -462,7 +428,6 @@ class PlayerSettings {
     bool? incognito,
     int? historyLimit,
     List<String>? overlayMetrics,
-    List<String>? liveOverlayMetrics,
     double? overlayFontSize,
     bool? overlayVisible,
     double? volume,
@@ -493,7 +458,6 @@ class PlayerSettings {
     incognito: incognito ?? this.incognito,
     historyLimit: historyLimit ?? this.historyLimit,
     overlayMetrics: overlayMetrics ?? this.overlayMetrics,
-    liveOverlayMetrics: liveOverlayMetrics ?? this.liveOverlayMetrics,
     overlayFontSize: overlayFontSize ?? this.overlayFontSize,
     overlayVisible: overlayVisible ?? this.overlayVisible,
     volume: volume ?? this.volume,
@@ -560,8 +524,6 @@ class PlayerSettings {
   /// 播放器「详情」层要显示的指标（见 [kPlayerOverlayMetrics]）。
   final List<String> overlayMetrics;
 
-  /// 直播播放器「详情」层要显示的指标（见 [kLivePlayerOverlayMetrics]）。
-  final List<String> liveOverlayMetrics;
   final double overlayFontSize;
 
   /// 「详情」悬浮层是否开启（跨启动记忆：上次开着下次仍开，关掉也记住）。
@@ -577,7 +539,6 @@ class PlayerSettings {
     'incognito': incognito,
     'historyLimit': historyLimit,
     'overlayMetrics': overlayMetrics,
-    'liveOverlayMetrics': liveOverlayMetrics,
     'overlayFontSize': overlayFontSize,
     'overlayVisible': overlayVisible,
     'volume': volume,
@@ -622,12 +583,6 @@ class PlayerSettings {
               .where((e) => kPlayerOverlayMetrics.any((m) => m.id == e))
               .toList() ??
           kDefaultPlayerOverlayMetrics,
-      liveOverlayMetrics:
-          (j['liveOverlayMetrics'] as List?)
-              ?.map((e) => '$e')
-              .where((e) => kLivePlayerOverlayMetrics.any((m) => m.id == e))
-              .toList() ??
-          kDefaultLivePlayerOverlayMetrics,
       overlayFontSize: (j['overlayFontSize'] as num?)?.toDouble() ?? 12,
       overlayVisible: (j['overlayVisible'] as bool?) ?? false,
       volume: ((j['volume'] as num?)?.toDouble() ?? 1.0)

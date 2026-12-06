@@ -470,11 +470,6 @@ class JarSpiderAndroidService extends JarSpiderService {
   }
 
   @override
-  Future<String> live(SourceBean site, String url) async {
-    return _invoke(site, 'liveContent', [url]);
-  }
-
-  @override
   Future<PlayResult?> play(
     SourceBean site,
     String flag,

@@ -164,13 +164,6 @@ class JsSpiderService {
     return normalizeSpiderPlay(text, flag);
   }
 
-  /// 调用蜘蛛的 liveContent / live，返回直播订阅原文。
-  Future<String> live(SourceBean site, String url) async {
-    final text = await _invoke(site, 'live', [url]);
-    _throwIfError(text);
-    return text;
-  }
-
   void _throwIfError(String text) {
     final t = text.trim();
     if (!t.startsWith('{')) return;

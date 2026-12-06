@@ -116,10 +116,10 @@ const _emptySite = SourceBean(
   api: 'https://empty.example/api.php',
 );
 
-/// 任务 15/16/17 的健康层：多标签（健康 / 异常 / 冷却中）由
+/// 任务 15/17 的健康层：多标签（健康 / 异常 / 冷却中）由
 /// AppState.siteHealthTags 统一算（最新探测结果 + 熔断器记录）；片库健康
 /// 口径（可用且未冷却、未被标记失败）由 isSiteHealthyForLibrary 统一算；
-/// 用户切站后的单站审计由 probeSiteAfterUserSwitch 统一走。
+/// v3.0.5：选源后由 autoCheckCurrentSource 自动检测并打标签。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -170,7 +170,7 @@ void main() {
     expect(app.siteHealthTags(_emptySite), {SiteHealthTag.abnormal});
   });
 
-  test('健康 + 冷却中可以同时挂（审计 ok 后搜索又失败进冷却）', () async {
+  test('健康 + 冷却中可以同时挂（探测 ok 后搜索又失败进冷却）', () async {
     final calls = <String, int>{};
     final app = await _newApp({
       'https://ok.example/api.php': _cmsBody(['影片1']),
@@ -270,24 +270,5 @@ void main() {
     final found = await app.findNextContentfulSite(afterKey: 'ok');
     expect(found?.key, 'c');
     expect(calls['https://bad.example/api.php'], isNull);
-  });
-
-  test('用户切站后单站审计：健康站不跳；不健康站跳到下一个健康站', () async {
-    final calls = <String, int>{};
-    final app = await _newApp({
-      'https://ok.example/api.php': _cmsBody(['影片1']),
-    }, calls);
-    await _setProfile(app, [_badSite, _okSite]);
-    await app.setActiveSite('bad');
-
-    final badResult = await app.probeSiteAfterUserSwitch(_badSite);
-    expect(badResult.health.ok, isFalse);
-    expect(badResult.jumpedTo?.key, 'ok');
-    expect(app.activeSite?.key, 'ok');
-
-    final okResult = await app.probeSiteAfterUserSwitch(_okSite);
-    expect(okResult.health.ok, isTrue);
-    expect(okResult.jumpedTo, isNull);
-    expect(app.activeSite?.key, 'ok');
   });
 }

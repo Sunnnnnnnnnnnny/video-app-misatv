@@ -1306,13 +1306,6 @@ class JarSpiderService {
     return lower.contains('/chunk') || lower.contains('/proxy');
   }
 
-  /// 调用蜘蛛的 liveContent(url)，返回直播订阅原文。
-  Future<String> live(SourceBean site, String url) async {
-    final text = await _invokeWithAowuFallback(site, 'liveContent', [url]);
-    _throwIfError(text);
-    return text;
-  }
-
   /// 播放结束/切集时释放常驻取流进程（应用退出时 stdin 关闭，子进程也会自行退出）。
   Future<void> stopPlayback() => _releasePlayHost();
 

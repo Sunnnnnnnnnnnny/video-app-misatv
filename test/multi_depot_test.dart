@@ -1,12 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:juju/app.dart';
 import 'package:juju/core/net/app_http.dart';
-import 'package:juju/models/site_config.dart';
 import 'package:juju/services/cms_source.dart';
 import 'package:juju/services/config_parser.dart';
 import 'package:juju/services/jar_spider_service.dart';
@@ -16,7 +13,6 @@ import 'package:juju/services/py_spider_service.dart';
 import 'package:juju/services/search_service.dart';
 import 'package:juju/services/source_service.dart';
 import 'package:juju/state/app_state.dart';
-import 'package:juju/ui/widgets/repo_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeHttp extends AppHttp {
@@ -268,61 +264,5 @@ void main() {
     expect(app.profiles, isEmpty);
     expect(app.depotGroups, isEmpty);
     expect(app.activeProfileId, isNull);
-  });
-
-  testWidgets('TV 仓库面板使用大屏卡片且当前子仓自动聚焦', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1280, 720));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final app = await _newApp(_FakeHttp({}));
-    app.profiles = [
-      ConfigProfile(
-        id: 'a',
-        name: 'A',
-        url: _aUrl,
-        rawJson: _siteConfig('a'),
-        importedAt: DateTime(2026),
-        siteCount: 1,
-        depotId: _depotUrl,
-        depotName: '测试多仓',
-        depotOrder: 0,
-      ),
-      ConfigProfile(
-        id: 'b',
-        name: 'B',
-        url: _bUrl,
-        rawJson: '',
-        importedAt: DateTime(2026),
-        depotId: _depotUrl,
-        depotName: '测试多仓',
-        depotOrder: 1,
-      ),
-    ];
-    await app.activateProfile('a');
-
-    await tester.pumpWidget(
-      AppScope(
-        state: app,
-        child: MaterialApp(
-          theme: ThemeData.dark(useMaterial3: true),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showImmersiveRepoPicker(context),
-                child: const Text('打开仓库'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('打开仓库'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('切换仓库 / 订阅'), findsOneWidget);
-    expect(find.text('未加载 · 切换时拉取'), findsOneWidget);
-    final activeTile = find
-        .ancestor(of: find.text('A'), matching: find.byType(InkWell))
-        .first;
-    expect(tester.widget<InkWell>(activeTile).autofocus, isTrue);
   });
 }

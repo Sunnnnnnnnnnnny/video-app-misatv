@@ -15,8 +15,8 @@ class PlayerOverlaySettingsResult {
 
 /// 「详情」悬浮层指标设置弹层：按四角分组勾选指标，并可调字号。
 ///
-/// 点播和直播各自传入自己的指标全集与默认值；保存仍由调用方写回
-/// [PlayerSettings.overlayMetrics] 或 [PlayerSettings.liveOverlayMetrics]。
+/// 保存仍由调用方写回 [PlayerSettings.overlayMetrics]。
+/// （直播已随 v2.0.0 移除，直播指标与 `liveOverlayMetrics` 在 v3.0.5 一并删掉。）
 Future<PlayerOverlaySettingsResult?> showPlayerOverlaySettings({
   required BuildContext context,
   required String title,
