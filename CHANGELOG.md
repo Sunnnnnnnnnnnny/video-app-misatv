@@ -1,6 +1,16 @@
 # 更新日志
 
-## [3.0.0] — 未发布（`fix/refactor-v3.0.0` 分支开发中）
+## [3.0.1] — 2026-12-06
+
+安全区修复：v3.0.0 实机反馈，Android 手机上根 Tab 页大标题被画到状态栏下面（「搜索」顶部被裁、与通知图标重叠），原因是三个根 Tab 页都没有留状态栏安全区。
+
+- **AppShell 给根 Tab 页包 `SafeArea(top: true, bottom: false)`**（`lib/ui/shell/app_shell.dart`）：搜索 / 追片 / 设置三个页面的大标题全部下移到状态栏下面；bottom 交给底栏自己的 `SafeArea(top: false)`，不双倍留白；桌面端 insets 为 0，无视觉变化。
+- **宽屏左侧栏同样包 `SafeArea(top: true, bottom: true)`**：大平板横屏时 Logo 与底部源 / 站点不贴状态栏 / 手势区；Windows 上无变化。
+- **已确认本来就没问题的部分**：详情页已有 `SafeArea`；播放器顶栏用 `MediaQuery.paddingOf(context).top + 8`、底栏用 `padding.bottom + 10`，控制条不压系统栏；带 `AppBar` 的子页面（下载 / 同步 / 文件夹等）由 AppBar 自己处理顶部；底部 Tab 栏的 `SafeArea(top: false)` 负责导航栏。
+- **测试**：新增 `test/safe_area_test.dart`（模拟 390×844 刘海屏手机，状态栏 47dp、手势区 34dp）：三页大标题顶部 ≥ 47dp，底栏底边 ≤ 810dp。
+- 内置源清单仍为 v3.0.0 / 14 条，本次未改动。
+
+## [3.0.0] — 已发布 2026-12-06
 
 第二次重构：导航、设置与视觉整体重做。用户在 2026-12-06 连续确认：搜索与片库合一、功能 tab 删除、沉浸 / TV 版删除、导入只留设置一个入口、订阅与站点联动选择、Apple 视觉风格（视觉稿已确认）；2026-12-06 09:30 用户定版「直接大版本 3」。
 

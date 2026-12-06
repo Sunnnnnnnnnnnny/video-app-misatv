@@ -91,13 +91,21 @@ class _AppShellState extends State<AppShell> {
       });
     }
 
-    final pages = IndexedStack(
-      index: _index,
-      children: [
-        const SearchPage(),
-        const LibraryPage(),
-        SettingsPage(key: _settingsKey),
-      ],
+    // 根 Tab 页没有自己的 AppBar：顶部留出状态栏安全区，否则大标题
+    // （搜索 / 追片 / 设置）会被画到状态栏下面（v3.0.0 实机反馈）。
+    // bottom 交给底栏自己的 SafeArea，避免双倍下边距；桌面端 insets 为 0，
+    // 包一层 SafeArea 不产生任何视觉变化。
+    final pages = SafeArea(
+      top: true,
+      bottom: false,
+      child: IndexedStack(
+        index: _index,
+        children: [
+          const SearchPage(),
+          const LibraryPage(),
+          SettingsPage(key: _settingsKey),
+        ],
+      ),
     );
 
     final brightness = Theme.of(context).brightness;
@@ -108,7 +116,15 @@ class _AppShellState extends State<AppShell> {
           if (constraints.maxWidth >= Responsive.wideLayoutWidth) {
             return Row(
               children: [
-                _Sidebar(index: _index, onSelect: _select),
+                // 宽屏左侧栏同样留出系统栏安全区：大平板横屏时 Logo 与底部
+                // 源 / 站点不贴状态栏 / 手势区；Windows 上 insets 为 0，无变化。
+                SafeArea(
+                  top: true,
+                  bottom: true,
+                  left: false,
+                  right: false,
+                  child: _Sidebar(index: _index, onSelect: _select),
+                ),
                 Container(
                   width: AppleTokens.hairline,
                   color: AppleTokens.separator(brightness),
