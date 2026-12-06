@@ -45,9 +45,8 @@ class AppleTokens {
 
   /// 搜索框灰底（系统灰 118,118,128）：浅色 12% 透明，深色 24%。
   static Color searchField(Brightness brightness) =>
-      const Color(0xFF767680).withValues(
-        alpha: brightness == Brightness.dark ? 0.24 : 0.12,
-      );
+      const Color(0xFF767680)
+          .withValues(alpha: brightness == Brightness.dark ? 0.24 : 0.12);
 
   /// 毛玻璃底栏底色：浅色 #F9F9F9，深色 #1C1C1E，均为 82% 不透明。
   static Color navBar(Brightness brightness) =>
@@ -56,22 +55,21 @@ class AppleTokens {
 
   /// Windows 侧栏底色：浅色 #F5F5F7，深色 #1C1C1E。
   static Color sidebar(Brightness brightness) =>
-      brightness == Brightness.dark
-          ? cardDark
-          : const Color(0xFFF5F5F7);
+      brightness == Brightness.dark ? cardDark : const Color(0xFFF5F5F7);
 
   /// 侧栏选中项底色：浅色黑 7%，深色白 8%。
   static Color sidebarSelected(Brightness brightness) =>
-      (brightness == Brightness.dark ? Colors.white : Colors.black)
-          .withValues(alpha: brightness == Brightness.dark ? 0.08 : 0.07);
+      (brightness == Brightness.dark ? Colors.white : Colors.black).withValues(
+        alpha: brightness == Brightness.dark ? 0.08 : 0.07,
+      );
 
   static Color accent(Brightness brightness) =>
       brightness == Brightness.dark ? accentDark : accentLight;
 
   static Color groupedBackground(Brightness brightness) =>
       brightness == Brightness.dark
-          ? groupedBackgroundDark
-          : groupedBackgroundLight;
+      ? groupedBackgroundDark
+      : groupedBackgroundLight;
 
   static Color card(Brightness brightness) =>
       brightness == Brightness.dark ? cardDark : cardLight;

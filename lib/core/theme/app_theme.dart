@@ -172,9 +172,7 @@ class AppTheme {
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? AppleTokens.success
-              : (isDark
-                    ? const Color(0xFF39393D)
-                    : const Color(0xFFE9E9EA)),
+              : (isDark ? const Color(0xFF39393D) : const Color(0xFFE9E9EA)),
         ),
         thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
