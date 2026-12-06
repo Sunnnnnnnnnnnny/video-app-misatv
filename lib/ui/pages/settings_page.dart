@@ -244,10 +244,7 @@ class SettingsPageState extends State<SettingsPage> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '设置',
-                      style: theme.textTheme.headlineLarge,
-                    ),
+                    Text('设置', style: theme.textTheme.headlineLarge),
                     const SizedBox(height: 3),
                     Text(
                       '所有数据都只保存在这台设备上',
@@ -284,7 +281,7 @@ class SettingsPageState extends State<SettingsPage> {
                     ),
                     child: app.kazumiRules.isEmpty
                         ? EmptyState(
-                           icon: Icons.auto_awesome_outlined,
+                            icon: Icons.auto_awesome_outlined,
                             title: '还没有 Kazumi 规则',
                             message: '从官方仓库导入动漫源规则；首页显示每日新番，点开可按片名搜索',
                             compact: true,
@@ -725,14 +722,12 @@ class SettingsPageState extends State<SettingsPage> {
                               if (!context.mounted) return;
                               _settingsSnack(
                                 context,
-                                !value
-                                    ? '内置播放器已改为嵌入主界面'
-                                    : '内置播放器将以独立窗口打开',
+                                !value ? '内置播放器已改为嵌入主界面' : '内置播放器将以独立窗口打开',
                               );
                             },
                           ),
                         _ActionRow(
-                         icon: Icons.image_outlined,
+                          icon: Icons.image_outlined,
                           title: 'TMDB 封面',
                           subtitle: _tmdbCredentialLabel(
                             app.playerSettings.tmdbApiKey,
@@ -748,10 +743,7 @@ class SettingsPageState extends State<SettingsPage> {
                     title: '界面与首页',
                     collapsible: true,
                     initiallyExpanded: false,
-                    trailing: Text(
-                      '标准布局',
-                      style: theme.textTheme.labelSmall,
-                    ),
+                    trailing: Text('标准布局', style: theme.textTheme.labelSmall),
                     summary: Text(
                       '台词轮换：${app.showMovieQuotes ? '开' : '关'}'
                       ' · 每行 ${app.homeColumns == 0 ? '自动' : '${app.homeColumns} 个'}',
@@ -1062,7 +1054,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.memory_rounded,
+                          icon: Icons.memory_rounded,
                           title: '播放缓冲',
                           subtitle:
                               '起播预缓冲 '
@@ -1083,7 +1075,7 @@ class SettingsPageState extends State<SettingsPage> {
                           contentPadding: EdgeInsets.zero,
                         ),
                         _ActionRow(
-                         icon: Icons.sd_storage_outlined,
+                          icon: Icons.sd_storage_outlined,
                           title: '缓存容量上限',
                           subtitle:
                               '${app.playerSettings.streamCacheMb} MB'
@@ -1091,7 +1083,7 @@ class SettingsPageState extends State<SettingsPage> {
                           onTap: () => _pickStreamCacheSize(context, app),
                         ),
                         _ActionRow(
-                         icon: Icons.cleaning_services_outlined,
+                          icon: Icons.cleaning_services_outlined,
                           title: '清空播放缓存',
                           subtitle: '只清理边播缓存目录，不影响收藏 / 历史 / 订阅',
                           onTap: () => _clearStreamCache(context),
@@ -1121,7 +1113,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.aspect_ratio_rounded,
+                          icon: Icons.aspect_ratio_rounded,
                           title: '画面比例',
                           subtitle: playerFitLabel(app.playerSettings.fit),
                           onTap: () => _pickPlayerFit(context, app),
@@ -1130,13 +1122,13 @@ class SettingsPageState extends State<SettingsPage> {
                             defaultTargetPlatform ==
                                 TargetPlatform.windows) ...[
                           _ActionRow(
-                           icon: Icons.play_circle_outline_rounded,
+                            icon: Icons.play_circle_outline_rounded,
                             title: '默认播放器',
                             subtitle: _defaultPlayerLabel(app),
                             onTap: () => _pickDefaultPlayer(context, app),
                           ),
                           _ActionRow(
-                           icon: Icons.open_in_new_rounded,
+                            icon: Icons.open_in_new_rounded,
                             title: '自定义第三方播放器',
                             subtitle: app.playerSettings.externalPlayers.isEmpty
                                 ? '未添加；可直接选择播放器 exe，无需安装识别'
@@ -1170,7 +1162,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.download_done_rounded,
+                          icon: Icons.download_done_rounded,
                           title: '下载管理',
                           subtitle:
                               '播放器下载的视频与边播缓存；'
@@ -1182,7 +1174,7 @@ class SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         _ActionRow(
-                         icon: Icons.cloud_download_outlined,
+                          icon: Icons.cloud_download_outlined,
                           title: '迅雷云盘',
                           subtitle: app.xunleiAccount.loggedIn
                               ? '${app.xunleiAccount.displayName} · '
@@ -1203,7 +1195,7 @@ class SettingsPageState extends State<SettingsPage> {
                           contentPadding: EdgeInsets.zero,
                         ),
                         _ActionRow(
-                         icon: Icons.folder_open_rounded,
+                          icon: Icons.folder_open_rounded,
                           title: '磁力下载位置',
                           subtitle: app.playerSettings.magnetDownloadDir.isEmpty
                               ? '默认：应用数据目录/bt（点击自定义）'
@@ -1232,7 +1224,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.sync_rounded,
+                          icon: Icons.sync_rounded,
                           title: '多端同步',
                           subtitle: app.lanServer.running
                               ? '局域网服务已开启（端口 ${app.lanServer.port}）'
@@ -1244,7 +1236,7 @@ class SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         _ActionRow(
-                         icon: Icons.download_outlined,
+                          icon: Icons.download_outlined,
                           title: '下载管理',
                           subtitle: app.downloadManager.available
                               ? 'aria2 · ${app.downloadManager.tasks.length} 个任务'
@@ -1258,7 +1250,7 @@ class SettingsPageState extends State<SettingsPage> {
                               : null,
                         ),
                         _ActionRow(
-                         icon: Icons.video_library_outlined,
+                          icon: Icons.video_library_outlined,
                           title: '媒体库',
                           subtitle:
                               'Emby / Jellyfin · 本地视频'
@@ -1295,7 +1287,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.vpn_lock_outlined,
+                          icon: Icons.vpn_lock_outlined,
                           title: '网络代理',
                           // 显示实际生效的上游：跟随系统代理时能看到解析到的地址。
                           subtitle: ProxyRuntime.instance.summary,
@@ -1328,7 +1320,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.subtitles_outlined,
+                          icon: Icons.subtitles_outlined,
                           title: 'assrt 字幕 token',
                           subtitle: app.assrtToken.isEmpty
                               ? '未配置（SubtitleCat 免 token，仍可在线搜字幕）'
@@ -1336,7 +1328,7 @@ class SettingsPageState extends State<SettingsPage> {
                           onTap: () => _editAssrtToken(context),
                         ),
                         _ActionRow(
-                         icon: Icons.link_rounded,
+                          icon: Icons.link_rounded,
                           title: '自定义字幕 API',
                           subtitle: app.customSubtitleApis.trim().isEmpty
                               ? '未配置；支持返回 JSON 列表或字幕文件的 URL 模板'
@@ -1353,7 +1345,7 @@ class SettingsPageState extends State<SettingsPage> {
                           contentPadding: EdgeInsets.zero,
                         ),
                         _ActionRow(
-                         icon: Icons.chat_bubble_outline_rounded,
+                          icon: Icons.chat_bubble_outline_rounded,
                           title: '弹幕样式',
                           subtitle:
                               '字号 ${app.danmakuSettings.fontSize.toStringAsFixed(0)} · '
@@ -1365,7 +1357,7 @@ class SettingsPageState extends State<SettingsPage> {
                           onTap: () => _editDanmakuStyle(context),
                         ),
                         _ActionRow(
-                         icon: Icons.travel_explore_rounded,
+                          icon: Icons.travel_explore_rounded,
                           title: '弹幕接口',
                           subtitle: _danmakuEndpointsSubtitle(
                             app.danmakuSettings,
@@ -1413,7 +1405,7 @@ class SettingsPageState extends State<SettingsPage> {
                             AnimatedBuilder(
                               animation: HeroFontService.instance,
                               builder: (context, _) => _ActionRow(
-                               icon: Icons.font_download_outlined,
+                                icon: Icons.font_download_outlined,
                                 title: '沉浸标题字体',
                                 subtitle: HeroFontService.instance.supported
                                     ? '已安装 '
@@ -1520,7 +1512,7 @@ class SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _ActionRow(
-                         icon: Icons.keyboard_outlined,
+                          icon: Icons.keyboard_outlined,
                           title: '老板键',
                           subtitle: isBossKeySet(app.playerSettings.bossKey)
                               ? '${bossKeyLabel(app.playerSettings.bossKey)}'
@@ -1593,7 +1585,7 @@ class SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(height: 8),
                         _ActionRow(
-                         icon: Icons.system_update_alt_rounded,
+                          icon: Icons.system_update_alt_rounded,
                           title: '检查更新',
                           subtitle: '当前 v$kAppVersion · 有新版本会显示更新内容',
                           onTap: () => _checkUpdates(context),
@@ -1879,9 +1871,7 @@ class _SectionState extends State<_Section> {
             Container(
               decoration: BoxDecoration(
                 color: AppleTokens.card(brightness),
-                borderRadius: BorderRadius.circular(
-                  AppleTokens.radiusGroup,
-                ),
+                borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(

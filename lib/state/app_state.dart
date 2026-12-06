@@ -641,8 +641,7 @@ class AppState extends ChangeNotifier {
     var lastKey = afterKey;
     var attempts = 0;
     final stopwatch = Stopwatch()..start();
-    while (attempts < 10 &&
-        stopwatch.elapsed <= const Duration(seconds: 45)) {
+    while (attempts < 10 && stopwatch.elapsed <= const Duration(seconds: 45)) {
       final cachedOk = {
         for (final e in _homeProbeCache.entries) e.key: e.value.ok,
       };

@@ -86,7 +86,9 @@ void main() {
     test('有推荐条目 → ok-content', () {
       final health = SourceHealth.fromHome(
         site,
-        CmsResult(items: [VodItem(id: '1', name: '片名')]),
+        CmsResult(
+          items: [VodItem(id: '1', name: '片名')],
+        ),
       );
       expect(health.status, 'ok-content');
       expect(health.ok, isTrue);
@@ -95,7 +97,9 @@ void main() {
     test('无条目但有分类 → ok-classes', () {
       final health = SourceHealth.fromHome(
         site,
-        CmsResult(classes: [SortClass(id: 'c', name: '电影')]),
+        CmsResult(
+          classes: [SortClass(id: 'c', name: '电影')],
+        ),
       );
       expect(health.status, 'ok-classes');
       expect(health.ok, isTrue);

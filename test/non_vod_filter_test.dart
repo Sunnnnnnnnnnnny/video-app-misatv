@@ -61,22 +61,10 @@ void main() {
     });
 
     test('体育 / 央视类被过滤', () {
-      expect(
-        ConfigParser.isNonVodSite(api: 'csp_Kanqiu', name: '看球'),
-        isTrue,
-      );
-      expect(
-        ConfigParser.isNonVodSite(api: 'csp_CCTV', name: '央视'),
-        isTrue,
-      );
-      expect(
-        ConfigParser.isNonVodSite(api: 'py_cctv', name: '央视'),
-        isTrue,
-      );
-      expect(
-        ConfigParser.isNonVodSite(api: 'py_qie', name: '切'),
-        isTrue,
-      );
+      expect(ConfigParser.isNonVodSite(api: 'csp_Kanqiu', name: '看球'), isTrue);
+      expect(ConfigParser.isNonVodSite(api: 'csp_CCTV', name: '央视'), isTrue);
+      expect(ConfigParser.isNonVodSite(api: 'py_cctv', name: '央视'), isTrue);
+      expect(ConfigParser.isNonVodSite(api: 'py_qie', name: '切'), isTrue);
     });
 
     test('名称关键词被过滤', () {

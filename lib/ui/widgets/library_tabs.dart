@@ -93,18 +93,14 @@ class _Segment extends StatelessWidget {
         ? theme.colorScheme.onSurface
         : AppleTokens.secondaryText(brightness);
     return InkWell(
-      borderRadius: BorderRadius.circular(
-        AppleTokens.radiusSegmentedSelected,
-      ),
+      borderRadius: BorderRadius.circular(AppleTokens.radiusSegmentedSelected),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? AppleTokens.card(brightness)
-              : Colors.transparent,
+          color: selected ? AppleTokens.card(brightness) : Colors.transparent,
           borderRadius: BorderRadius.circular(
             AppleTokens.radiusSegmentedSelected,
           ),

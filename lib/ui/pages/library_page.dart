@@ -53,10 +53,7 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
               child: Row(
                 children: [
-                  Text(
-                    '追片',
-                    style: theme.textTheme.headlineLarge,
-                  ),
+                  Text('追片', style: theme.textTheme.headlineLarge),
                   const SizedBox(width: 14),
                   LibrarySegmentedTabs(
                     value: _tab,

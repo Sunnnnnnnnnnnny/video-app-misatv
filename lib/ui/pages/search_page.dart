@@ -658,8 +658,7 @@ class _SearchPageState extends State<SearchPage> {
                               Expanded(child: searchField),
                               const SizedBox(width: 12),
                               ApplePill(
-                                label:
-                                    '源：${app.activeProfile?.name ?? '未选择'}',
+                                label: '源：${app.activeProfile?.name ?? '未选择'}',
                                 onTap: () => showProfilePicker(context),
                               ),
                               const SizedBox(width: 8),
@@ -798,9 +797,7 @@ class _SearchPageState extends State<SearchPage> {
                 if (progress == null)
                   // 未开始搜索时下方是片库浏览：当前有内容站点的分类 / 推荐，
                   // 站点切换在片库头部；搜索框始终在顶部。
-                  const SliverFillRemaining(
-                    child: HomePage(),
-                  )
+                  const SliverFillRemaining(child: HomePage())
                 else if (visibleItems.isEmpty && _searching)
                   SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: narrow ? 18 : 28),
@@ -1504,9 +1501,7 @@ class _TypeChipsState extends State<_TypeChips> {
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(type),
-                selected: type == '全部'
-                    ? active == null
-                    : active == type,
+                selected: type == '全部' ? active == null : active == type,
                 onSelected: (_) => _apply(type == '全部' ? null : type),
               ),
             ),

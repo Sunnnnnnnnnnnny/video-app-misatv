@@ -321,9 +321,7 @@ class _HomePageState extends State<HomePage> {
     final app = AppScope.of(context);
     // 本次主页加载本身就是一次探测：先记下来，后续站点不再重复请求。
     if (failed) {
-      app.cacheHomeProbe(
-        SourceHealth.failure(site, _error ?? '加载失败'),
-      );
+      app.cacheHomeProbe(SourceHealth.failure(site, _error ?? '加载失败'));
     } else {
       final data = _data;
       if (data != null) app.cacheHomeProbe(SourceHealth.fromHome(site, data));
@@ -1067,8 +1065,7 @@ class _HeaderState extends State<_Header> {
   /// 其余情况只写可用站点数。
   String _siteSubtitle(AppState app, SourceBean? site) {
     final usable = app.usableSites.length;
-    if (site != null &&
-        app.homeProbeOf(site.key)?.status == 'empty') {
+    if (site != null && app.homeProbeOf(site.key)?.status == 'empty') {
       return '暂无内容 · $usable 个可用';
     }
     return '$usable 个可用';
@@ -1634,7 +1631,6 @@ class _SkeletonGrid extends StatelessWidget {
     );
   }
 }
-
 
 class _UnsupportedSourceView extends StatelessWidget {
   const _UnsupportedSourceView({this.site});

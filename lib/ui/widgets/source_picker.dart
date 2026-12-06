@@ -88,10 +88,7 @@ class _ProfilePickerSheet extends StatelessWidget {
                     detail: '${g.children.length} 个子仓',
                     active: g.id == app.activeProfile?.depotId,
                     // 与选站弹层一致：多仓点开再选子仓，弹层叠在上面。
-                    onTap: () => showRepoPicker(
-                      context,
-                      initialDepotId: g.id,
-                    ),
+                    onTap: () => showRepoPicker(context, initialDepotId: g.id),
                   ),
               ],
             ],
@@ -454,10 +451,7 @@ class _SiteTile extends StatelessWidget {
             if (probedEmpty)
               Container(
                 margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(999),

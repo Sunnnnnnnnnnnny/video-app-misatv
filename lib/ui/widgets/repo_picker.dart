@@ -167,10 +167,7 @@ class _RepoPickerPanelState extends State<_RepoPickerPanel> {
             Flexible(
               child: groups.isEmpty && standalone.isEmpty
                   ? Center(
-                      child: Text(
-                        '还没有订阅',
-                        style: theme.textTheme.bodyMedium,
-                      ),
+                      child: Text('还没有订阅', style: theme.textTheme.bodyMedium),
                     )
                   : ListView(
                       shrinkWrap: true,

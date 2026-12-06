@@ -185,11 +185,7 @@ class AppleGroupRow extends StatelessWidget {
 
 /// 胶囊按钮（宽屏搜索栏右上角的「源 / 站点」切换）：卡片底、细线描边、999 圆角。
 class ApplePill extends StatelessWidget {
-  const ApplePill({
-    super.key,
-    required this.label,
-    required this.onTap,
-  });
+  const ApplePill({super.key, required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;

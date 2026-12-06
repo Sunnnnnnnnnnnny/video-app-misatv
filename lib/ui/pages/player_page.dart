@@ -3488,8 +3488,7 @@ class _PlayerPageState extends State<PlayerPage>
                             color: Colors.white,
                           ),
                   ),
-                if (!mini &&
-                    defaultTargetPlatform == TargetPlatform.android)
+                if (!mini && defaultTargetPlatform == TargetPlatform.android)
                   IconButton(
                     tooltip: _sleepTimer.active
                         ? '睡眠定时：${sleepTimerBadge(_sleepTimer.state, DateTime.now().millisecondsSinceEpoch)}'

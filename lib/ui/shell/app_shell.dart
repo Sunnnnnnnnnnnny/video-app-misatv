@@ -319,11 +319,7 @@ class _NavButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            selected ? item.icon : item.outline,
-            size: 24,
-            color: color,
-          ),
+          Icon(selected ? item.icon : item.outline, size: 24, color: color),
           const SizedBox(height: 3),
           Text(
             item.label,

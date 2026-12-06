@@ -72,7 +72,6 @@ class _DetailPageState extends State<DetailPage> {
   VoidCallback? _gateConfirm;
   VoidCallback? _gateSwitchSource;
 
-
   @override
   void dispose() {
     super.dispose();
