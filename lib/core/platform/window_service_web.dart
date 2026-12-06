@@ -32,10 +32,6 @@ Future<void> hideAppWindowToTray() async {}
 
 Future<void> restoreAppWindowFromTray() async {}
 
-Future<void> enterImmersiveFullscreen() async {}
-
-Future<void> exitImmersiveFullscreen() async {}
-
 Future<void> setAppWindowAlwaysOnTop(bool value) async {}
 
 Future<void> toggleMaximizeAppWindow() async {}

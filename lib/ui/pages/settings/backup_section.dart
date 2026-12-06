@@ -14,7 +14,6 @@ Widget dataBackupSection(
 ) {
   return _Section(
     title: '数据',
-    icon: Icons.storage_rounded,
     collapsible: true,
     // 备份导出默认展开：导出 / 导入设置备份是用户找得最勤的入口，
     // 折叠后等于埋起来了（WebDAV 同样在账户卡片里常驻可见）。

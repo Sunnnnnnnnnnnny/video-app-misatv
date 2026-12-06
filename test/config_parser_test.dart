@@ -107,7 +107,7 @@ void main() {
       {
         "spider":"./jar/x.jar;md5;abc",
         "sites":[
-          {"key":"a","type":3,"api":"csp_PushShare","ext":"./lib/token.json$$$./json/a.txt$$$db"},
+          {"key":"a","type":3,"api":"csp_AppYsV2","ext":"./lib/token.json$$$./json/a.txt$$$db"},
           {"key":"b","type":3,"api":"csp_Youtube","ext":"{'token': './lib/token.json', 'json': './json/y.json'}"}
         ],
       }

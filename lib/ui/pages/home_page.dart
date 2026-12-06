@@ -5,21 +5,31 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/theme/apple_tokens.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/site_config.dart';
+import '../../models/source_health.dart';
 import '../../models/vod.dart';
 import '../../services/jar_spider/spider_failure.dart';
 import '../../services/quotes/movie_quotes.dart';
 import '../../state/app_state.dart';
-import '../detail_opener.dart';
 import '../pages/detail_page.dart';
 import '../widgets/drive_config_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
-import '../widgets/import_sheet.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/apple_widgets.dart';
 import '../widgets/source_picker.dart';
+
+/// 只有明确标记为豆瓣/推荐型的源才用全源搜索代替详情页。
+///
+/// 不能用 `id == name` 判断：普通源漏返 `vod_id` 时，解析器会用片名补 ID，
+/// 于是正常资源也会命中该规则，点击后看起来像“没有反应”。
+bool _shouldSearchInsteadOfDetail(
+  VodItem item, {
+  required bool isDoubanSource,
+}) => isDoubanSource;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -58,6 +68,12 @@ class _HomePageState extends State<HomePage> {
 
   /// 站点 / 分类切换后，旧请求的结果直接丢弃。
   int _loadSeq = 0;
+
+  /// 自动跳转已试过的站点（一个会话每个站点只试一次，避免循环跳转）。
+  final Set<String> _autoJumpTried = {};
+
+  /// 正在串行探测下一个有内容的站点（同一时间只跑一轮）。
+  bool _autoJumping = false;
 
   final _scrollController = ScrollController();
   final _pageInput = TextEditingController(text: '1');
@@ -271,6 +287,8 @@ class _HomePageState extends State<HomePage> {
         _loading = false;
         _slowLoading = false;
       });
+      // 主页与分类都空：当前站点无内容，串行试下一个站点。
+      if (visible.isEmpty && classes.isEmpty) _maybeAutoJump(site);
     } on TimeoutException {
       if (!mounted || seq != _loadSeq) return;
       _stopSlowHint();
@@ -279,6 +297,7 @@ class _HomePageState extends State<HomePage> {
         _slowLoading = false;
         _error = _timeoutMessage(site);
       });
+      _maybeAutoJump(site, failed: true);
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
       _stopSlowHint();
@@ -287,6 +306,38 @@ class _HomePageState extends State<HomePage> {
         _slowLoading = false;
         _error = classifySpiderFailure(e).message;
       });
+      _maybeAutoJump(site, failed: true);
+    }
+  }
+
+  /// 当前站点主页无内容（或加载失败）时，串行试下一个站点，直到找到有内容的为止。
+  ///
+  /// 只在片库首页（未选分类）触发；同一站点一个会话只试一次，避免循环；
+  /// 串行单线程、有尝试上限与总预算（见 AppState.findNextContentfulSite），
+  /// 绝不在启动时全量探测、绝不并行。全部无内容时停在当前站点显示空态。
+  void _maybeAutoJump(SourceBean site, {bool failed = false}) {
+    if (_tid != null || _autoJumping) return;
+    if (!_autoJumpTried.add(site.key)) return;
+    final app = AppScope.of(context);
+    // 本次主页加载本身就是一次探测：先记下来，后续站点不再重复请求。
+    if (failed) {
+      app.cacheHomeProbe(SourceHealth.failure(site, _error ?? '加载失败'));
+    } else {
+      final data = _data;
+      if (data != null) app.cacheHomeProbe(SourceHealth.fromHome(site, data));
+    }
+    _autoJumping = true;
+    unawaited(_autoJump(site));
+  }
+
+  Future<void> _autoJump(SourceBean site) async {
+    final app = AppScope.of(context);
+    try {
+      final found = await app.findNextContentfulSite(afterKey: site.key);
+      if (!mounted) return;
+      if (found != null) await app.setActiveSite(found.key);
+    } finally {
+      if (mounted) _autoJumping = false;
     }
   }
 
@@ -471,7 +522,13 @@ class _HomePageState extends State<HomePage> {
     final app = AppScope.of(context);
     _scheduleSync(app);
 
-    if (app.config == null) return const _OnboardingView();
+    if (app.config == null) {
+      return const EmptyState(
+        icon: Icons.inbox_outlined,
+        title: '暂无内容',
+        message: '当前没有可浏览的内容',
+      );
+    }
 
     final site = app.activeSite;
     // 网盘配置源不依赖 JVM / 蜘蛛：即使加固壳解包失败也先给出宿主的登录面板。
@@ -494,8 +551,8 @@ class _HomePageState extends State<HomePage> {
                         12,
                       ),
                       child: _Header(
-                        onImport: () => _showImport(context),
                         onPickSource: () => showSourcePicker(context),
+                        onPickProfile: () => showProfilePicker(context),
                         hidden: 0,
                       ),
                     ),
@@ -590,8 +647,8 @@ class _HomePageState extends State<HomePage> {
                           12,
                         ),
                         child: _Header(
-                          onImport: () => _showImport(context),
                           onPickSource: () => showSourcePicker(context),
+                          onPickProfile: () => showProfilePicker(context),
                           hidden: _hidden,
                         ),
                       ),
@@ -894,7 +951,7 @@ class _HomePageState extends State<HomePage> {
     // 豆瓣/豆豆片单这类推荐源只有推荐数据（详情为空、没有可播线路），
     // 点击直接全源搜索片名。普通源即使漏返 vod_id、退化成 id==name，
     // 也必须打开详情，不能仅凭片名与 ID 相同就改成搜索。
-    if (shouldSearchInsteadOfDetail(
+    if (_shouldSearchInsteadOfDetail(
       item,
       isDoubanSource:
           app.activeSiteIsDouban || app.isDoubanSourceKey(item.sourceKey),
@@ -914,13 +971,6 @@ class _HomePageState extends State<HomePage> {
       if (site.key == item.sourceKey && isDriveConfigSource(site)) return site;
     }
     return null;
-  }
-
-  void _showImport(BuildContext context) async {
-    // 成功提示已统一在 showImportConfigSheet 里弹出（设置页入口也能看到）。
-    final outcome = await showImportConfigSheet(context);
-    if (outcome == null || !context.mounted) return;
-    await _loadHome();
   }
 }
 
@@ -943,12 +993,14 @@ class _FolderEntry {
 
 class _Header extends StatefulWidget {
   const _Header({
-    required this.onImport,
     required this.onPickSource,
+    required this.onPickProfile,
     this.hidden = 0,
   });
-  final VoidCallback onImport;
   final VoidCallback onPickSource;
+
+  /// 切源（订阅）：与设置里的订阅配置、选站弹层顶部的快捷切换共用同一套逻辑。
+  final VoidCallback onPickProfile;
 
   /// 本页被内容过滤隐藏的条数；0 时不显示提示。
   final int hidden;
@@ -1007,6 +1059,16 @@ class _HeaderState extends State<_Header> {
     var next = _random.nextInt(_quotes.length);
     if (next == _quoteIndex) next = (next + 1) % _quotes.length;
     setState(() => _quoteIndex = next);
+  }
+
+  /// 站点行副标题：本次会话已探测出无内容时直接写出来，
+  /// 其余情况只写可用站点数。
+  String _siteSubtitle(AppState app, SourceBean? site) {
+    final usable = app.usableSites.length;
+    if (site != null && app.homeProbeOf(site.key)?.status == 'empty') {
+      return '暂无内容 · $usable 个可用';
+    }
+    return '$usable 个可用';
   }
 
   @override
@@ -1088,113 +1150,50 @@ class _HeaderState extends State<_Header> {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: '导入配置',
-                onPressed: widget.onImport,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-              ),
+              const SizedBox(width: 8),
             ],
           ),
         ],
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            // 左侧整组（站点 / 过滤提示 / 站点数）吃掉剩余宽度，
-            // 导入按钮才能真的贴到行尾、和下面那行的筛选按钮同列。
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: widget.onPickSource,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.14,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.dns_rounded,
-                              size: 16,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                site?.displayName ?? '未选择站点',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.unfold_more_rounded,
-                              size: 14,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  if (widget.hidden > 0) ...[
-                    Icon(
-                      Icons.shield_outlined,
-                      size: 14,
-                      color: theme.colorScheme.primary.withValues(alpha: 0.7),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '已过滤 ${widget.hidden} 条',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Text(
-                    '${app.usableSites.length} 个可用站点',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: 0.65,
-                      ),
-                    ),
-                  ),
-                ],
+        // 宽屏下源 / 站点切换在搜索栏右上角做成胶囊（视觉稿 PC 版），
+        // 这里不再重复放两行。
+        if (!Responsive.isWideLayout(context)) ...[
+          const SizedBox(height: 14),
+          AppleGroup(
+            children: [
+              AppleGroupRow(
+                icon: Icons.subscriptions_rounded,
+                iconColor: theme.colorScheme.primary,
+                title: '源',
+                subtitle:
+                    '共 ${app.standaloneVodProfiles.length + app.depotGroups.length} 个订阅',
+                value: app.activeProfile?.name ?? '未选择',
+                showChevron: true,
+                onTap: widget.onPickProfile,
               ),
-            ),
-            // 台词轮换关掉后导入按钮留在这条站点行，靠右和下面的筛选按钮同列。
-            if (!app.showMovieQuotes) ...[
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: '导入配置',
-                onPressed: widget.onImport,
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 36,
-                ),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+              AppleGroupRow(
+                icon: Icons.dns_rounded,
+                iconColor: AppleTokens.success,
+                title: '站点',
+                subtitle: _siteSubtitle(app, site),
+                value: site?.displayName ?? '未选择站点',
+                showChevron: true,
+                onTap: widget.onPickSource,
               ),
             ],
+          ),
+          if (widget.hidden > 0) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Text(
+                '已过滤 ${widget.hidden} 条',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ),
           ],
-        ),
+        ],
       ],
     );
   }
@@ -1629,116 +1628,6 @@ class _SkeletonGrid extends StatelessWidget {
         ),
         childCount: 12,
       ),
-    );
-  }
-}
-
-class _OnboardingView extends StatelessWidget {
-  const _OnboardingView();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: GlassPanel(
-            padding: const EdgeInsets.all(30),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        theme.colorScheme.primary,
-                        theme.colorScheme.tertiary,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: const Icon(
-                    Icons.playlist_play_rounded,
-                    color: Colors.white,
-                    size: 38,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text('把你的源带进来', style: theme.textTheme.headlineSmall),
-                const SizedBox(height: 10),
-                Text(
-                  '聚剧 不内置任何影视源。导入你自己的 TVBox 订阅后，\n即可浏览、搜索与播放。数据只保存在本机。',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.74),
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final outcome = await showImportConfigSheet(context);
-                    if (outcome == null || !context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          '已导入 ${outcome.report.total} 个站点，'
-                          '${outcome.report.ok} 个可用',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('导入订阅'),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Feature(icon: Icons.bolt_rounded, label: '轻量'),
-                    const SizedBox(width: 20),
-                    _Feature(icon: Icons.lock_outline_rounded, label: '本地'),
-                    const SizedBox(width: 20),
-                    _Feature(icon: Icons.devices_rounded, label: '跨平台'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Feature extends StatelessWidget {
-  const _Feature({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: color,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

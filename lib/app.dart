@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/platform/window_service.dart';
@@ -27,23 +26,10 @@ class AppScope extends InheritedNotifier<AppState> {
 /// 窗口；返回上一层后自动恢复。只统计 [PageRoute]，对话框 / 底部弹层不影响。
 final ValueNotifier<bool> appTitleBarVisible = ValueNotifier<bool>(true);
 
-/// 全局 Navigator：沉浸模式的 Esc / 遥控器返回需要从任意二级页面执行返回。
+/// 全局 Navigator：流转接收等需要在任意位置执行返回 / 导航时使用。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'app-navigator',
 );
-
-/// 返回键分发：没有可 pop 的页面时，由 [ImmersiveShell] 退回首页 Tab。
-final ValueNotifier<int> immersiveBackRequests = ValueNotifier<int>(0);
-
-void _handleImmersiveBack() {
-  final navigator = appNavigatorKey.currentState;
-  if (navigator == null) return;
-  if (navigator.canPop()) {
-    navigator.maybePop();
-    return;
-  }
-  immersiveBackRequests.value++;
-}
 
 class _AppTitleBarObserver extends NavigatorObserver {
   final Set<Route<dynamic>> _pages = <Route<dynamic>>{};
@@ -92,12 +78,8 @@ class JuJuApp extends StatelessWidget {
 
   /// 根界面构造器。
   ///
-  /// 默认为 [AppShell]（沉浸 + 常规双形态）。历史：TV 精简版的入口
-  /// （已删除的 `main_tv.dart`）曾传入 `TvShell`，**并且完全不 import app_shell.dart** ——
-  /// 这样六个常规页面（约 7600 行）不进编译单元，`libapp.so` 才能真的变小。
-  ///
-  /// 为什么不用运行时 `if (kJuJuLite)`：`app_shell.dart` 一旦被 import 就会整个
-  /// 编译进产物，运行时分支省不掉体积。
+  /// 默认为 [AppShell]。历史：TV 精简版曾有独立入口（已删除的 `main_tv.dart`），
+  /// v3.0.0 起只剩这一个常规外壳。
   final Widget Function()? rootBuilder;
 
   @override
@@ -135,8 +117,7 @@ class JuJuApp extends StatelessWidget {
                   children: [
                     ValueListenableBuilder<bool>(
                       valueListenable: appTitleBarVisible,
-                      builder: (context, visible, _) =>
-                          visible && !state.playerSettings.immersiveMode
+                      builder: (context, visible, _) => visible
                           ? const AppTitleBar()
                           : const SizedBox.shrink(),
                     ),
@@ -144,20 +125,6 @@ class JuJuApp extends StatelessWidget {
                   ],
                 ),
               );
-              if (state.playerSettings.immersiveMode) {
-                // 大屏模式：Esc / 遥控器返回先 pop 二级页面，根页面交给外壳回首页。
-                frame = CallbackShortcuts(
-                  bindings: <ShortcutActivator, VoidCallback>{
-                    const SingleActivator(LogicalKeyboardKey.escape):
-                        _handleImmersiveBack,
-                    const SingleActivator(LogicalKeyboardKey.browserBack):
-                        _handleImmersiveBack,
-                    const SingleActivator(LogicalKeyboardKey.gameButtonB):
-                        _handleImmersiveBack,
-                  },
-                  child: frame,
-                );
-              }
               return windowFrame(frame);
             },
             // 启动后检查 GitHub release，有新版本就弹窗（见 UpdateGate）。

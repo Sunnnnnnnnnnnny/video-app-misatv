@@ -28,8 +28,6 @@ class LocalStore {
   static const kActiveSite = 'juju.activeSite';
   static const kThemeMode = 'juju.themeMode';
   static const kAccentIndex = 'juju.accentIndex';
-  static const kNavBarSize = 'juju.navBarSize';
-  static const kNavBarAutoHide = 'juju.navBarAutoHide';
   static const kHomeColumns = 'juju.homeColumns';
   static const kHomeBrowseMode = 'juju.homeBrowseMode';
   static const kShowMovieQuotes = 'juju.showMovieQuotes';
@@ -259,15 +257,6 @@ class LocalStore {
 
   int get accentIndex => _prefs.getInt(kAccentIndex) ?? 0;
   Future<void> setAccentIndex(int index) => _prefs.setInt(kAccentIndex, index);
-
-  /// 底部导航栏尺寸：0 紧凑 / 1 标准 / 2 较大 / 3 超大。
-  int get navBarSize => _prefs.getInt(kNavBarSize) ?? 1;
-  Future<void> setNavBarSize(int value) => _prefs.setInt(kNavBarSize, value);
-
-  /// 底部导航栏是否自动隐藏（只在鼠标靠近窗口底部时滑出）。
-  bool get navBarAutoHide => _prefs.getBool(kNavBarAutoHide) ?? false;
-  Future<void> setNavBarAutoHide(bool value) =>
-      _prefs.setBool(kNavBarAutoHide, value);
 
   /// 首页每行封面数：0 = 自动（按窗口宽度），4-8 = 固定列数。
   int get homeColumns => _prefs.getInt(kHomeColumns) ?? 0;

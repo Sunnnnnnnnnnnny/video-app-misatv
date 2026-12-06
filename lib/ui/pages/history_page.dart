@@ -8,7 +8,7 @@ import '../../models/vod.dart';
 import '../../state/app_state.dart';
 import '../open_player.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/glass.dart';
+import '../../core/theme/apple_tokens.dart';
 import '../widgets/hover_marquee_text.dart';
 import '../widgets/secondary_long_press.dart';
 import 'player_page.dart';
@@ -536,11 +536,15 @@ class _HistoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     return SecondaryLongPressDetector(
       onLongPress: onSecondaryLongPress,
-      child: GlassPanel(
+      child: Container(
         padding: const EdgeInsets.all(10),
-        borderRadius: 18,
+        decoration: BoxDecoration(
+          color: AppleTokens.card(theme.brightness),
+          borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
           onTap: onTap,
           child: Row(
             children: [

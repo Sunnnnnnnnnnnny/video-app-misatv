@@ -166,7 +166,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 sourceKey: item.sourceKey,
                 sourceName: item.sourceName,
               ),
-              badge: item.hasUpdate ? '有更新' : '',
+              badge: item.hasUpdate ? '有更新' : '★ 已收藏',
               onSecondaryLongPress: () => app.requestSearch(item.name),
               onTap: () {
                 // 先导航再清「有更新」标记：一次落盘不值得挡住进详情页。

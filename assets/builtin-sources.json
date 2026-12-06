@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "updated_at": "2026-12-05",
+  "version": "3.0.0",
+  "updated_at": "2026-12-06",
   "app": "聚剧",
   "note": "只含剧集/电影/综艺点播源，无任何直播源。",
   "sources": [
@@ -9,7 +9,7 @@
       "name": "ccdyd CatVod 0821",
       "category": "vod",
       "type": "tvbox-json",
-      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/main/0821.json",
+      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0821.json",
       "priority": 1,
       "note": "在饭太硬配置基础上添加若干优质点播源和解析",
       "repo": "https://github.com/ccdyd/CatVod"
@@ -19,7 +19,7 @@
       "name": "ccdyd CatVod 0827",
       "category": "vod",
       "type": "tvbox-json",
-      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/main/0827.json",
+      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0827.json",
       "priority": 2,
       "note": "jar 包与配置来源于 FongMi",
       "repo": "https://github.com/ccdyd/CatVod"
@@ -29,7 +29,7 @@
       "name": "ccdyd CatVod 0707",
       "category": "vod",
       "type": "tvbox-json",
-      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/main/0707.json",
+      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0707.json",
       "priority": 1,
       "note": "分支 main 未逐个验证；导入失败时自动跳过并记日志",
       "repo": "https://github.com/ccdyd/CatVod"
@@ -39,7 +39,7 @@
       "name": "ccdyd CatVod 0826",
       "category": "vod",
       "type": "tvbox-json",
-      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/main/0826.json",
+      "url": "https://raw.githubusercontent.com/ccdyd/CatVod/master/0826.json",
       "priority": 2,
       "note": "完全来源于饭太硬的 jar 包和配置",
       "repo": "https://github.com/ccdyd/CatVod"
@@ -61,15 +61,6 @@
       "url": "http://肥猫.net/",
       "priority": 1,
       "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
-    },
-    {
-      "id": "meowcf-tvbox",
-      "name": "meowcf TVBox 老牌稳定源",
-      "category": "vod",
-      "type": "tvbox-json",
-      "url": "https://freed.yuanhsing.cf/tvbox/meowcf.json",
-      "priority": 2,
-      "note": "2026 亲测列表中的老牌稳定源，分类清晰，更新快"
     },
     {
       "id": "smallniangao-tvbox",
@@ -95,7 +86,7 @@
       "name": "王二小",
       "category": "vod",
       "type": "tvbox-json",
-      "url": "http://new.王二小放牛娃.top",
+      "url": "https://9280.kstore.vip/wex.json",
       "priority": 2,
       "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
     },
@@ -105,15 +96,6 @@
       "category": "vod",
       "type": "tvbox-json",
       "url": "http://xhztv.top/dc",
-      "priority": 2,
-      "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
-    },
-    {
-      "id": "xiaohezi-4k",
-      "name": "小盒子4K",
-      "category": "vod",
-      "type": "tvbox-json",
-      "url": "http://xhztv.top/4k.json",
       "priority": 2,
       "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
     },
@@ -132,15 +114,6 @@
       "category": "vod",
       "type": "tvbox-json",
       "url": "http://ztha.top/TVBox/GYCK.json",
-      "priority": 2,
-      "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
-    },
-    {
-      "id": "chuangxiang-tvbox",
-      "name": "创享影视",
-      "category": "vod",
-      "type": "tvbox-json",
-      "url": "https://ys.cxkjg.cn/api/provide/tvbox",
       "priority": 2,
       "note": "来自 awesome-zhuiju-free：TVBox 配置五星"
     },

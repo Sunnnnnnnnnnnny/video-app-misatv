@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
-import '../../core/app_variant.dart';
 import '../../core/app_version.dart';
+import '../../core/theme/apple_tokens.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/net/proxy_config.dart';
 import '../../core/net/proxy_runtime.dart';
@@ -43,7 +43,7 @@ import '../../state/app_state.dart';
 import '../widgets/drive_cookie_dialog.dart';
 import '../widgets/drive_web_login_dialog.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/glass.dart';
+import '../widgets/apple_widgets.dart';
 import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
 import '../widgets/name_input_dialog.dart';
@@ -66,10 +66,6 @@ part 'settings/import_section.dart';
 part 'settings/runtime_tiles.dart';
 part 'settings/source_widgets.dart';
 
-/// 安卓端设置页使用原生 Material 列表样式（去掉玻璃拟态与 hover/自绘顶栏那套桌面语言）。
-bool get _androidSettingsUi =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -87,10 +83,6 @@ class SettingsPageState extends State<SettingsPage> {
   /// 源审计结果是否只看异常项。
   bool _auditOnlyFailed = false;
 
-  /// 是否正在手动导入默认源（按钮 loading + 进度文案）。
-  bool _importingDefaults = false;
-  String _importDefaultsProgress = '';
-
   static const int _contentPage = 0;
   static const int _playPage = 1;
   static const int _accountPage = 2;
@@ -106,32 +98,6 @@ class SettingsPageState extends State<SettingsPage> {
     if (index == _pageIndex) return;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() => _pageIndex = index);
-  }
-
-  /// 手动导入默认源（v2.0.0 起启动不再自动导入，由用户在这里触发）。
-  ///
-  /// 进行中按钮变 loading 并显示「正在导入默认源 n/17」；
-  /// 完成后 SnackBar 报导入 / 跳过 / 失败条数，失败的源名逐条列出
-  /// （王二小等已知易失败的源绝不能静默跳过）。
-  /// 实现见 lib/ui/widgets/import_defaults_action.dart（与「内置源」
-  /// 分组里的按钮共用同一份，避免两份拷贝慢慢走样）。
-  Future<void> _importDefaultSources(BuildContext context, AppState app) async {
-    if (_importingDefaults) return;
-    // 先在同步段取好 messenger：await 之后 context 可能失效
-    //（use_build_context_synchronously，见 ee0e6f9 修复）。
-    final messenger = ScaffoldMessenger.of(context);
-    await runImportDefaultSources(
-      app: app,
-      messenger: messenger,
-      onProgressState: (loading, progress) {
-        if (!mounted) return;
-        setState(() {
-          _importingDefaults = loading;
-          _importDefaultsProgress = progress;
-        });
-      },
-      isMounted: () => mounted,
-    );
   }
 
   Future<void> _exportSkipSegments(AppState app) async {
@@ -275,57 +241,19 @@ class SettingsPageState extends State<SettingsPage> {
                 isAndroid ? 96 : 120,
               ),
               children: [
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '设置',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontSize: isAndroid ? 22 : 26,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '所有数据都只保存在这台设备上',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_pageIndex == _contentPage)
-                      FilledButton.tonalIcon(
-                        onPressed: () => showImportConfigSheet(context),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('导入源'),
-                      ),
-                    if (_pageIndex == _contentPage) const SizedBox(width: 8),
-                    if (_pageIndex == _contentPage)
-                      FilledButton.tonalIcon(
-                        onPressed: _importingDefaults
-                            ? null
-                            : () => _importDefaultSources(context, app),
-                        icon: _importingDefaults
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.auto_awesome_rounded),
-                        label: Text(
-                          _importingDefaults
-                              ? _importDefaultsProgress
-                              : '导入默认源',
+                    Text('设置', style: theme.textTheme.headlineLarge),
+                    const SizedBox(height: 3),
+                    Text(
+                      '所有数据都只保存在这台设备上',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.5,
                         ),
                       ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -335,37 +263,16 @@ class SettingsPageState extends State<SettingsPage> {
                   // Fork：内置源（手动导入默认源、每 6 小时自动更新、发现新源）。
                   _Section(
                     title: '内置源',
-                    icon: Icons.auto_awesome_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
-                    summary: const Text('手动导入默认源；每 6 小时自动更新；可发现新源'),
+                    summary: const Text('每 6 小时自动更新；可发现新源'),
                     child: BuiltinSourceTiles(app: app),
                   ),
                   subscriptionConfigSection(context, app),
                   const SizedBox(height: 16),
-                  _Section(
-                    title: '站点',
-                    icon: Icons.dns_rounded,
-                    collapsible: true,
-                    initiallyExpanded: false,
-                    trailing: Text(
-                      '${app.usableSites.length} / ${app.config?.sites.length ?? 0} 可用',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                    summary: _SiteSummary(app: app),
-                    child: (app.config?.sites.isEmpty ?? true)
-                        ? const EmptyState(
-                            icon: Icons.source_outlined,
-                            title: '没有站点',
-                            message: '导入配置后在这里切换站点',
-                            compact: true,
-                          )
-                        : _SiteList(sites: app.config!.sites, app: app),
-                  ),
                   const SizedBox(height: 16),
                   _Section(
                     title: 'Kazumi 规则',
-                    icon: Icons.auto_awesome_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -460,7 +367,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '导入诊断',
-                    icon: Icons.healing_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -529,7 +435,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '源审计',
-                    icon: Icons.manage_search_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -691,7 +596,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '源健康',
-                    icon: Icons.health_and_safety_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -757,7 +661,6 @@ class SettingsPageState extends State<SettingsPage> {
                 if (_pageIndex == _playPage) ...[
                   _Section(
                     title: '外观',
-                    icon: Icons.palette_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -791,123 +694,6 @@ class SettingsPageState extends State<SettingsPage> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        Text('底部横条', style: theme.textTheme.labelMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          '常驻时固定在底部；自动隐藏时只在鼠标靠近窗口底部时滑出，并可遮住上方封面',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.55,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final item in const [
-                              (false, '常驻'),
-                              (true, '自动隐藏'),
-                            ])
-                              ChoiceChip(
-                                label: Text(item.$2),
-                                selected: app.navBarAutoHide == item.$1,
-                                onSelected: (_) =>
-                                    app.setNavBarAutoHide(item.$1),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text('横条大小', style: theme.textTheme.labelMedium),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final item in const [
-                              (0, '紧凑'),
-                              (1, '标准'),
-                              (2, '较大'),
-                              (3, '超大'),
-                            ])
-                              ChoiceChip(
-                                label: Text(item.$2),
-                                selected: app.navBarSize == item.$1,
-                                onSelected: (_) => app.setNavBarSize(item.$1),
-                              ),
-                          ],
-                        ),
-                        const Divider(height: 24),
-                        const SizedBox(height: 4),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('沉浸观影模式'),
-                          subtitle: const Text(
-                            '大屏 TV 布局：首页海报轮播、横图卡片、沉浸式详情页（选集自动匹配 B 站/TMDB 剧照）；播放器保持不变',
-                          ),
-                          value: app.playerSettings.immersiveMode,
-                          onChanged: (value) async {
-                            // 先显式还原窗口，再切回普通布局；只依赖外壳
-                            // dispose 时退出全屏，Windows 上会偶发残留全屏。
-                            if (!value) await exitImmersiveFullscreen();
-                            await app.setPlayerSettings(
-                              app.playerSettings.copyWith(immersiveMode: value),
-                            );
-                            if (context.mounted) {
-                              _settingsSnack(
-                                context,
-                                value ? '已开启沉浸观影模式' : '已退出沉浸观影模式',
-                              );
-                            }
-                          },
-                        ),
-                        if (app.playerSettings.immersiveMode) ...[
-                          const SizedBox(height: 2),
-                          Text('沉浸模式字号', style: theme.textTheme.labelMedium),
-                          const SizedBox(height: 4),
-                          Text(
-                            '只影响沉浸观影的首页、搜索、历史、收藏与详情页，播放器保持不变',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.55,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final item in const [
-                                (1.0, '标准'),
-                                (1.1, '大'),
-                                (1.2, '特大'),
-                              ])
-                                ChoiceChip(
-                                  label: Text(item.$2),
-                                  selected:
-                                      (app.playerSettings.immersiveFontScale -
-                                              item.$1)
-                                          .abs() <
-                                      0.01,
-                                  onSelected: (_) async {
-                                    await app.setPlayerSettings(
-                                      app.playerSettings.copyWith(
-                                        immersiveFontScale: item.$1,
-                                      ),
-                                    );
-                                    if (context.mounted) {
-                                      _settingsSnack(
-                                        context,
-                                        '沉浸模式字号：${item.$2}',
-                                      );
-                                    }
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('首页台词轮换'),
@@ -922,10 +708,9 @@ class SettingsPageState extends State<SettingsPage> {
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text('内置播放器独立窗口'),
-                            subtitle: Text(
+                            subtitle: const Text(
                               '在软件主界面之外打开独立播放器窗口，主界面保持可见；'
-                              '关闭则像现在一样在软件主界面内播放'
-                              '${app.playerSettings.immersiveMode && app.playerSettings.popOutPlayer ? '（沉浸观影模式下暂停生效，退出后自动恢复）' : ''}',
+                              '关闭则像现在一样在软件主界面内播放',
                             ),
                             value: app.playerSettings.popOutPlayer,
                             onChanged: (value) async {
@@ -935,15 +720,9 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                               );
                               if (!context.mounted) return;
-                              final paused =
-                                  value && app.playerSettings.immersiveMode;
                               _settingsSnack(
                                 context,
-                                !value
-                                    ? '内置播放器已改为嵌入主界面'
-                                    : paused
-                                    ? '已开启：沉浸观影模式下暂停生效，退出后自动恢复'
-                                    : '内置播放器将以独立窗口打开',
+                                !value ? '内置播放器已改为嵌入主界面' : '内置播放器将以独立窗口打开',
                               );
                             },
                           ),
@@ -962,16 +741,11 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '界面与首页',
-                    icon: Icons.dashboard_customize_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
-                    trailing: Text(
-                      app.playerSettings.immersiveMode ? '沉浸观影' : '标准布局',
-                      style: theme.textTheme.labelSmall,
-                    ),
+                    trailing: Text('标准布局', style: theme.textTheme.labelSmall),
                     summary: Text(
-                      '沉浸观影：${app.playerSettings.immersiveMode ? '开' : '关'}'
-                      ' · 台词轮换：${app.showMovieQuotes ? '开' : '关'}'
+                      '台词轮换：${app.showMovieQuotes ? '开' : '关'}'
                       ' · 每行 ${app.homeColumns == 0 ? '自动' : '${app.homeColumns} 个'}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurface.withValues(
@@ -1095,7 +869,6 @@ class SettingsPageState extends State<SettingsPage> {
                   _Section(
                     key: _playSectionKey,
                     title: '播放行为',
-                    icon: Icons.play_circle_outline_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1209,7 +982,6 @@ class SettingsPageState extends State<SettingsPage> {
                       defaultTargetPlatform == TargetPlatform.android) ...[
                     _Section(
                       title: '解码内核',
-                      icon: Icons.memory_rounded,
                       collapsible: true,
                       initiallyExpanded: false,
                       trailing: Text(
@@ -1262,7 +1034,6 @@ class SettingsPageState extends State<SettingsPage> {
                   ],
                   _Section(
                     title: '缓冲与缓存',
-                    icon: Icons.speed_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1323,7 +1094,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '画面与播放器',
-                    icon: Icons.aspect_ratio_rounded,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1372,7 +1142,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '下载与网盘',
-                    icon: Icons.cloud_download_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1439,7 +1208,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '协同与媒体',
-                    icon: Icons.hub_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     summary: Text(
@@ -1499,7 +1267,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '网络',
-                    icon: Icons.vpn_lock_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1533,7 +1300,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '字幕与弹幕',
-                    icon: Icons.subtitles_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1605,7 +1371,6 @@ class SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 16),
                     _Section(
                       title: '运行时组件',
-                      icon: Icons.memory_rounded,
                       collapsible: true,
                       initiallyExpanded: false,
                       trailing: Text(
@@ -1662,7 +1427,6 @@ class SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 16),
                     _Section(
                       title: '性能',
-                      icon: Icons.speed_rounded,
                       collapsible: true,
                       initiallyExpanded: false,
                       trailing: Text(
@@ -1728,7 +1492,6 @@ class SettingsPageState extends State<SettingsPage> {
                 if (_pageIndex == _safetyPage) ...[
                   _Section(
                     title: '隐私与快捷键',
-                    icon: Icons.keyboard_outlined,
                     collapsible: true,
                     initiallyExpanded: false,
                     trailing: Text(
@@ -1769,7 +1532,6 @@ class SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 16),
                   _Section(
                     title: '关于',
-                    icon: Icons.info_outline_rounded,
                     // 关于是设置页唯一常驻展开的父分类（其余分类都必须可折叠）。
                     collapsible: false,
                     trailing: Text(
@@ -1907,21 +1669,13 @@ const _allSettingsPages = <(IconData, String)>[
 ///   · 「播放与外观」= 主题色 / 字号 / 快捷键 / 性能调参 —— 遥控器上很难操作，
 ///     而且 TV 的外观基本是固定的深色大屏。
 ///
-/// 注意这里用**索引映射**而不是直接改 `_settingsPages`：
-/// 页面重建时 `_pageIndex` 是真实下标（0/1/2/3），只有分页条上的显示项被过滤，
-/// 否则点「网盘与数据」会跳到「播放与外观」的内容。
-const List<int> _tvVisiblePages = <int>[0, 2];
-
 /// 当前构建下分页条要显示的 (真实下标, 图标, 标题)。
 List<(int, IconData, String)> get _visibleSettingsPages => [
-  for (final i
-      in kJuJuLite
-          ? _tvVisiblePages
-          : List<int>.generate(_allSettingsPages.length, (x) => x))
+  for (final i in List<int>.generate(_allSettingsPages.length, (x) => x))
     (i, _allSettingsPages[i].$1, _allSettingsPages[i].$2),
 ];
 
-/// 设置页卡片容器：桌面沿用玻璃面板，安卓换成扁平 Material 卡片。
+/// 设置页卡片容器：Apple 分组卡片（14 圆角），全平台同一套样式。
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({required this.child});
 
@@ -1929,21 +1683,17 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (_androidSettingsUi) {
-      return Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: child,
-        ),
-      );
-    }
-    return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-      borderRadius: 24,
-      child: child,
+    final brightness = Theme.of(context).brightness;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppleTokens.card(brightness),
+        borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: child,
+      ),
     );
   }
 }
@@ -1957,115 +1707,76 @@ class _SettingsPager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_androidSettingsUi) {
-      // 安卓：Material 顶部 Tab（下划线指示器，可横向滚动），
-      // 不再用玻璃胶囊按钮，点击区域也更接近原生控件。
-      return SingleChildScrollView(
+    final brightness = theme.brightness;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppleTokens.searchField(brightness),
+        borderRadius: BorderRadius.circular(AppleTokens.radiusSegmented),
+      ),
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
             for (final page in _visibleSettingsPages)
-              InkWell(
-                onTap: () => onChanged(page.$1),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        width: 2,
-                        color: index == page.$1
-                            ? theme.colorScheme.primary
-                            : Colors.transparent,
-                      ),
-                    ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: InkWell(
+                  onTap: () => onChanged(page.$1),
+                  borderRadius: BorderRadius.circular(
+                    AppleTokens.radiusSegmentedSelected,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        page.$2,
-                        size: 18,
-                        color: index == page.$1
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: index == page.$1
+                          ? AppleTokens.card(brightness)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(
+                        AppleTokens.radiusSegmentedSelected,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        page.$3,
-                        style: theme.textTheme.labelLarge?.copyWith(
+                      boxShadow: index == page.$1
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          page.$2,
+                          size: 16,
                           color: index == page.$1
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                          fontWeight: index == page.$1
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                              ? theme.colorScheme.onSurface
+                              : AppleTokens.secondaryText(brightness),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          page.$3,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: index == page.$1
+                                ? theme.colorScheme.onSurface
+                                : AppleTokens.secondaryText(brightness),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
           ],
         ),
-      );
-    }
-    return GlassPanel(
-      padding: const EdgeInsets.all(6),
-      borderRadius: 20,
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final page in _visibleSettingsPages)
-            InkWell(
-              onTap: () => onChanged(page.$1),
-              borderRadius: BorderRadius.circular(14),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: index == page.$1
-                      ? theme.colorScheme.primary.withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: index == page.$1
-                        ? theme.colorScheme.primary.withValues(alpha: 0.35)
-                        : Colors.transparent,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      page.$2,
-                      size: 16,
-                      color: index == page.$1
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.76),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      page.$3,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: index == page.$1
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface.withValues(
-                                alpha: 0.75,
-                              ),
-                        fontWeight: index == page.$1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -2075,7 +1786,6 @@ class _Section extends StatefulWidget {
   const _Section({
     super.key,
     required this.title,
-    required this.icon,
     required this.child,
     this.trailing,
     this.collapsible = true,
@@ -2084,7 +1794,6 @@ class _Section extends StatefulWidget {
   });
 
   final String title;
-  final IconData icon;
   final Widget child;
   final Widget? trailing;
 
@@ -2109,98 +1818,70 @@ class _SectionState extends State<_Section> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final header = Row(
-      children: [
-        Icon(widget.icon, size: 18, color: theme.colorScheme.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(widget.title, style: theme.textTheme.titleMedium)),
-        ?widget.trailing,
-        if (widget.collapsible) ...[
-          const SizedBox(width: 4),
-          AnimatedRotation(
-            turns: _expanded ? 0.5 : 0,
-            duration: const Duration(milliseconds: 150),
-            child: Icon(
-              Icons.expand_more_rounded,
-              size: 20,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+    final brightness = theme.brightness;
+    final showBody = !widget.collapsible || _expanded;
+    // Apple 分组标题：13pt 半粗体说明灰，标题在卡片外面；折叠箭头留在同一行。
+    final header = InkWell(
+      onTap: widget.collapsible
+          ? () => setState(() => _expanded = !_expanded)
+          : null,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: AppleTokens.footnoteSize,
+                  fontWeight: FontWeight.w600,
+                  color: AppleTokens.caption(brightness),
+                  letterSpacing: 0.4,
+                ),
+              ),
             ),
-          ),
-        ],
-      ],
-    );
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!widget.collapsible || _expanded) ...[
-          const SizedBox(height: 12),
-          widget.child,
-        ] else if (widget.summary != null) ...[
-          const SizedBox(height: 10),
-          widget.summary!,
-        ],
-      ],
-    );
-    if (_androidSettingsUi) {
-      // 安卓：扁平 Material 分组 + 48dp 以上的点击行，去掉玻璃边框与阴影。
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.collapsible)
-                InkWell(
-                  onTap: () => setState(() => _expanded = !_expanded),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: header,
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: header,
+            ?widget.trailing,
+            if (widget.collapsible) ...[
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: _expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: Icon(
+                  Icons.expand_more_rounded,
+                  size: 20,
+                  color: AppleTokens.secondaryText(brightness),
                 ),
-              if (!widget.collapsible || _expanded || widget.summary != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: content,
-                ),
+              ),
             ],
-          ),
-        ),
-      );
-    }
-    return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      borderRadius: 24,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.collapsible)
-            InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              borderRadius: BorderRadius.circular(12),
-              child: header,
-            )
-          else
-            header,
-          if (!widget.collapsible || _expanded) ...[
-            const SizedBox(height: 12),
-            widget.child,
-          ] else if (widget.summary != null) ...[
-            const SizedBox(height: 10),
-            widget.summary!,
           ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          if (showBody || widget.summary != null)
+            Container(
+              decoration: BoxDecoration(
+                color: AppleTokens.card(brightness),
+                borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                child: showBody ? widget.child : widget.summary!,
+              ),
+            ),
         ],
       ),
     );

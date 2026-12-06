@@ -394,8 +394,6 @@ class PlayerSettings {
     this.spiderPoolSize = 3,
     this.externalPlayers = const [],
     this.defaultPlayer = kDefaultPlayerBuiltin,
-    this.immersiveMode = false,
-    this.immersiveFontScale = 1.0,
     this.popOutPlayer = false,
     this.tmdbApiKey = '',
     this.tmdbReadToken = '',
@@ -435,19 +433,12 @@ class PlayerSettings {
   /// 详情页点击播放时优先使用的播放器；见 `kDefaultPlayer*`。
   final String defaultPlayer;
 
-  /// 沉浸观影模式：除播放器外的页面切换为大屏 TV 布局。
-  final bool immersiveMode;
-
-  /// 沉浸观影模式的大屏字号倍率：1.0 = 标准，1.1 = 大，1.2 = 特大。
-  final double immersiveFontScale;
-
   /// 内置播放器独立窗口：在主界面之外另开一个完整播放器窗口；
-  /// false = 与现在一样嵌入软件主界面。沉浸观影模式下不生效。
+  /// false = 与现在一样嵌入软件主界面。
   final bool popOutPlayer;
 
-  /// [popOutPlayer] 的实际生效值：沉浸观影模式是独占全屏的大屏布局，
-  /// 此时独立窗口一律不弹（设置本身保留，退出沉浸后自动恢复）。
-  bool get effectivePopOutPlayer => popOutPlayer && !immersiveMode;
+  /// [popOutPlayer] 的实际生效值（保留一层封装，供调用方统一判断）。
+  bool get effectivePopOutPlayer => popOutPlayer;
 
   /// TMDB 的 v3 API Key（32 位十六进制，走 query 的 `api_key`）；空 = 未填。
   final String tmdbApiKey;
@@ -458,7 +449,7 @@ class PlayerSettings {
   final String tmdbReadToken;
 
   /// 老板键：暂停视频并隐藏到托盘 / 原样恢复；见 [kBossKeyShortcuts]。
-  /// `off` = 关闭；沉浸观影模式下不生效。
+  /// `off` = 关闭。
   final String bossKey;
 
   String get defaultCustomPlayerPathValue =>
@@ -489,8 +480,6 @@ class PlayerSettings {
     int? spiderPoolSize,
     List<ExternalPlayerEntry>? externalPlayers,
     String? defaultPlayer,
-    bool? immersiveMode,
-    double? immersiveFontScale,
     bool? popOutPlayer,
     String? tmdbApiKey,
     String? tmdbReadToken,
@@ -524,8 +513,6 @@ class PlayerSettings {
     spiderPoolSize: (spiderPoolSize ?? this.spiderPoolSize).clamp(1, 8),
     externalPlayers: externalPlayers ?? this.externalPlayers,
     defaultPlayer: normalizeDefaultPlayer(defaultPlayer ?? this.defaultPlayer),
-    immersiveMode: immersiveMode ?? this.immersiveMode,
-    immersiveFontScale: immersiveFontScale ?? this.immersiveFontScale,
     popOutPlayer: popOutPlayer ?? this.popOutPlayer,
     tmdbApiKey: tmdbApiKey ?? this.tmdbApiKey,
     tmdbReadToken: tmdbReadToken ?? this.tmdbReadToken,
@@ -611,8 +598,6 @@ class PlayerSettings {
     'spiderPoolSize': spiderPoolSize,
     'externalPlayers': externalPlayers.map((e) => e.toJson()).toList(),
     'defaultPlayer': defaultPlayer,
-    'immersiveMode': immersiveMode,
-    'immersiveFontScale': immersiveFontScale,
     'popOutPlayer': popOutPlayer,
     'tmdbApiKey': tmdbApiKey,
     'tmdbReadToken': tmdbReadToken,
@@ -675,10 +660,6 @@ class PlayerSettings {
       defaultPlayer: normalizeDefaultPlayer(
         (j['defaultPlayer'] ?? '').toString(),
       ),
-      immersiveMode: (j['immersiveMode'] as bool?) ?? false,
-      immersiveFontScale: ((j['immersiveFontScale'] as num?)?.toDouble() ?? 1.0)
-          .clamp(1.0, 1.5)
-          .toDouble(),
       popOutPlayer: (j['popOutPlayer'] as bool?) ?? false,
       tmdbApiKey: (j['tmdbApiKey'] ?? '').toString().trim(),
       tmdbReadToken: (j['tmdbReadToken'] ?? '').toString().trim(),

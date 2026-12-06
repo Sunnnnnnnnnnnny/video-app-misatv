@@ -29,8 +29,8 @@ void main() {
     expect(wideCols, greaterThanOrEqualTo(7));
   });
 
-  test('设置页：平板内容更宽，手机不变', () {
-    expect(Responsive.settingsMaxWidth(tablet: true), 1160.0);
-    expect(Responsive.settingsMaxWidth(tablet: false), 1000.0);
+  test('设置页：v3.0.0 Apple 视觉稿定为 660dp 居中列，平板与手机一致', () {
+    expect(Responsive.settingsMaxWidth(tablet: true), 660.0);
+    expect(Responsive.settingsMaxWidth(tablet: false), 660.0);
   });
 }

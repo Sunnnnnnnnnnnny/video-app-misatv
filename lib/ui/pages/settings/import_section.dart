@@ -1,92 +1,247 @@
 part of '../settings_page.dart';
 
-/// 设置页「内容与订阅」分页里的「订阅配置」分组（Phase 4B 从
-/// settings_page.dart 原样拆出来；行为不变）。
+/// 设置页「内容与订阅」分页里的「订阅与站点」分组：订阅与站点是联集选择，
+/// 不再是两个平级卡片。
 ///
-/// 订阅列表本身在 settings/source_widgets.dart（_ProfileTile /
-/// _DepotGroupTile / _ProfileSummary）；导入入口是
-/// lib/ui/widgets/import_sheet.dart 的 showImportConfigSheet，
-/// 本地文件按钮走 settings/runtime_tiles.dart 的 _importLocal*，
-/// 两者共用同一份选文件 + 导入逻辑。
+/// 结构（自上而下）：导入行（导入订阅 / 导入默认源）→ 本地导入与管理操作
+/// → 订阅列表（点按切换当前订阅）→ 当前订阅的站点（点按切换当前站点）。
+/// 站点列表始终属于当前订阅；切换订阅后下方站点自动跟着变。
+/// 导入入口见 lib/ui/widgets/import_sheet.dart 的 showImportConfigSheet
+/// 与 lib/ui/widgets/import_defaults_action.dart 的 runImportDefaultSources。
 Widget subscriptionConfigSection(BuildContext context, AppState app) {
   final theme = Theme.of(context);
+  final profile = app.activeProfile;
+  final sites = app.config?.sites ?? const <SourceBean>[];
   return _Section(
-    title: '订阅配置',
-    icon: Icons.playlist_add_check_rounded,
+    title: '订阅与站点',
     collapsible: true,
     initiallyExpanded: false,
     trailing: Text(
-      '${app.vodProfiles.length} 个',
+      '${app.usableSites.length} / ${sites.length} 可用',
       style: theme.textTheme.labelSmall,
     ),
-    summary: _ProfileSummary(app: app),
-    child: app.vodProfiles.isEmpty
-        ? EmptyState(
+    summary: _SubscriptionSiteSummary(app: app),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _ImportRows(),
+        if (app.vodProfiles.isEmpty)
+          const EmptyState(
             icon: Icons.inbox_outlined,
             title: '还没有配置',
-            message: '导入 TVBox JSON 订阅开始使用',
+            message: '从上方导入 TVBox JSON 订阅开始使用',
             compact: true,
-            action: FilledButton.tonalIcon(
-              onPressed: () => showImportConfigSheet(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('导入订阅'),
-            ),
           )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        else ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
             children: [
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  if (!kIsWeb) ...[
-                    TextButton.icon(
-                      onPressed: () => _importLocalJsonFile(context),
-                      icon: const Icon(Icons.file_open_outlined, size: 17),
-                      label: Text(_androidSettingsUi ? '本地配置目录' : '本地 JSON'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _importLocalPyFiles(context),
-                      icon: const Icon(Icons.code_rounded, size: 17),
-                      label: const Text('本地 PY（可多选）'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _importLocalPackage(context),
-                      icon: const Icon(Icons.folder_open_rounded, size: 17),
-                      label: const Text('本地包'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _importLocalPackage(context, zip: true),
-                      icon: const Icon(Icons.archive_outlined, size: 17),
-                      label: const Text('本地包 ZIP'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _showProfileHistory(context, app),
-                      icon: const Icon(Icons.history_rounded, size: 17),
-                      label: Text('订阅历史（${app.profileHistory.length}）'),
-                    ),
-                    TextButton.icon(
-                      onPressed: app.vodProfiles.length < 2
-                          ? null
-                          : () => _exportMerged(context),
-                      icon: const Icon(Icons.merge_rounded, size: 17),
-                      label: const Text('合并导出'),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 8),
-              for (final profile in app.standaloneVodProfiles) ...[
-                _ProfileTile(profile: profile, app: app),
-                const SizedBox(height: 8),
-              ],
-              for (final group in app.depotGroups) ...[
-                _DepotGroupTile(group: group, app: app),
-                const SizedBox(height: 8),
+              if (!kIsWeb) ...[
+                TextButton.icon(
+                  onPressed: () => _importLocalJsonFile(context),
+                  icon: const Icon(Icons.file_open_outlined, size: 17),
+                  label: const Text('本地配置目录'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _importLocalPyFiles(context),
+                  icon: const Icon(Icons.code_rounded, size: 17),
+                  label: const Text('本地 PY（可多选）'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _importLocalPackage(context),
+                  icon: const Icon(Icons.folder_open_rounded, size: 17),
+                  label: const Text('本地包'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _importLocalPackage(context, zip: true),
+                  icon: const Icon(Icons.archive_outlined, size: 17),
+                  label: const Text('本地包 ZIP'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _showProfileHistory(context, app),
+                  icon: const Icon(Icons.history_rounded, size: 17),
+                  label: Text('订阅历史（${app.profileHistory.length}）'),
+                ),
+                TextButton.icon(
+                  onPressed: app.vodProfiles.length < 2
+                      ? null
+                      : () => _exportMerged(context),
+                  icon: const Icon(Icons.merge_rounded, size: 17),
+                  label: const Text('合并导出'),
+                ),
               ],
             ],
           ),
+          const SizedBox(height: 8),
+          for (final profile in app.standaloneVodProfiles) ...[
+            _ProfileTile(profile: profile, app: app),
+            const SizedBox(height: 8),
+          ],
+          for (final group in app.depotGroups) ...[
+            _DepotGroupTile(group: group, app: app),
+            const SizedBox(height: 8),
+          ],
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text('站点', style: theme.textTheme.titleSmall),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  profile == null ? '' : '（${profile.name}）',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${app.usableSites.length} / ${sites.length} 可用',
+                style: theme.textTheme.labelSmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (sites.isEmpty)
+            const EmptyState(
+              icon: Icons.source_outlined,
+              title: '没有站点',
+              message: '当前订阅没有站点',
+              compact: true,
+            )
+          else
+            _SiteList(sites: sites, app: app),
+        ],
+      ],
+    ),
   );
+}
+
+/// 「订阅与站点」折叠时的摘要：当前订阅与当前站点一行写清。
+class _SubscriptionSiteSummary extends StatelessWidget {
+  const _SubscriptionSiteSummary({required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hint = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+    );
+    final profile = app.activeProfile;
+    if (profile == null) return Text('还没有配置，点击展开导入订阅', style: hint);
+    final site = app.activeSite;
+    return Row(
+      children: [
+        Text('当前', style: hint),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            profile.isLazy ? '${profile.name}（未加载）' : profile.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text('·', style: hint),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            site == null ? '未选站点' : site.displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text('点击展开管理', style: hint),
+      ],
+    );
+  }
+}
+
+/// 订阅分组里的两行导入入口（与其它行同款 ListTile，不是悬浮按钮）。
+///
+/// 导入默认源共用 lib/ui/widgets/import_defaults_action.dart 的唯一实现；
+/// 进行中行内显示进度（「正在导入默认源 n/17」），完成后 SnackBar 报结果。
+class _ImportRows extends StatefulWidget {
+  const _ImportRows();
+
+  @override
+  State<_ImportRows> createState() => _ImportRowsState();
+}
+
+class _ImportRowsState extends State<_ImportRows> {
+  bool _importingDefaults = false;
+  String _importDefaultsProgress = '';
+
+  Future<void> _importDefaults(AppState app) async {
+    if (_importingDefaults) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await runImportDefaultSources(
+      app: app,
+      messenger: messenger,
+      onProgressState: (loading, progress) {
+        if (!mounted) return;
+        setState(() {
+          _importingDefaults = loading;
+          _importDefaultsProgress = progress;
+        });
+      },
+      isMounted: () => mounted,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final brightness = Theme.of(context).brightness;
+    // 行直接落在外层 _Section 卡片里，不再另套一层分组卡片。
+    return Column(
+      children: [
+        AppleGroupRow(
+          icon: Icons.add_rounded,
+          iconColor: const Color(0xFF5856D6),
+          title: '导入订阅',
+          subtitle: '导入 TVBox JSON 订阅（链接 / 本地文件）',
+          showChevron: true,
+          onTap: () => showImportConfigSheet(context),
+        ),
+        Divider(
+          height: AppleTokens.hairline,
+          thickness: AppleTokens.hairline,
+          color: AppleTokens.separator(brightness),
+        ),
+        AppleGroupRow(
+          icon: Icons.download_rounded,
+          iconColor: const Color(0xFFFF9500),
+          title: '导入默认源',
+          subtitle: _importingDefaults
+              ? _importDefaultsProgress
+              : '导入聚剧内置的点播源订阅',
+          trailing: _importingDefaults
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : null,
+          showChevron: !_importingDefaults,
+          onTap: _importingDefaults ? null : () => _importDefaults(app),
+        ),
+      ],
+    );
+  }
 }
 
 Future<void> _showProfileHistory(BuildContext context, AppState app) async {

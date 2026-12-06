@@ -2,7 +2,7 @@
 
 **聚剧：只看剧集、电影、综艺的点播播放器，自用。**
 
-多源聚合点播：内置 17 个剧集 / 电影 / 综艺点播源，聚合搜索、换源集数不变、进度断点续看。没有直播，没有电视台。
+多源聚合点播：内置 14 个剧集 / 电影 / 综艺点播源，聚合搜索、换源集数不变、进度断点续看。没有直播，没有电视台。
 
 ## 下载
 
@@ -23,20 +23,20 @@
 
 ## 功能
 
-- **17 个内置点播源**：剧集 / 电影 / 综艺（见 `assets/builtin-sources.json`），首次使用在设置 → 内置源点「导入默认源」手动导入；导入逐条上报进度，失败的源名逐条列出，不静默跳过。
+- **14 个内置点播源**：剧集 / 电影 / 综艺（见 `assets/builtin-sources.json`），首次使用在设置 → 订阅与站点点「导入默认源」手动导入；导入逐条上报进度，失败的源名逐条列出，不静默跳过。
 - **内置源自动更新**：每 6 小时静默回源一次（设置 → 内置源可关）；另有「立即检查更新」手动触发。
 - **发现新源**：设置 → 内置源 → 发现新源，从追剧清单里找新的 TVBox 配置，逐条校验后由你确认导入。
 - **聚合搜索**：多源并发流式返回，CMS / JS / PY / JAR 各自独立并发，按名称 + 年份去重并标注来源。
 - **换源集数不变**：看第 12 集换线路 / 换源还是第 12 集，进度留在同一秒；新源没有第 12 集时不自动跳回第 1 集（见 `test/episode12_switch_test.dart`）。
 - **断点续看**：播放进度、收藏、历史、搜索历史都记在本地。
-- **播放**：倍速、全屏、多音轨、6 种画面比例、跳过片头片尾、长按临时倍速、桌面小窗、独立播放器窗口（沉浸观影模式下不生效）。
+- **播放**：倍速、全屏、多音轨、6 种画面比例、跳过片头片尾、长按临时倍速、桌面小窗、独立播放器窗口。
 - **弹幕与字幕**：弹幕（28 个内置接口 + 自定义）、外挂字幕（SubtitleCat / assrt / 自定义 API）。
 - **豆瓣补全**：封面 / 简介 / 评分 / 演职员 / 相关推荐 / 影评。
 - **网盘**：夸克 / UC / 百度网页扫码登录，115 / 哔哩手动粘贴 Cookie；网盘直链播放、夸克会话刷新。
 - **磁力（BT）**：内置 aria2c sidecar，边下边播、按体积与集名选片。
 - **一起看**：Syncplay 公共服务器跨网同步播放进度，加密邀请码一键加入。
 - **本地中继**：`127.0.0.1:9978`，UA / Referer / Cookie 注入、m3u8 去广告、网盘直链、WebDAV、BT 取流。
-- **外观**：浅色 / 深色 / 跟随系统、5 种主题色、沉浸观影模式；桌面端自绘无边框标题栏、老板键 / 托盘。
+- **外观**：浅色 / 深色 / 跟随系统、6 种主题色（默认苹果蓝）；桌面端自绘无边框标题栏、老板键 / 托盘。
 - **备份**：设置 / 订阅 / 收藏 / 历史可导出导入。
 
 不在范围：直播（已在 v2.0.0 移除）、音频源码直通与超分辨率（播放内核未提供对应接口，不做假开关）。
@@ -88,35 +88,19 @@ A: GitHub 资产统一走 `https://gh-proxy.com/` 加速，直连只作兜底；
 <table>
 <tr>
 <td><img alt="home" src="docs/screenshots/home-dark.png" width="520"></td>
-<td><img alt="immersive-spotlight" src="docs/screenshots/immersive-spotlight.png" width="520"></td>
+<td><img alt="detail" src="docs/screenshots/detail-dark.png" width="520"></td>
 </tr>
 <tr>
 <td align="center">首页 · 分类与海报流</td>
-<td align="center">沉浸观影 · 首页聚光卡</td>
-</tr>
-<tr>
-<td><img alt="immersive-library" src="docs/screenshots/immersive-library.png" width="520"></td>
-<td><img alt="immersive-detail" src="docs/screenshots/immersive-detail.png" width="520"></td>
-</tr>
-<tr>
-<td align="center">沉浸观影 · 横图分行</td>
-<td align="center">沉浸观影 · 详情与选集</td>
-</tr>
-<tr>
-<td><img alt="detail" src="docs/screenshots/detail-dark.png" width="520"></td>
-<td><img alt="player" src="docs/screenshots/player.png" width="520"></td>
-</tr>
-<tr>
 <td align="center">详情页 · 剧集与演职员</td>
-<td align="center">播放器 · 弹幕与详情悬浮层</td>
 </tr>
 <tr>
+<td><img alt="player" src="docs/screenshots/player.png" width="520"></td>
 <td><img alt="history" src="docs/screenshots/history.png" width="520"></td>
-<td></td>
 </tr>
 <tr>
+<td align="center">播放器 · 弹幕与详情悬浮层</td>
 <td align="center">观看历史 · 断点续看</td>
-<td></td>
 </tr>
 </table>
 

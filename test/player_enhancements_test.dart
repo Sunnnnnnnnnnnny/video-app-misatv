@@ -13,21 +13,12 @@ void main() {
       expect(playerFitLabel('ratio169'), '强制 16:9');
     });
 
-    test('独立窗口设置：沉浸观影模式下强制不生效', () {
+    test('独立窗口设置按开关生效', () {
       final popOut = PlayerSettings.fromJson({'popOutPlayer': true});
-      expect(popOut.effectivePopOutPlayer, isTrue, reason: '普通模式按设置弹出');
+      expect(popOut.effectivePopOutPlayer, isTrue, reason: '开启则弹出');
       expect(
-        popOut.copyWith(immersiveMode: true).effectivePopOutPlayer,
+        PlayerSettings.fromJson({'popOutPlayer': false}).effectivePopOutPlayer,
         isFalse,
-        reason: '沉浸观影是独占全屏，独立窗口一律不弹',
-      );
-      expect(
-        popOut
-            .copyWith(immersiveMode: true)
-            .copyWith(immersiveMode: false)
-            .effectivePopOutPlayer,
-        isTrue,
-        reason: '退出沉浸观影后设置自动恢复',
       );
       expect(PlayerSettings.fromJson({}).effectivePopOutPlayer, isFalse);
     });
@@ -47,7 +38,6 @@ void main() {
           {'name': 'PotPlayer', 'path': r'D:\Player\PotPlayerMini64.exe'},
         ],
         'defaultPlayer': 'custom:D:\\Tools\\vlc.exe',
-        'immersiveMode': true,
         'popOutPlayer': true,
         'tmdbApiKey': 'tmdb-key',
         'bossKey': 'alt+q',
@@ -57,7 +47,6 @@ void main() {
       expect(settings.keepSpiderHosts, isTrue);
       expect(settings.autoSwitchLine, isTrue);
       expect(settings.magnetDownloadDir, r'D:\BT下载');
-      expect(settings.immersiveMode, isTrue);
       expect(settings.popOutPlayer, isTrue);
       expect(settings.tmdbApiKey, 'tmdb-key');
       expect(settings.bossKey, 'alt+q');
@@ -92,7 +81,6 @@ void main() {
         reason: '清空令牌不能把旧值留下',
       );
       expect(PlayerSettings.fromJson({}).tmdbReadToken, isEmpty);
-      expect(PlayerSettings.fromJson({}).immersiveMode, isFalse);
       expect(PlayerSettings.fromJson({}).popOutPlayer, isFalse);
       expect(PlayerSettings.fromJson({}).autoSwitchLine, isFalse);
       expect(PlayerSettings.fromJson({}).magnetDownloadDir, isEmpty);
