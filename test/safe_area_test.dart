@@ -13,6 +13,7 @@ import 'package:juju/services/py_spider_service.dart';
 import 'package:juju/services/search_service.dart';
 import 'package:juju/services/source_service.dart';
 import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/search_page.dart';
 import 'package:juju/ui/shell/app_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,8 +114,9 @@ void main() {
     await app.acceptEula();
     await pumpPhoneShell(tester, app);
 
+    // v3.0.3：标题栏固定在滚动区外面，不再是 CustomScrollView 的后代。
     final title = find.descendant(
-      of: find.byType(CustomScrollView),
+      of: find.byType(SearchPage),
       matching: find.text('搜索'),
     );
     expect(title, findsOneWidget);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../widgets/library_tabs.dart';
+import '../widgets/page_title_bar.dart';
 import 'favorites_page.dart';
 import 'history_page.dart';
 
@@ -37,33 +38,29 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 720;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
+            PageTitleBar(
+              title: '追片',
+              trailing: LibrarySegmentedTabs(
+                value: _tab,
+                counts: {
+                  LibraryTab.history: app.history.length,
+                  LibraryTab.favorites: app.favorites.length,
+                },
+                onChanged: _select,
+              ),
+              expandTitle: false,
+              trailingGap: 14,
               padding: EdgeInsets.fromLTRB(
                 narrow ? 18 : 28,
                 8,
                 narrow ? 18 : 28,
                 6,
-              ),
-              child: Row(
-                children: [
-                  Text('追片', style: theme.textTheme.headlineLarge),
-                  const SizedBox(width: 14),
-                  LibrarySegmentedTabs(
-                    value: _tab,
-                    counts: {
-                      LibraryTab.history: app.history.length,
-                      LibraryTab.favorites: app.favorites.length,
-                    },
-                    onChanged: _select,
-                  ),
-                ],
               ),
             ),
             Expanded(
