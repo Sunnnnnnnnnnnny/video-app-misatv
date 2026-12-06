@@ -139,7 +139,7 @@ void main() {
     expect(UpdateService.pickAsset(const []), isNull);
   });
 
-  test('四类官方资产乱序时仍按平台精确选择', () {
+  test('多类官方资产乱序时仍按平台精确选择', () {
     final assets = [
       asset('JuJu-macos-arm64.zip'),
       asset('JuJu-TV-arm64.apk'),
@@ -147,21 +147,10 @@ void main() {
       asset('JuJu-android-arm64.apk'),
     ];
 
+    // TV 版已随 v2.0.0 移除：全功能版只选全功能 APK，TV 资产绝不入选。
     expect(
-      UpdateService.pickAsset(
-        assets,
-        platform: TargetPlatform.android,
-        isTv: false,
-      )?.name,
+      UpdateService.pickAsset(assets, platform: TargetPlatform.android)?.name,
       'JuJu-android-arm64.apk',
-    );
-    expect(
-      UpdateService.pickAsset(
-        assets,
-        platform: TargetPlatform.android,
-        isTv: true,
-      )?.name,
-      'JuJu-TV-arm64.apk',
     );
     expect(
       UpdateService.pickAsset(assets, platform: TargetPlatform.windows)?.name,
@@ -259,36 +248,16 @@ void main() {
   });
 
   test('安卓全功能版只选全功能 APK，不选 TV 或 Windows 包', () {
-    final release = UpdateService.parseGithubRelease(
-      {
-        'tag_name': 'v1.4.1',
-        'assets': [
-          asset('JuJu-windows-x64.zip'),
-          asset('JuJu-TV-arm64.apk'),
-          asset('JuJu-android-arm64.apk'),
-        ],
-      },
-      platform: TargetPlatform.android,
-      isTv: false,
-    );
+    final release = UpdateService.parseGithubRelease({
+      'tag_name': 'v1.4.1',
+      'assets': [
+        asset('JuJu-windows-x64.zip'),
+        asset('JuJu-TV-arm64.apk'),
+        asset('JuJu-android-arm64.apk'),
+      ],
+    }, platform: TargetPlatform.android);
     expect(release.assetName, 'JuJu-android-arm64.apk');
     expect(release.downloadUrl, 'https://x/a.zip');
-  });
-
-  test('安卓 TV 版只选 TV APK', () {
-    final release = UpdateService.parseGithubRelease(
-      {
-        'tag_name': 'v1.4.1',
-        'assets': [
-          asset('JuJu-android-arm64.apk'),
-          asset('JuJu-windows-x64.zip'),
-          asset('JuJu-TV-arm64.apk'),
-        ],
-      },
-      platform: TargetPlatform.android,
-      isTv: true,
-    );
-    expect(release.assetName, 'JuJu-TV-arm64.apk');
   });
 
   test('安卓没有匹配 APK 时打开发布页，绝不退回 Windows 包', () {
@@ -302,46 +271,30 @@ void main() {
     expect(release.openUrl, contains('/releases/tag/v1.4.1'));
   });
 
-  test('TV 版不会误下包名不同的全功能 APK', () {
-    expect(
-      UpdateService.pickAsset(
-        [asset('JuJu-android-arm64.apk')],
-        platform: TargetPlatform.android,
-        isTv: true,
-      ),
-      isNull,
-    );
-  });
-
   test('全功能版不会误下包名不同的 TV APK', () {
     expect(
-      UpdateService.pickAsset(
-        [asset('JuJu-TV-arm64.apk')],
-        platform: TargetPlatform.android,
-        isTv: false,
-      ),
+      UpdateService.pickAsset([
+        asset('JuJu-TV-arm64.apk'),
+      ], platform: TargetPlatform.android),
       isNull,
     );
   });
 
   test('安卓通用 APK 可作为未标注变体时的兜底', () {
     expect(
-      UpdateService.pickAsset(
-        [asset('JuJu-arm64.apk')],
-        platform: TargetPlatform.android,
-        isTv: true,
-      )?.name,
+      UpdateService.pickAsset([
+        asset('JuJu-arm64.apk'),
+      ], platform: TargetPlatform.android)?.name,
       'JuJu-arm64.apk',
     );
   });
 
   test('同时有通用包和全功能包时优先明确标注的全功能 APK', () {
     expect(
-      UpdateService.pickAsset(
-        [asset('JuJu-arm64.apk'), asset('JuJu-android-arm64.apk')],
-        platform: TargetPlatform.android,
-        isTv: false,
-      )?.name,
+      UpdateService.pickAsset([
+        asset('JuJu-arm64.apk'),
+        asset('JuJu-android-arm64.apk'),
+      ], platform: TargetPlatform.android)?.name,
       'JuJu-android-arm64.apk',
     );
   });

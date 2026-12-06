@@ -130,7 +130,7 @@ class _SiteListState extends State<_SiteList> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '站点状态为最近一次审计 / 诊断的结果',
+                  '站点状态为最近一次检测的结果',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
@@ -192,8 +192,8 @@ class _SiteListState extends State<_SiteList> {
                     tags: app.siteHealthTags(site),
                     healthMessage: app.latestProbeOf(site.key)?.message,
                     // 任务 20：needs-ext 站的修复操作（刷新订阅 + 删除站点）
-                    // 也做到站点行里（同审计结果行的那两个按钮）；编辑填 ext
-                    // 只作高级入口（行上的编辑按钮仍在），不主推。
+                    // 也做到站点行里；编辑填 ext 只作高级入口（行上的编辑
+                    // 按钮仍在），不主推。
                     needsExt: app.latestProbeOf(site.key)?.needsExt ?? false,
                     onRefreshProfile: () => _refreshActiveProfile(context),
                     selecting: _selecting,
@@ -216,30 +216,11 @@ class _SiteListState extends State<_SiteList> {
                                 content: Text('已切换到 ${site.displayName}'),
                               ),
                             );
-                            // 用户主动切站：对新选中的站做一次单站审计（异步，
-                            // 不阻塞切换；不放进 setActiveSite——自动跳转、
-                            // 首次加载、恢复选中这些程序切换不要重复触发）。
-                            // 探出来不健康时按片库规则跳到下一个健康站，并
-                            // 明确提示，不要悄悄跳。
-                            final (:health, :jumpedTo) = await app
-                                .probeSiteAfterUserSwitch(site);
-                            if (!context.mounted) return;
-                            if (jumpedTo != null) {
-                              // 探站结果不要排在第一条 snackbar 后面等它的
-                              // 4 秒定时器：第一条只是「已切换」的即时反馈，
-                              // 探站一完就让它退场、直接显示结果。hide 只走
-                              // 退场动画（约 250ms），结果立即出现；探站很
-                              // 慢、第一条早已超时消失时它是空操作。
-                              final messenger = ScaffoldMessenger.of(context);
-                              messenger.hideCurrentSnackBar();
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '「${site.displayName}」${health.message}，已切换到「${jumpedTo.displayName}」',
-                                  ),
-                                ),
-                              );
-                            }
+                            // v3.0.5：切站不再单站探站（任务 16 的
+                            // probeSiteAfterUserSwitch 已删）。选源时后台
+                            // 自动检测会覆盖该源全部站点，标签就是检测结果；
+                            // 片库加载时不健康的站仍按规则自动跳到下一个
+                            // 健康站（见 HomePage._loadHome）。
                           }
                         : site.isJarSpider
                         ? () => ScaffoldMessenger.of(context).showSnackBar(
@@ -414,8 +395,8 @@ class _SiteListState extends State<_SiteList> {
   }
 
   /// 站点行上的「诊断」：直接跑一次 probeSite（唯一的探测入口），结果写
-  /// 共享健康度，行上的标签随之更新；批量体检由统一的源审计分组覆盖，
-  /// 不再弹体检弹窗（任务 14 已删 _HealthCheckDialog 与一键体检按钮）。
+  /// 共享健康度，行上的标签随之更新；批量检测由选源后的自动检测覆盖
+  /// （v3.0.5，源审计模块已删，不再弹体检弹窗）。
   Future<void> _diagnoseSite(BuildContext context, SourceBean site) async {
     final health = await widget.app.probeSite(site);
     if (!context.mounted) return;
@@ -962,20 +943,6 @@ class _RowIconButton extends StatelessWidget {
   }
 }
 
-String _dateLabel(DateTime time) {
-  final local = time.toLocal();
-  final now = DateTime.now();
-  final sameDay =
-      local.year == now.year &&
-      local.month == now.month &&
-      local.day == now.day;
-  if (sameDay) {
-    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-  return '${local.month}-${local.day} ${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}';
-}
-
 /// 重命名订阅档案。控制器由 State 持有，避免弹窗退场动画还在读它时被提前 dispose。
 class _RenameDialog extends StatefulWidget {
   const _RenameDialog({required this.initial});
@@ -1151,7 +1118,8 @@ class _SiteRow extends StatelessWidget {
                           ),
                         ),
                       ),
-                    // 任务 17：状态用标签展示（取代原来单个健康点），和审计结果
+                    // 任务 17：状态用标签展示（取代原来单个健康点），和自动检测
+                    // 打上的标签样式一致。
                     // 里的标签样式一致；没探过、没冷却的站不挂标签。
                     // displayName 说明：它在 name 为空时回退到 key，永远不为空；
                     // 截图里“只有徽章 + key”是因为该站 name 本来就是空的，行
@@ -1252,8 +1220,8 @@ class _SiteRow extends StatelessWidget {
   }
 }
 
-/// 站点行 / 审计结果里的小标签 chips（任务 17 多标签制）：一个站符合几个
-/// 挂几个，和审计结果里的样式一致；异常 chip 长按/悬停显示失败原因。
+/// 站点行 / 选择器里的小标签 chips（任务 17 多标签制）：一个站符合几个
+/// 挂几个，各处样式一致；异常 chip 长按/悬停显示失败原因。
 class _HealthTagChip extends StatelessWidget {
   const _HealthTagChip({required this.tag, this.message});
   final SiteHealthTag tag;

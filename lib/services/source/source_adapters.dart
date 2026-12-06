@@ -42,11 +42,6 @@ class CmsSourceAdapter extends SourceAdapter {
   @override
   Future<List<VodItem>> search(SourceBean site, String keyword) =>
       cms.search(site, keyword);
-
-  @override
-  Future<String> live(SourceBean site, String url) async {
-    throw SourceException('${site.displayName} 不是蜘蛛源，无法加载直播');
-  }
 }
 
 class JsSourceAdapter extends SourceAdapter {
@@ -78,9 +73,6 @@ class JsSourceAdapter extends SourceAdapter {
   @override
   Future<List<VodItem>> search(SourceBean site, String keyword) =>
       js.search(site, keyword);
-
-  @override
-  Future<String> live(SourceBean site, String url) => js.live(site, url);
 
   @override
   Future<PlayResult?> play(
@@ -122,9 +114,6 @@ class PySourceAdapter extends SourceAdapter {
       py.search(site, keyword);
 
   @override
-  Future<String> live(SourceBean site, String url) => py.live(site, url);
-
-  @override
   Future<PlayResult?> play(
     SourceBean site,
     String flag,
@@ -164,9 +153,6 @@ class JarSourceAdapter extends SourceAdapter {
       jar.search(site, keyword);
 
   @override
-  Future<String> live(SourceBean site, String url) => jar.live(site, url);
-
-  @override
   Future<PlayResult?> play(
     SourceBean site,
     String flag,
@@ -204,11 +190,6 @@ class KazumiSourceAdapter extends SourceAdapter {
   @override
   Future<List<VodItem>> search(SourceBean site, String keyword) =>
       kazumi.search(site, keyword);
-
-  @override
-  Future<String> live(SourceBean site, String url) async {
-    throw SourceException('${site.displayName} 不是蜘蛛源，无法加载直播');
-  }
 
   @override
   Future<PlayResult?> play(

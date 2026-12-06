@@ -13,7 +13,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/source_site_accordion.dart';
 import '../widgets/source_variants_sheet.dart';
 import 'detail_page.dart';
 import 'folder_page.dart';
@@ -713,13 +712,6 @@ class _SearchPageState extends State<SearchPage> {
                                   ],
                                 ),
                               ],
-                              // 「源 / 站点」两级手风琴选择器（视觉稿 v3.0.2）：
-                              // 原来两张卡片合成一行，点开展开，先选源再选站，
-                              // 点站名选定并收起；搜索全部站打开时置灰不可点。
-                              if (app.config != null) ...[
-                                const SizedBox(height: 12),
-                                const SourceSiteAccordion(),
-                              ],
                               // 类型快捷筛选：往搜索框里写 `type:电影` 前缀，
                               // 用户再输片名回车；只在浏览态显示。
                               if (progress == null) ...[
@@ -902,7 +894,7 @@ class _SearchPageState extends State<SearchPage> {
                                       : selectedSource.error)
                                 : _filterSourceKey == null
                                 ? (hiddenCount > 0
-                                      ? '命中内容过滤的 $hiddenCount 条已隐藏，可在 设置 → 内容过滤 里调整'
+                                      ? '命中内容过滤的 $hiddenCount 条已隐藏'
                                       : '试试更短的关键词，或检查站点是否可用')
                                 : '可以点「全部」看其他源，搜索仍在继续',
                           ),

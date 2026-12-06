@@ -157,19 +157,14 @@ class UpdateService {
   static AppRelease parseGithubRelease(
     Map<String, Object?> json, {
     TargetPlatform? platform,
-    bool? isTv,
   }) {
     final tag = (json['tag_name'] ?? json['name'] ?? '').toString();
     final assets = json['assets'];
     final picked = assets is List
-        ? pickAsset(
-            [
-              for (final item in assets)
-                if (item is Map) Map<String, Object?>.from(item),
-            ],
-            platform: platform,
-            isTv: isTv,
-          )
+        ? pickAsset([
+            for (final item in assets)
+              if (item is Map) Map<String, Object?>.from(item),
+          ], platform: platform)
         : null;
     return AppRelease(
       version: normalizeVersion(tag),
@@ -186,12 +181,13 @@ class UpdateService {
 
   /// 挑下载资产：按当前平台与安卓变体精确匹配，绝不跨平台回退。
   ///
-  /// 官方发布包共有四类：全功能安卓 APK、TV 安卓 APK、Windows ZIP、macOS ZIP。
+  /// 发布包有全功能安卓 APK、Windows ZIP、macOS ZIP。TV 版已随直播在
+  /// v2.0.0 移除：不再挑选 TV APK；但全功能版仍会排除名字带 TV 的资产，
+  /// 防止误装包名不同的 TV 包。
   /// 没有对应资产时返回 null，由调用方打开发布页，避免下载后装不上。
   static ({String name, String url, int size, String digest})? pickAsset(
     List<Map<String, Object?>> assets, {
     TargetPlatform? platform,
-    bool? isTv,
   }) {
     final usable = [
       for (final item in assets)
@@ -208,7 +204,7 @@ class UpdateService {
     final target = platform ?? defaultTargetPlatform;
     switch (target) {
       case TargetPlatform.android:
-        return _pickAndroidAsset(usable, tv: isTv ?? false);
+        return _pickAndroidAsset(usable);
       case TargetPlatform.windows:
         return _pickWindowsAsset(usable);
       case TargetPlatform.macOS:
@@ -310,9 +306,8 @@ class UpdateService {
 
   static ({String name, String url, int size, String digest})?
   _pickAndroidAsset(
-    List<({String name, String url, int size, String digest})> assets, {
-    required bool tv,
-  }) {
+    List<({String name, String url, int size, String digest})> assets,
+  ) {
     final apks = [
       for (final asset in assets)
         if (asset.name.toLowerCase().endsWith('.apk')) asset,
@@ -328,17 +323,6 @@ class UpdateService {
             r'(^|[-_.])full([-_.]|$)',
             caseSensitive: false,
           ).hasMatch(name);
-    }
-
-    if (tv) {
-      for (final asset in apks) {
-        if (isTvAsset(asset.name)) return asset;
-      }
-      // 未标注版本的通用 APK 可用；明确标注为全功能版的 APK 包名不同，不能给 TV 版升级。
-      for (final asset in apks) {
-        if (!isExplicitFullAsset(asset.name)) return asset;
-      }
-      return null;
     }
 
     for (final asset in apks) {

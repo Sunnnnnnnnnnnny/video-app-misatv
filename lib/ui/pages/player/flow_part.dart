@@ -183,7 +183,7 @@ class _FlowDeviceSheetState extends State<_FlowDeviceSheet> {
                     Text('正在查找局域网里的 聚剧…', style: theme.textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Text(
-                      '目标设备只要在「功能 → 接收设备流转」里开启接收即可，'
+                      '目标设备只要在「设置 → 多端同步」里开启接收即可，'
                       '不需要打开播放器。\n'
                       '若一直找不到，检查两台设备是否在同一网段、'
                       '防火墙是否拦截了 UDP $LanDiscovery.discoveryPort。',
@@ -265,7 +265,7 @@ class _FlowDeviceSheetState extends State<_FlowDeviceSheet> {
           decoration: const InputDecoration(
             labelText: '对方地址',
             hintText: '例如 192.168.1.20 或 192.168.1.20:9979',
-            helperText: '对方需在「功能 → 接收设备流转」中开启接收',
+            helperText: '对方需在「设置 → 多端同步」中开启接收',
           ),
           onChanged: (text) => draft = text,
           onFieldSubmitted: (text) => Navigator.of(ctx).pop(text),

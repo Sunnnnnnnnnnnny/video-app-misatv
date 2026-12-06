@@ -30,9 +30,6 @@ abstract class SourceAdapter {
 
   Future<List<VodItem>> search(SourceBean site, String keyword);
 
-  /// 直播蜘蛛（type=3）取直播订阅原文。
-  Future<String> live(SourceBean site, String url);
-
   /// 蜘蛛取播；返回 null 表示该类型没有蜘蛛播放链路，交给 URL 模板兜底。
   Future<PlayResult?> play(
     SourceBean site,
