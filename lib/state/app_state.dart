@@ -350,6 +350,9 @@ class AppState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   int accentIndex = 0;
 
+  /// 「搜索全部站」开关：默认关；打开后搜索范围为全部已导入订阅的站点。
+  bool searchAllSites = false;
+
   /// 首页每行封面数：0 = 自动（按窗口宽度），4-8 = 固定列数。
   int homeColumns = 0;
 
@@ -539,6 +542,84 @@ class AppState extends ChangeNotifier {
 
   List<SourceBean> get usableSites =>
       config?.sites.where(isSiteUsable).toList() ?? const [];
+
+  /// 全部已导入订阅的可用站点（「搜索全部站」打开时的搜索范围）。
+  ///
+  /// 只有当前订阅的配置是已解析的，其余订阅按需解析 rawJson（后台 isolate，
+  /// 逐条串行，避免同时拉起多个 isolate）；未加载的多仓子仓（rawJson 为空）
+  /// 不计入。同一站点出现在多个源里只保留一份（按 api 去重）。结果按
+  /// 订阅档案签名缓存一会话，订阅增删/刷新后自动重新汇总。
+  List<SourceBean>? _allSitesCache;
+  String _allSitesSignature = '';
+  Future<List<SourceBean>>? _allSitesFuture;
+
+  String _allSitesCacheSignature() => profiles
+      .map(
+        (p) =>
+            '${p.id}:${p.siteCount}:${p.lastRefreshAt?.millisecondsSinceEpoch ?? 0}:${p.rawJson.isEmpty ? 0 : 1}',
+      )
+      .join('|');
+
+  /// 全部站点的可用列表（未按 searchable 过滤）；已缓存时直接返回。
+  /// 并发调用共用同一次汇总。
+  Future<List<SourceBean>> allUsableSites() async {
+    final signature = _allSitesCacheSignature();
+    if (_allSitesCache != null && _allSitesSignature == signature) {
+      return _allSitesCache!;
+    }
+    if (_allSitesFuture != null) return _allSitesFuture!;
+    final future = _gatherAllSites(signature);
+    _allSitesFuture = future;
+    try {
+      return await future;
+    } finally {
+      _allSitesFuture = null;
+    }
+  }
+
+  /// 全部站点是否已汇总好（供搜索页显示「同时搜索全部源 N 个站点」）。
+  bool get allSitesReady => _allSitesCache != null;
+
+  /// 全部站点里可搜索的数量（searchable==1；未汇总好时为 0）。
+  int get allSearchableSitesCount =>
+      _allSitesCache?.where((s) => s.searchable == 1).length ?? 0;
+
+  Future<List<SourceBean>> _gatherAllSites(String signature) async {
+    final seenApis = <String>{};
+    final out = <SourceBean>[];
+    void addSites(Iterable<SourceBean> sites, Set<String> deletedKeys) {
+      for (final site in sites) {
+        if (!isSiteUsable(site)) continue;
+        if (deletedKeys.contains(site.key)) continue;
+        final apiKey = site.api.trim().toLowerCase();
+        if (apiKey.isEmpty || !seenApis.add(apiKey)) continue;
+        out.add(site);
+      }
+    }
+
+    // 当前订阅：用已解析的配置（已去掉用户删除的站点）。
+    final current = config;
+    if (current != null) addSites(current.sites, const {});
+    // 其余订阅：逐条解析 rawJson；多仓父仓解析后没有 sites，不影响结果。
+    for (final profile in profiles) {
+      if (profile.id == activeProfileId) continue;
+      if (profile.rawJson.trim().isEmpty) continue;
+      try {
+        final parsed = await ConfigParser.parseAsync(
+          profile.rawJson,
+          baseUrl: profile.resolveBaseUrl,
+          jarReady: jarReady,
+        );
+        addSites(parsed.config.sites, profile.deletedSiteKeys.toSet());
+      } catch (e) {
+        AppLog.w('search', '汇总全部站点：解析订阅 ${profile.name} 失败', e);
+      }
+    }
+    _allSitesCache = out;
+    _allSitesSignature = signature;
+    notifyListeners();
+    return out;
+  }
 
   ImportReport get activeReport => activeProfile?.report ?? ImportReport.empty;
 
@@ -843,6 +924,7 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     accentIndex = store.accentIndex.clamp(0, accentPalette.length - 1);
+    searchAllSites = store.searchAllSites;
     homeColumns = store.homeColumns <= 0 ? 0 : store.homeColumns.clamp(4, 8);
     homeBrowseMode = store.homeBrowseMode == 1 ? 1 : 0;
     showMovieQuotes = store.showMovieQuotes;
@@ -3155,6 +3237,18 @@ class AppState extends ChangeNotifier {
       ThemeMode.dark => 'dark',
       ThemeMode.system => 'system',
     });
+    notifyListeners();
+  }
+
+  /// 「搜索全部站」开关：默认关；打开后搜索范围为全部已导入订阅的站点。
+  Future<void> setSearchAllSites(bool value) async {
+    searchAllSites = value;
+    await store.setSearchAllSites(value);
+    if (value) {
+      // 打开即开始后台汇总全部站点，搜的时候直接用缓存；汇总失败不报错，
+      // 搜索时会再试一次。
+      unawaited(allUsableSites());
+    }
     notifyListeners();
   }
 

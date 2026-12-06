@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
-import '../../core/theme/apple_tokens.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/site_config.dart';
 import '../../models/source_health.dart';
@@ -19,7 +18,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/apple_widgets.dart';
 import '../widgets/source_picker.dart';
 
 /// 只有明确标记为豆瓣/推荐型的源才用全源搜索代替详情页。
@@ -550,11 +548,7 @@ class _HomePageState extends State<HomePage> {
                         isNarrow ? 18 : 28,
                         12,
                       ),
-                      child: _Header(
-                        onPickSource: () => showSourcePicker(context),
-                        onPickProfile: () => showProfilePicker(context),
-                        hidden: 0,
-                      ),
+                      child: _Header(hidden: 0),
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -646,11 +640,7 @@ class _HomePageState extends State<HomePage> {
                           isNarrow ? 18 : 28,
                           12,
                         ),
-                        child: _Header(
-                          onPickSource: () => showSourcePicker(context),
-                          onPickProfile: () => showProfilePicker(context),
-                          hidden: _hidden,
-                        ),
+                        child: _Header(hidden: _hidden),
                       ),
                     ),
                     SliverToBoxAdapter(
@@ -992,15 +982,7 @@ class _FolderEntry {
 }
 
 class _Header extends StatefulWidget {
-  const _Header({
-    required this.onPickSource,
-    required this.onPickProfile,
-    this.hidden = 0,
-  });
-  final VoidCallback onPickSource;
-
-  /// 切源（订阅）：与设置里的订阅配置、选站弹层顶部的快捷切换共用同一套逻辑。
-  final VoidCallback onPickProfile;
+  const _Header({this.hidden = 0});
 
   /// 本页被内容过滤隐藏的条数；0 时不显示提示。
   final int hidden;
@@ -1061,16 +1043,6 @@ class _HeaderState extends State<_Header> {
     setState(() => _quoteIndex = next);
   }
 
-  /// 站点行副标题：本次会话已探测出无内容时直接写出来，
-  /// 其余情况只写可用站点数。
-  String _siteSubtitle(AppState app, SourceBean? site) {
-    final usable = app.usableSites.length;
-    if (site != null && app.homeProbeOf(site.key)?.status == 'empty') {
-      return '暂无内容 · $usable 个可用';
-    }
-    return '$usable 个可用';
-  }
-
   @override
   void dispose() {
     _quoteTimer?.cancel();
@@ -1082,7 +1054,6 @@ class _HeaderState extends State<_Header> {
     final app = AppScope.of(context);
     final theme = Theme.of(context);
     final quote = _quotes[_quoteIndex];
-    final site = app.activeSite;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1154,45 +1125,19 @@ class _HeaderState extends State<_Header> {
             ],
           ),
         ],
-        // 宽屏下源 / 站点切换在搜索栏右上角做成胶囊（视觉稿 PC 版），
-        // 这里不再重复放两行。
-        if (!Responsive.isWideLayout(context)) ...[
+        // 源 / 站点切换已合进搜索页顶部的两级手风琴选择器（视觉稿 v3.0.2），
+        // 这里不再重复放两行；宽屏窄屏同一处。
+        if (widget.hidden > 0) ...[
           const SizedBox(height: 14),
-          AppleGroup(
-            children: [
-              AppleGroupRow(
-                icon: Icons.subscriptions_rounded,
-                iconColor: theme.colorScheme.primary,
-                title: '源',
-                subtitle:
-                    '共 ${app.standaloneVodProfiles.length + app.depotGroups.length} 个订阅',
-                value: app.activeProfile?.name ?? '未选择',
-                showChevron: true,
-                onTap: widget.onPickProfile,
-              ),
-              AppleGroupRow(
-                icon: Icons.dns_rounded,
-                iconColor: AppleTokens.success,
-                title: '站点',
-                subtitle: _siteSubtitle(app, site),
-                value: site?.displayName ?? '未选择站点',
-                showChevron: true,
-                onTap: widget.onPickSource,
-              ),
-            ],
-          ),
-          if (widget.hidden > 0) ...[
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.only(left: 2),
-              child: Text(
-                '已过滤 ${widget.hidden} 条',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                ),
+          Padding(
+            padding: const EdgeInsets.only(left: 2),
+            child: Text(
+              '已过滤 ${widget.hidden} 条',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
-          ],
+          ),
         ],
       ],
     );

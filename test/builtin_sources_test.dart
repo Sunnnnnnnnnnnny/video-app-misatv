@@ -197,6 +197,8 @@ void main() {
       final entries = await BuiltinSources.load();
       expect(entries.length, 13);
       expect(BuiltinSources.importableTvbox(entries).length, 13);
+      // 导入进度初始文案用的总数与 importDefaultSources 里的 total 同源。
+      expect(await BuiltinSources.importableCount(), 13);
       expect(entries.map((e) => e.name), contains('王二小'));
     });
   });

@@ -12,6 +12,29 @@ import '../../services/relay/proxy_rules.dart';
 import 'doh_client.dart';
 import 'url_utils.dart';
 
+/// 播放地址探测结果：只区分「可播 / 已失效 / 是网页 / 未知」四种，
+/// 调用方按此决定放行、换线路还是原样交给播放器。
+enum MediaProbeStatus {
+  /// 200 且内容像媒体（video/audio/m3u8/octet-stream，或无明确反证）。
+  ok,
+
+  /// 明确已失效：404 / 403 / 410（403 已先用浏览器 UA 重试过）。
+  notFound,
+
+  /// 200 但返回的是 HTML 页面，不是媒体。
+  htmlPage,
+
+  /// 网络异常 / 超时 / 其它状态码：无法判断，调用方应原样放行。
+  unknown,
+}
+
+class MediaProbe {
+  const MediaProbe(this.status, {this.statusCode, this.contentType = ''});
+  final MediaProbeStatus status;
+  final int? statusCode;
+  final String contentType;
+}
+
 class AppHttpException implements Exception {
   AppHttpException(this.message, {this.statusCode});
   final String message;
@@ -68,6 +91,12 @@ class AppHttp {
     'Accept': '*/*',
     'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
   };
+
+  /// 浏览器 UA：部分资源站对 okhttp UA 直接回 403，浏览器 UA 正常
+  /// （深查：极速资源）。只在 403 重试时用，不作默认 UA。
+  static const browserUserAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
   Future<HttpResponseText> getText(
     String url, {
@@ -306,6 +335,146 @@ class AppHttp {
     } finally {
       await sub?.cancel();
     }
+  }
+
+  /// 只读响应开头的少量字节，判断一个播放地址是不是真的媒体。
+  ///
+  /// 用 `Range: bytes=0-1023` 只取 1KB 就断开，不下载整份文件；
+  /// 403 时改用浏览器 UA 重试一次（部分资源站只拦 okhttp UA）。
+  /// 超时 / 网络异常 / 本机中继地址返回 [MediaProbeStatus.unknown]，
+  /// 调用方应原样放行，不能因为探测失败就把本来能播的地址拦掉。
+  Future<MediaProbe> probeMedia(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final uri = Uri.tryParse(normalizeHostUrl(url));
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      return const MediaProbe(MediaProbeStatus.unknown);
+    }
+    // 本机中继（JAR/PY 蜘蛛取流口）不探测：它在播放时才启动，
+    // 探测 GET 会提前触发取流，且结果说明不了地址本身是否可播。
+    if (uri.host == '127.0.0.1' ||
+        uri.host == 'localhost' ||
+        uri.host == '::1') {
+      return const MediaProbe(MediaProbeStatus.unknown);
+    }
+
+    Future<MediaProbe> attempt({required bool browserUa}) async {
+      final normalized = _proxyRouted(normalizeHostUrl(url), headers: headers);
+      final attemptUri = Uri.tryParse(normalized);
+      if (attemptUri == null ||
+          !(attemptUri.scheme == 'http' || attemptUri.scheme == 'https')) {
+        return const MediaProbe(MediaProbeStatus.unknown);
+      }
+      StreamSubscription<List<int>>? sub;
+      try {
+        final request = http.Request('GET', attemptUri)
+          ..headers.addAll({
+            ..._defaultHeaders,
+            ...?headers,
+            ...authHeadersOf(attemptUri),
+            'Range': 'bytes=0-1023',
+            if (browserUa) 'User-Agent': browserUserAgent,
+          })
+          ..followRedirects = true;
+        observer?.call('GET', normalized);
+        final res = await _client.send(request).timeout(timeout);
+        final setCookie = res.headers['set-cookie'];
+        if (setCookie != null) _captureCookies(attemptUri, setCookie);
+        final status = res.statusCode;
+        final ct = (res.headers['content-type'] ?? '').toLowerCase();
+        // 416 是服务器不接受 Range，不是地址失效；其它 4xx 也先放过，
+        // 只有明确「找不到 / 被禁 / 已删除」才判失效。
+        if (status == 404 || status == 403 || status == 410) {
+          await res.stream.listen((_) {}).cancel();
+          return MediaProbe(
+            MediaProbeStatus.notFound,
+            statusCode: status,
+            contentType: ct,
+          );
+        }
+        if (status >= 400) {
+          await res.stream.listen((_) {}).cancel();
+          return MediaProbe(
+            MediaProbeStatus.unknown,
+            statusCode: status,
+            contentType: ct,
+          );
+        }
+        if (ct.contains('html')) {
+          await res.stream.listen((_) {}).cancel();
+          return MediaProbe(
+            MediaProbeStatus.htmlPage,
+            statusCode: status,
+            contentType: ct,
+          );
+        }
+        final buf = <int>[];
+        final done = Completer<void>();
+        sub = res.stream.listen(
+          (chunk) {
+            final remain = 2048 - buf.length;
+            if (remain > 0) {
+              buf.addAll(
+                chunk.length <= remain ? chunk : chunk.sublist(0, remain),
+              );
+            }
+            if (buf.length >= 2048 && !done.isCompleted) {
+              sub?.pause();
+              done.complete();
+            }
+          },
+          onError: (Object _) {
+            if (!done.isCompleted) done.complete();
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete();
+          },
+          cancelOnError: true,
+        );
+        await done.future.timeout(timeout, onTimeout: () {});
+        final head = _decodeBody(
+          Uint8List.fromList(buf),
+          res.headers['content-type'],
+        );
+        final trimmed = head.trimLeft();
+        if (trimmed.startsWith('#EXTM3U')) {
+          return MediaProbe(
+            MediaProbeStatus.ok,
+            statusCode: status,
+            contentType: ct,
+          );
+        }
+        if (trimmed.startsWith('<')) {
+          return MediaProbe(
+            MediaProbeStatus.htmlPage,
+            statusCode: status,
+            contentType: ct,
+          );
+        }
+        return MediaProbe(
+          MediaProbeStatus.ok,
+          statusCode: status,
+          contentType: ct,
+        );
+      } catch (e) {
+        AppLog.w('http', '播放地址探测失败 ${redactUrl(url)}', e);
+        return const MediaProbe(MediaProbeStatus.unknown);
+      } finally {
+        await sub?.cancel();
+      }
+    }
+
+    final first = await attempt(browserUa: false);
+    if (first.status == MediaProbeStatus.notFound && first.statusCode == 403) {
+      // 403 可能是 UA 被拦（极速资源对 okhttp UA 回 403、浏览器 UA 回 200）：
+      // 用浏览器 UA 再试一次，成功就放行。
+      final retry = await attempt(browserUa: true);
+      AppLog.i('http', '播放地址 403，浏览器 UA 重试 → ${retry.status}');
+      return retry;
+    }
+    return first;
   }
 
   /// 表单 POST（解析接口常见的 `url=` 形式）。

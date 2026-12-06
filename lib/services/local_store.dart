@@ -27,6 +27,7 @@ class LocalStore {
   static const kActiveProfile = 'juju.activeProfile';
   static const kActiveSite = 'juju.activeSite';
   static const kThemeMode = 'juju.themeMode';
+  static const kSearchAllSites = 'juju.searchAllSites';
   static const kAccentIndex = 'juju.accentIndex';
   static const kHomeColumns = 'juju.homeColumns';
   static const kHomeBrowseMode = 'juju.homeBrowseMode';
@@ -254,6 +255,11 @@ class LocalStore {
 
   String get themeMode => _prefs.getString(kThemeMode) ?? 'system';
   Future<void> setThemeMode(String mode) => _prefs.setString(kThemeMode, mode);
+
+  /// 「搜索全部站」开关：默认关；打开后搜索范围为全部已导入订阅的站点。
+  bool get searchAllSites => _prefs.getBool(kSearchAllSites) ?? false;
+  Future<void> setSearchAllSites(bool value) =>
+      _prefs.setBool(kSearchAllSites, value);
 
   int get accentIndex => _prefs.getInt(kAccentIndex) ?? 0;
   Future<void> setAccentIndex(int index) => _prefs.setInt(kAccentIndex, index);

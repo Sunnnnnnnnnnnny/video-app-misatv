@@ -34,7 +34,8 @@ class PlayPageUnwrap {
 
   final AppHttp _http;
   final Map<String, String> _cache = {};
-  final Set<String> _failed = {};
+  // 解析失败的页面 → 失败原因（下次直接给明确失败，不再重复抓）。
+  final Map<String, String> _failed = {};
 
   /// 网盘 CDN 直链的路径通常没有扩展名（靠 query 里的 token 鉴权），
   /// 不能按「无扩展名 = 播放页」去抓取：整集文件会被 getText 拉下来并超时。
@@ -179,8 +180,31 @@ class PlayPageUnwrap {
     final cached = _cache[url];
     if (cached != null) return _withUrl(play, cached);
     // 解析过一次没结果的页面不再重复抓，避免每集都卡十秒。
-    if (_failed.contains(url)) return play;
+    final failedMessage = _failed[url];
+    if (failedMessage != null) {
+      return PlayResult(url: '', flag: play.flag, message: failedMessage);
+    }
     try {
+      // 先用轻量探测（1KB）区分「地址已失效」和「网络抖动」：404/403
+      // 直接给明确失败；超时/网络异常原样放行，让播放器自己试。
+      final probe = await _http.probeMedia(
+        url,
+        headers: play.headers,
+        timeout: const Duration(seconds: 5),
+      );
+      if (probe.status == MediaProbeStatus.notFound) {
+        const message = '播放地址已失效（HTTP 404/403），请换线路或换源';
+        _rememberFailed(url, message);
+        return PlayResult(url: '', flag: play.flag, message: message);
+      }
+      if (probe.status == MediaProbeStatus.ok) {
+        // 服务器说这就是媒体（或无法反证）：原地址可以直接播。
+        return play;
+      }
+      if (probe.status == MediaProbeStatus.unknown) {
+        return play;
+      }
+      // htmlPage：继续往下抓页面提取直链。
       final res = await _http.probeText(
         url,
         headers: play.headers,
@@ -230,11 +254,14 @@ class PlayPageUnwrap {
           }
         }
       } catch (_) {
-        // 补路径也失败：保持原地址，让播放器给出明确错误
+        // 补路径也失败：下面给明确失败，不再把网页交给播放器
       }
     }
-    _rememberFailed(url);
-    return play;
+    // 网页里取不出直链：直接失败并提示换线路/换源，不再把 HTML 页面
+    // 交给播放器报 invalid media（用户 2026-12-06 遇到的报错）。
+    const message = '该播放地址是网页，未能取出可播直链，请换线路或换源';
+    _rememberFailed(url, message);
+    return PlayResult(url: '', flag: play.flag, message: message);
   }
 
   static String? _indexUrl(String url) {
@@ -251,9 +278,9 @@ class PlayPageUnwrap {
     _cache[pageUrl] = mediaUrl;
   }
 
-  void _rememberFailed(String pageUrl) {
+  void _rememberFailed(String pageUrl, String message) {
     if (_failed.length >= 200) _failed.clear();
-    _failed.add(pageUrl);
+    _failed[pageUrl] = message;
   }
 
   PlayResult _withUrl(PlayResult play, String url) {

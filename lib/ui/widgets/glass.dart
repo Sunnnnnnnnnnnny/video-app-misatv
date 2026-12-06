@@ -27,7 +27,13 @@ class GlassPanel extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg =
         color ?? (isDark ? const Color(0xF21B2218) : const Color(0xF7FFFFFF));
-    final top = Color.lerp(bg, Colors.white, isDark ? 0.06 : 0.14) ?? bg;
+    // 减弱透明度：面板本身不用 BackdropFilter（Windows 掉帧），只有 95%/97%
+    // 的半透明底色；系统减弱动效开着时改成完全不透明（Flutter 不暴露
+    // 系统的减弱透明度开关，用同一组减弱视觉效果信号作兜底触发器）。
+    final reduceEffects = MediaQuery.disableAnimationsOf(context);
+    final solidBg = reduceEffects ? bg.withValues(alpha: 1) : bg;
+    final top =
+        Color.lerp(solidBg, Colors.white, isDark ? 0.06 : 0.14) ?? solidBg;
     return Container(
       margin: margin,
       decoration: BoxDecoration(
@@ -35,7 +41,7 @@ class GlassPanel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [top, bg],
+          colors: [top, solidBg],
         ),
         border: Border.all(
           color:

@@ -17,7 +17,9 @@ Future<void> runImportDefaultSources({
   required void Function(bool loading, String progress) onProgressState,
   required bool Function() isMounted,
 }) async {
-  onProgressState(true, '正在导入默认源 0/17');
+  // 初始进度用清单里的真实总数（不要写死：13 个源时写 17 是旧数）。
+  final total = await BuiltinSources.importableCount();
+  onProgressState(true, '正在导入默认源 0/$total');
   ImportDefaultSourcesResult result;
   try {
     result = await importDefaultSources(

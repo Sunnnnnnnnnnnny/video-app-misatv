@@ -13,14 +13,18 @@ import 'package:juju/services/source_circuit_breaker.dart';
 import 'package:juju/services/source_service.dart';
 
 class _FakeCms extends CmsSource {
-  _FakeCms(this.itemsBySite, {Set<String>? failing})
+  _FakeCms(this.itemsBySite, {Set<String>? failing, Set<String>? unsupported})
     : failing = failing ?? <String>{},
+      unsupported = unsupported ?? <String>{},
       super(AppHttp());
 
   final Map<String, List<VodItem>> itemsBySite;
 
   /// 在这些站点 key 上抛出源站错误，用于熔断测试。
   final Set<String> failing;
+
+  /// 在这些站点 key 上抛「暂不支持搜索」，用于备忘测试。
+  final Set<String> unsupported;
   int calls = 0;
   final Map<String, int> callsBySite = {};
 
@@ -33,6 +37,9 @@ class _FakeCms extends CmsSource {
     lastKeyword = keyword;
     callsBySite[site.key] = (callsBySite[site.key] ?? 0) + 1;
     await Future<void>.delayed(const Duration(milliseconds: 10));
+    if (unsupported.contains(site.key)) {
+      throw SearchUnsupportedException(site.key);
+    }
     if (failing.contains(site.key)) {
       throw StateError('源站不可用');
     }
@@ -652,6 +659,42 @@ void main() {
       );
       expect(js.maxConcurrent, greaterThan(1));
     });
+  });
+
+  test('不支持搜索的站只打一次，后续搜索直接跳过（v3.0.2）', () async {
+    final cms = _FakeCms(
+      {
+        'a': [_item('测试片名')],
+      },
+      unsupported: {'b'},
+    );
+    final service = SearchService(_service(cms));
+    final siteA = SourceBean(
+      key: 'a',
+      name: 'A',
+      type: 0,
+      api: 'https://example.com/a',
+    );
+    final siteB = SourceBean(
+      key: 'b',
+      name: 'B',
+      type: 0,
+      api: 'https://example.com/b',
+    );
+
+    // 第一次：B 抛不支持搜索，本轮记一条空结果，不计熔断。
+    final first = await service.search('片名甲', [siteA, siteB]).toList();
+    expect(cms.callsBySite['b'], 1);
+    final bFirst = first.last.perSource.firstWhere((s) => s.key == 'b');
+    expect(bFirst.status, 'empty');
+    expect(bFirst.error, '暂不支持搜索');
+
+    // 第二次换关键词（绕开结果缓存）：B 不再被请求，A 正常再搜。
+    await service.search('片名乙', [siteA, siteB]).toList();
+    expect(cms.callsBySite['b'], 1);
+    expect(cms.callsBySite['a'], 2);
+    expect(service.isSearchUnsupported('b'), isTrue);
+    expect(service.isSearchUnsupported('a'), isFalse);
   });
 }
 

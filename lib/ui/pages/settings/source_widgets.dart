@@ -821,269 +821,9 @@ class _RowIconButton extends StatelessWidget {
       color: color ?? theme.colorScheme.onSurface.withValues(alpha: 0.70),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      // 图标本身 18px，但点击热区必须 ≥44×44pt（检查单第 1 条）。
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
     );
-  }
-}
-
-class _DepotGroupTile extends StatelessWidget {
-  const _DepotGroupTile({required this.group, required this.app});
-
-  final ConfigDepotGroup group;
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final activeInside = app.activeProfile?.depotId == group.id;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: activeInside
-              ? theme.colorScheme.primary.withValues(alpha: 0.4)
-              : theme.dividerColor,
-        ),
-      ),
-      child: ExpansionTile(
-        initiallyExpanded: activeInside,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        collapsedShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-        leading: Icon(
-          Icons.account_tree_rounded,
-          color: theme.colorScheme.primary,
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                group.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (group.url.isNotEmpty)
-              _RowIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: '刷新仓库列表',
-                onPressed: () => _refresh(context),
-              ),
-            _RowIconButton(
-              icon: Icons.delete_outline_rounded,
-              tooltip: '删除多仓',
-              onPressed: () => _delete(context),
-            ),
-          ],
-        ),
-        subtitle: Text(
-          '${group.children.length} 个子仓 · ${group.loadedCount} 已加载'
-          '${activeInside ? ' · 当前子仓在此' : ''}',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.66),
-          ),
-        ),
-        children: [
-          for (final child in group.children)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: _ProfileTile(profile: child, app: app),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _refresh(BuildContext context) async {
-    try {
-      final outcome = await app.refreshDepot(group.id);
-      if (!context.mounted) return;
-      _settingsSnack(
-        context,
-        outcome.profile.isLazy
-            ? '已刷新多仓「${group.name}」：正在后台加载「${outcome.profile.name}」'
-            : '已刷新多仓「${group.name}」：当前子仓 ${outcome.profile.name}',
-      );
-    } catch (e) {
-      if (context.mounted) _settingsSnack(context, '刷新多仓失败：$e');
-    }
-  }
-
-  Future<void> _delete(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('删除多仓「${group.name}」？'),
-        content: Text('将删除本机保存的 ${group.children.length} 个子仓档案，不影响源站。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await app.removeDepot(group.id);
-  }
-}
-
-class _ProfileTile extends StatelessWidget {
-  const _ProfileTile({required this.profile, required this.app});
-
-  final ConfigProfile profile;
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final active = app.activeProfileId == profile.id;
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => activateProfileWithFeedback(context, profile.id),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: active
-              ? theme.colorScheme.primary.withValues(alpha: 0.1)
-              : null,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: active
-                ? theme.colorScheme.primary.withValues(alpha: 0.4)
-                : theme.dividerColor,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              active
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              color: active ? theme.colorScheme.primary : theme.disabledColor,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(profile.name, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    profile.isLazy
-                        ? '未加载 · 切换时拉取，不会合并其它子仓'
-                        : '${profile.siteCount} 站点 · '
-                              '${profile.report.ok} 可用${profile.report.degraded > 0 ? ' / ${profile.report.degraded} 降级' : ''}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: 0.70,
-                      ),
-                    ),
-                  ),
-                  // 多仓子仓后台加载失败：点按整行即切换激活、重新拉取。
-                  if (profile.loadError.isNotEmpty)
-                    Text(
-                      '加载失败，点按重试',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  if (profile.url.isNotEmpty)
-                    Text(
-                      profile.url,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.35,
-                        ),
-                      ),
-                    ),
-                  if (profile.lastRefreshAt != null)
-                    Text(
-                      '上次刷新 ${_dateLabel(profile.lastRefreshAt!)}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.35,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (profile.url.startsWith('http'))
-              _RowIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: profile.isLazy ? '加载子仓' : '刷新订阅',
-                onPressed: () => _refresh(context),
-              ),
-            _RowIconButton(
-              icon: Icons.edit_outlined,
-              tooltip: '重命名',
-              onPressed: () => _rename(context),
-            ),
-            IconButton(
-              tooltip: '删除配置',
-              onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text('删除「${profile.name}」？'),
-                    content: const Text('只删除本机保存的订阅，不影响源站。'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('取消'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('删除'),
-                      ),
-                    ],
-                  ),
-                );
-                if (ok == true) await app.removeProfile(profile.id);
-              },
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _rename(BuildContext context) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _RenameDialog(initial: profile.name),
-    );
-    if (name == null) return;
-    await app.renameProfile(profile.id, name);
-  }
-
-  Future<void> _refresh(BuildContext context) async {
-    try {
-      final outcome = await app.refreshProfile(
-        profile.id,
-        activate: app.activeProfileId == profile.id,
-      );
-      if (!context.mounted) return;
-      _settingsSnack(
-        context,
-        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
-      );
-    } catch (e) {
-      if (context.mounted) _settingsSnack(context, '刷新失败：$e');
-    }
   }
 }
 
@@ -1176,11 +916,15 @@ class _SiteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
+      // 键盘焦点可见（Windows Tab 导航）；行高至少 44px：
+      // 站点名约 17px + 上下 14px 内边距 = 45px。
+      focusColor: AppleTokens.focusHighlight(brightness),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
             if (selecting) ...[
@@ -1503,5 +1247,268 @@ class _KindBadge extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 设置页「订阅与站点」里的两级手风琴（视觉稿 v3.0.2）。
+///
+/// 订阅不再平铺成大卡片：每个订阅只占一行（名字 + 站点数 + 状态），
+/// 点一下先激活该源再展开它的站点列表，再点一下收起；一次只展开一个源。
+/// 多仓是一级，子仓是二级；点多仓展开子仓，再点子仓展开它的站点。
+/// 排版按视觉稿：源标题 14px 粗体，站点数与刷新时间 10px，
+/// 刷新时间单独换一行；前面没有选中圆圈。
+/// 刷新 / 编辑 / 删除还在行尾（与旧卡片同款逻辑，只换了位置）。
+class _SubscriptionAccordion extends StatefulWidget {
+  const _SubscriptionAccordion({required this.app});
+  final AppState app;
+
+  @override
+  State<_SubscriptionAccordion> createState() => _SubscriptionAccordionState();
+}
+
+class _SubscriptionAccordionState extends State<_SubscriptionAccordion> {
+  /// 当前展开站点的源 id（独立订阅或多仓子仓）；一次只展开一个。
+  String? _expandedSourceId;
+
+  /// 当前展开子仓列表的多仓 id。
+  String? _expandedGroupId;
+
+  /// 正在切换激活的源 id（行尾转圈）。
+  String? _busyProfileId;
+
+  AppState get app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    // 打开时默认展开当前源（多仓子仓时同时展开它所在的多仓），
+    // 和搜索页选择器保持一致。
+    _expandedSourceId = app.activeProfileId;
+    final depotId = app.activeProfile?.depotId ?? '';
+    _expandedGroupId = depotId.isEmpty ? null : depotId;
+  }
+
+  Future<void> _toggleSource(ConfigProfile profile) async {
+    if (_expandedSourceId == profile.id && app.activeProfileId == profile.id) {
+      setState(() => _expandedSourceId = null);
+      return;
+    }
+    if (app.activeProfileId != profile.id) {
+      setState(() => _busyProfileId = profile.id);
+      await activateProfileWithFeedback(context, profile.id);
+      if (!mounted) return;
+      setState(() => _busyProfileId = null);
+      // 激活失败（懒加载子仓拉取失败等）时不展开，等用户重试。
+      if (app.activeProfileId != profile.id) return;
+    }
+    setState(() {
+      _expandedSourceId = profile.id;
+      // 独立源展开时收起多仓；子仓展开时所在多仓保持打开。
+      if (!profile.isDepotChild) _expandedGroupId = null;
+    });
+  }
+
+  void _toggleGroup(ConfigDepotGroup group) {
+    setState(() {
+      if (_expandedGroupId == group.id) {
+        _expandedGroupId = null;
+        _expandedSourceId = null;
+      } else {
+        _expandedGroupId = group.id;
+        _expandedSourceId = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final profile in app.standaloneVodProfiles) _sourceRow(profile),
+        for (final group in app.depotGroups) _groupRow(group),
+      ],
+    );
+  }
+
+  Widget _sourceRow(ConfigProfile profile) {
+    final active = app.activeProfileId == profile.id;
+    final expanded = _expandedSourceId == profile.id && active;
+    return AccordionRow(
+      title: profile.name,
+      titleSize: 14,
+      titleWeight: FontWeight.w700,
+      titleColor: active ? Theme.of(context).colorScheme.primary : null,
+      subtitleLines: [
+        profile.isLazy
+            ? '未加载 · 点按加载'
+            : '${profile.siteCount} 站点 · ${profile.report.ok} 可用'
+                  '${profile.report.degraded > 0 ? ' / ${profile.report.degraded} 降级' : ''}',
+        if (profile.loadError.isNotEmpty) '加载失败，点按重试',
+        if (profile.url.isNotEmpty) profile.url,
+        if (profile.lastRefreshAt != null)
+          '上次刷新 ${_dateLabel(profile.lastRefreshAt!)}',
+      ],
+      subtitleSize: 10,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_busyProfileId == profile.id)
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          if (profile.url.startsWith('http'))
+            _RowIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: profile.isLazy ? '加载子仓' : '刷新订阅',
+              onPressed: () => _refreshProfile(profile),
+            ),
+          _RowIconButton(
+            icon: Icons.edit_outlined,
+            tooltip: '重命名',
+            onPressed: () => _renameProfile(profile),
+          ),
+          _RowIconButton(
+            icon: Icons.delete_outline_rounded,
+            tooltip: '删除配置',
+            onPressed: () => _deleteProfile(profile),
+          ),
+        ],
+      ),
+      expanded: expanded,
+      onTap: () => _toggleSource(profile),
+      body: expanded
+          ? _SiteList(
+              sites: app.config?.sites ?? const <SourceBean>[],
+              app: app,
+            )
+          : null,
+    );
+  }
+
+  Widget _groupRow(ConfigDepotGroup group) {
+    final activeInside = app.activeProfile?.depotId == group.id;
+    final expanded = _expandedGroupId == group.id;
+    return AccordionRow(
+      title: group.name,
+      titleSize: 14,
+      titleWeight: FontWeight.w700,
+      titleColor: activeInside ? Theme.of(context).colorScheme.primary : null,
+      subtitleLines: [
+        '${group.children.length} 个子仓 · ${group.loadedCount} 已加载'
+            '${activeInside ? ' · 当前子仓在此' : ''}',
+      ],
+      subtitleSize: 10,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (group.url.isNotEmpty)
+            _RowIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: '刷新仓库列表',
+              onPressed: () => _refreshGroup(group),
+            ),
+          _RowIconButton(
+            icon: Icons.delete_outline_rounded,
+            tooltip: '删除多仓',
+            onPressed: () => _deleteGroup(group),
+          ),
+        ],
+      ),
+      expanded: expanded,
+      onTap: () => _toggleGroup(group),
+      body: expanded
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final child in group.children) _sourceRow(child)],
+            )
+          : null,
+    );
+  }
+
+  Future<void> _renameProfile(ConfigProfile profile) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(initial: profile.name),
+    );
+    if (name == null) return;
+    await app.renameProfile(profile.id, name);
+  }
+
+  Future<void> _refreshProfile(ConfigProfile profile) async {
+    try {
+      final outcome = await app.refreshProfile(
+        profile.id,
+        activate: app.activeProfileId == profile.id,
+      );
+      if (!mounted) return;
+      _settingsSnack(
+        context,
+        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+      );
+    } catch (e) {
+      if (mounted) _settingsSnack(context, '刷新失败：$e');
+    }
+  }
+
+  Future<void> _deleteProfile(ConfigProfile profile) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除「${profile.name}」？'),
+        content: const Text('只删除本机保存的订阅，不影响源站。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await app.removeProfile(profile.id);
+  }
+
+  Future<void> _refreshGroup(ConfigDepotGroup group) async {
+    try {
+      final outcome = await app.refreshDepot(group.id);
+      if (!mounted) return;
+      _settingsSnack(
+        context,
+        outcome.profile.isLazy
+            ? '已刷新多仓「${group.name}」：正在后台加载「${outcome.profile.name}」'
+            : '已刷新多仓「${group.name}」：当前子仓 ${outcome.profile.name}',
+      );
+    } catch (e) {
+      if (mounted) _settingsSnack(context, '刷新多仓失败：$e');
+    }
+  }
+
+  Future<void> _deleteGroup(ConfigDepotGroup group) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除多仓「${group.name}」？'),
+        content: Text('将删除本机保存的 ${group.children.length} 个子仓档案，不影响源站。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await app.removeDepot(group.id);
   }
 }

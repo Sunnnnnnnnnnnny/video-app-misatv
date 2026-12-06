@@ -341,6 +341,17 @@ class SourceException implements Exception {
   String toString() => message;
 }
 
+/// CMS 站点明确返回「暂不支持搜索」：不是站点故障，只是该站不支持搜索接口。
+///
+/// 搜索服务捕获后记入本会话备忘，后续搜索直接跳过该站，不计入熔断。
+class SearchUnsupportedException implements Exception {
+  SearchUnsupportedException(this.siteKey, {this.siteName = ''});
+  final String siteKey;
+  final String siteName;
+  @override
+  String toString() => '站点${siteName.isEmpty ? siteKey : siteName}暂不支持搜索';
+}
+
 class SearchPerSource {
   const SearchPerSource({
     required this.key,

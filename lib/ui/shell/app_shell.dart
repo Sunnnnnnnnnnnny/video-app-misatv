@@ -272,9 +272,35 @@ class _AppleTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
+    // 减弱透明度：Flutter 不暴露系统的「减弱透明度」开关（iOS 减弱透明度 /
+    // Windows 透明效果），用同一组系统信号 MediaQuery.disableAnimations
+    // （减弱动态效果 / 显示动画开关）作兜底触发器：开着就去掉毛玻璃模糊，
+    // 底栏用完全不透明的底色。减弱动效本身由隐式动画自动处理
+    // （AnimationBehavior.normal 在 disableAnimations 时跳到终态）。
+    final reduceEffects = MediaQuery.disableAnimationsOf(context);
+    final bar = SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Row(
+          children: [
+            for (var i = 0; i < _AppShellState._items.length; i++)
+              Expanded(
+                child: _NavButton(
+                  item: _AppShellState._items[i],
+                  selected: index == i,
+                  onTap: () => onSelect(i),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
-        color: AppleTokens.navBar(brightness),
+        color: reduceEffects
+            ? AppleTokens.navBar(brightness).withValues(alpha: 1)
+            : AppleTokens.navBar(brightness),
         border: Border(
           top: BorderSide(
             color: AppleTokens.separator(brightness),
@@ -282,32 +308,17 @@ class _AppleTabBar extends StatelessWidget {
           ),
         ),
       ),
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: AppleTokens.blurRadius,
-            sigmaY: AppleTokens.blurRadius,
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Row(
-                children: [
-                  for (var i = 0; i < _AppShellState._items.length; i++)
-                    Expanded(
-                      child: _NavButton(
-                        item: _AppShellState._items[i],
-                        selected: index == i,
-                        onTap: () => onSelect(i),
-                      ),
-                    ),
-                ],
+      child: reduceEffects
+          ? bar
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: AppleTokens.blurRadius,
+                  sigmaY: AppleTokens.blurRadius,
+                ),
+                child: bar,
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -330,6 +341,8 @@ class _NavButton extends StatelessWidget {
         : theme.colorScheme.onSurface.withValues(alpha: 0.72);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
+      // 键盘焦点可见（Windows Tab 导航）。
+      focusColor: AppleTokens.focusHighlight(theme.brightness),
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,

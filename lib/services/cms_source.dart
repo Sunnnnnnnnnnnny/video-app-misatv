@@ -1,3 +1,5 @@
+import '../core/logging/app_log.dart';
+import '../core/logging/log_redact.dart';
 import '../core/net/app_http.dart';
 import '../models/site_config.dart';
 import '../models/vod.dart';
@@ -10,11 +12,24 @@ class CmsSource {
   String _ac(int type) => type == 0 ? 'videolist' : 'detail';
 
   Future<String> _fetch(String url, int timeoutSeconds) async {
-    final res = await http.getText(
-      url,
-      timeout: Duration(seconds: timeoutSeconds),
-    );
-    return res.body;
+    try {
+      final res = await http.getText(
+        url,
+        timeout: Duration(seconds: timeoutSeconds),
+      );
+      return res.body;
+    } on AppHttpException catch (e) {
+      // 极速资源等站对 okhttp UA 回 403、浏览器 UA 回 200：只在 403 时
+      // 用浏览器 UA 重试一次（订阅拉取同款阶梯）。
+      if (e.statusCode != 403) rethrow;
+      AppLog.i('cms', '站点回 403，改用浏览器 UA 重试 ${redactUrl(url)}');
+      final res = await http.getText(
+        url,
+        timeout: Duration(seconds: timeoutSeconds),
+        headers: {'User-Agent': AppHttp.browserUserAgent},
+      );
+      return res.body;
+    }
   }
 
   Uri _buildUri(String api, Map<String, String> params) {
@@ -117,6 +132,12 @@ class CmsSource {
     final uri = _buildUri(site.api, {'ac': _ac(site.type), 'wd': keyword});
     try {
       final text = await _fetch(uri.toString(), site.timeout);
+      // 有的 CMS 站配置写 searchable=1，实际接口回「暂不支持搜索」
+      // （索尼 / 无印 / 天涯等 5 个站）：识别后抛专用异常，搜索服务
+      // 记入本会话备忘，后续搜索直接跳过该站。
+      if (text.contains('暂不支持搜索')) {
+        throw SearchUnsupportedException(site.key, siteName: site.displayName);
+      }
       final body = MovieParser.parse(text, site.type, site.key);
       return MovieParser.toItems(body.movie, site.key);
     } on AppHttpException catch (e) {
