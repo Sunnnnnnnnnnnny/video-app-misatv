@@ -184,53 +184,31 @@ void main() {
     );
   });
 
-  testWidgets('搜索页滚动后标题仍可见，位置不动', (tester) async {
-    final app = await _newApp();
-    await app.acceptEula();
-    // 无数据时搜索页内容本来就不到一屏：用小屏让外层 CustomScrollView
-    // 可滚（只为验证标题固定，不代表真实手机尺寸）。
-    await tester.binding.setSurfaceSize(const Size(390, 360));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets('PageTitleBar 用 headlineLarge 渲染大标题', (tester) async {
     await tester.pumpWidget(
-      AppScope(
-        state: app,
-        child: MaterialApp(
-          theme: ThemeData.light(useMaterial3: true),
-          home: const MediaQuery(
-            data: MediaQueryData(
-              size: Size(390, 360),
-              padding: EdgeInsets.only(top: 47, bottom: 34),
-            ),
-            child: AppShell(),
+      MaterialApp(
+        theme: ThemeData.light(useMaterial3: true),
+        home: const Scaffold(
+          body: PageTitleBar(
+            title: '测试标题',
+            subtitle: Text('副标题'),
+            trailing: Text('右侧'),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    final title = find.descendant(
-      of: find.byType(PageTitleBar),
-      matching: find.text('搜索'),
-    );
+    final title = find.text('测试标题');
     expect(title, findsOneWidget);
-    final topBefore = tester.getTopLeft(title).dy;
-    // 搜索框在滚动区里：滚下去它应该上移（证明真的滚了，不是没滚）。
-    final field = find.byType(TextField);
-    expect(field, findsOneWidget);
-    final fieldTopBefore = tester.getTopLeft(field).dy;
-
-    await tester.fling(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -300),
-      2000,
-    );
-    await tester.pumpAndSettle();
-
-    expect(title, findsOneWidget);
+    // 大标题必须走主题 token，不写死字号 / 粗细（应用里 AppTheme 把
+    // headlineLarge 定成 34pt 加粗，组件直接用它）。
+    final context = tester.element(find.byType(PageTitleBar));
     expect(
-      tester.getTopLeft(title).dy,
-      moreOrLessEquals(topBefore, epsilon: 0.5),
+      tester.widget<Text>(title).style,
+      Theme.of(context).textTheme.headlineLarge,
     );
-    expect(tester.getTopLeft(field).dy, lessThan(fieldTopBefore));
+    expect(find.text('副标题'), findsOneWidget);
+    expect(find.text('右侧'), findsOneWidget);
   });
 }

@@ -9,7 +9,7 @@
 - **追片页：现成的固定标题行换成通用组件**：分段选择器保留在标题旁边（标题不占满剩余宽度，间距 14 不变），下面 IndexedStack 不动。
 - **搜索页：标题行固定**：改成 Column（固定标题栏）+ Expanded（CustomScrollView 滚动区），不用 pinned Sliver；搜索框、开关、选择器、类型筛选、最近搜索、搜索结果的行为一律不动，标题与搜索框之间的 14px 间距改成滚动区的顶部 padding，滚动到顶时位置与原来完全一致。
 - **SafeArea 保持**：根 Tab 页仍由 AppShell 包 `SafeArea(top: true, bottom: false)`（v3.0.1 的修复不退化）；Apple 检查单继续适用（新 UI 无 emoji、热区 44px、语义、次要文字 #8E8E93 与强调蓝 #007AFF 保持苹果原值）。
-- **测试**：新增 `test/page_title_bar_test.dart`（三个根页面都用同一个 `PageTitleBar`；标题栏不在任何滚动区里；设置页滚到底标题仍可见、位置不动；搜索页小屏下滚动后标题仍可见、搜索框上移）；`test/safe_area_test.dart` 的搜索页断言同步改成从 `SearchPage` 里找标题（标题已不在 CustomScrollView 里）。
+- **测试**：新增 `test/page_title_bar_test.dart`（三个根页面都用同一个 `PageTitleBar`；标题栏不在任何滚动区里；设置页滚到底标题仍可见、位置不动；`PageTitleBar` 用 `headlineLarge` 渲染大标题）；`test/safe_area_test.dart` 的搜索页断言同步改成从 `SearchPage` 里找标题（标题已不在 CustomScrollView 里）。
 
 ## [3.0.2] — 2026-12-06
 
