@@ -4,8 +4,8 @@ import 'package:juju/models/source_health.dart';
 import 'package:juju/models/vod.dart';
 import 'package:juju/services/play_result_parser.dart';
 
-SourceBean _site({int type = 3, String ext = ''}) =>
-    SourceBean(key: 'k', name: '测试源', type: type, api: 'csp_Test', ext: ext);
+SourceBean _site({int type = 3, String ext = '', String api = 'csp_Test'}) =>
+    SourceBean(key: 'k', name: '测试源', type: type, api: api, ext: ext);
 
 void main() {
   group('最终播放地址校验', () {
@@ -126,10 +126,31 @@ void main() {
       expect(health.ok, isTrue);
     });
 
-    test('蜘蛛空主页且 ext 未配置 → needs-ext', () {
-      final health = SourceHealth.fromHome(_site(), const CmsResult());
+    test('JS 蜘蛛空主页且 ext 未配置 → needs-ext（可修复）', () {
+      final health = SourceHealth.fromHome(
+        _site(api: 'https://example.com/spider.js'),
+        const CmsResult(),
+      );
       expect(health.status, 'needs-ext');
       expect(health.needsExt, isTrue);
+    });
+
+    test('JAR 蜘蛛空主页且 ext 为空 → empty（不是 needs-ext）', () {
+      // JAR 蜘蛛的 ext 本来就是空的（网址在 jar 包的蜘蛛代码里），空首页
+      // 是蜘蛛或目标站坏了，不是缺配置；不要挂「可修复」。
+      final health = SourceHealth.fromHome(_site(), const CmsResult());
+      expect(health.status, 'empty');
+      expect(health.needsExt, isFalse);
+      expect(health.ok, isFalse);
+    });
+
+    test('PY 蜘蛛空主页且 ext 为空 → empty（不是 needs-ext）', () {
+      final health = SourceHealth.fromHome(
+        _site(api: 'https://example.com/spider.py'),
+        const CmsResult(),
+      );
+      expect(health.status, 'empty');
+      expect(health.needsExt, isFalse);
     });
 
     test('蜘蛛空主页但已有 ext → empty', () {

@@ -69,7 +69,18 @@ class SourceHealth {
         classes: classes,
       );
     }
-    if (site.type == 3 && site.ext.trim().isEmpty) {
+    // needs-ext 只判 JS 蜘蛛：JAR / PY 蜘蛛的 ext 本来就是空的，空首页是
+    // 蜘蛛或目标站坏了，不是缺配置（判 empty，不可修复）。
+    //
+    // 为什么导入时不直接把 ext 补上（2026-12-06 实测 ccdyd 0821.json：
+    // 80 个站、71 个 type-3；ext 为空的 16 个站全是 JAR 蜘蛛，api 是
+    // csp_ 类名，homePage 为空；37 个 JS 蜘蛛的 ext 全是非空规则文件
+    // 路径）：源文件里根本没有要填的 siteUrl——JAR 蜘蛛的网址写在 jar 包
+    // 的蜘蛛代码里，JS 蜘蛛的 ext 是规则文件路径，都不是网址。App 在导入
+    // 时无法凭空补出正确的 siteUrl，瞎填只会把蜘蛛指到错的站，比不填
+    // 更坏。所以只在真正缺 ext 的 JS 通用蜘蛛上判 needs-ext（可修复），
+    // 其余空首页一律 empty。
+    if (site.isJsSpider && site.ext.trim().isEmpty) {
       return SourceHealth(
         key: site.key,
         name: site.displayName,
