@@ -356,6 +356,14 @@ class _PlayerPageState extends State<PlayerPage>
   Timer? _hideTimer;
   Timer? _saveTimer;
 
+  /// 首屏 3 秒后收起控制栏的计时器（进播放器先直接看画面）。
+  ///
+  /// 单独一个 Timer，不借用 `_hideTimer`（光标专用）也不用
+  /// `_chromeAutoHide`（暂停时不生效，而此刻还没开始播放）。以前是
+  /// 裸 `Future.delayed`，dispose 时取消不掉，页面都关了它还挂着
+  /// （测试里表现为「widget tree disposed 后仍有 Timer 待处理」）。
+  Timer? _initialHideTimer;
+
   /// 控制栏（顶栏 / 底栏）的自动隐藏策略。
   ///
   /// 原来的 4 秒定时从「单击唤出」那一刻起算，用户还在栏里找按钮就整条消失，
@@ -515,7 +523,7 @@ class _PlayerPageState extends State<PlayerPage>
     // 不用 `_hideTimer`：那个计时器归光标逻辑所有（[_onPointerMove] 会重建它），
     // 借用会被后续的鼠标移动覆盖掉。也不用 `_chromeAutoHide`：它刻意在暂停时
     // 不生效，而此刻还没开始播放。
-    Future<void>.delayed(const Duration(seconds: 3), () {
+    _initialHideTimer = Timer(const Duration(seconds: 3), () {
       if (mounted && !_playing && _controls) {
         setState(() {
           _controls = false;
@@ -2549,6 +2557,7 @@ class _PlayerPageState extends State<PlayerPage>
       unawaited(_app.sourceService.jar.stopPlayback());
     }
     _hideTimer?.cancel();
+    _initialHideTimer?.cancel();
     _chromeAutoHide.dispose();
     _saveTimer?.cancel();
     _detailsTimer?.cancel();

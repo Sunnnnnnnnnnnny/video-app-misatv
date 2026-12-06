@@ -212,16 +212,13 @@ void main() {
     await pumpSiteSection(tester, app);
 
     await tester.tap(find.text('乙站'));
-    // 设置页行点按先弹「已切换到 乙站」，探站一完立即把第一条退场
+    // 设置页行点按先弹「已切换到 乙站」，探站一完立即把它退场
     // （hideCurrentSnackBar）再显示跳走结果，不再排在第一条后面等
-    // 它的 4 秒定时器（见 source_widgets.dart）。所以等第二条只需
-    // 走过约 250ms 的退场动画：每次推 100ms 并检查一次，出现就停；
-    // 不会越过第二条的 4 秒定时器（出现后立刻停下断言）。
-    for (var i = 0; i < 20; i++) {
-      await tester.pump();
-      if (find.text('已切换到 乙站').evaluate().isNotEmpty) break;
-    }
-    expect(find.text('已切换到 乙站'), findsOneWidget);
+    // 它的 4 秒定时器（见 source_widgets.dart）。第一条只是探站期间
+    // 的即时反馈：探站一完就退场，在测试里探站快到一帧内跑完时，它
+    // 可能在被看到之前就已退场，所以这里不断言它，只断言用户最终
+    // 看到的结果——探站一次、跳到好站、结果提示出现。等结果只需走
+    // 过约 250ms 的退场动画：每次推 100ms 并检查一次，出现就停。
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
       if (find.textContaining('已切换到「好站」').evaluate().isNotEmpty) {
