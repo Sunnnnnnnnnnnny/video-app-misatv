@@ -13,10 +13,40 @@ class _SiteList extends StatefulWidget {
 class _SiteListState extends State<_SiteList> {
   final ScrollController _controller = ScrollController();
 
-  /// 最近一次体检结果（仅本次会话，用来在行尾显示状态点）。
-  final Map<String, SourceHealth> _health = {};
+  /// 首行与当前站点行的 key：自动定位用。行高不统一（带标签的行多一行），
+  /// 不能像搜索页选择器那样用首行行高算偏移；做法是：目标行已建成时用
+  /// Scrollable.ensureVisible 直接对齐；还没建成（长列表，目标行在可视
+  /// 区外）时按首行实测行高估算位置先跳过去，下一帧建成后再精确对齐。
+  final GlobalKey _firstRowKey = GlobalKey();
+  final GlobalKey _activeRowKey = GlobalKey();
+
+  /// 上次已定位过的站点集合签名 + 当前站点 key；didUpdateWidget 在父级
+  /// 每次重建时都会触发（AppScope 通知，如健康度更新），只在站点集合或
+  /// 当前站点真的变了时才重新定位，避免健康刷新时列表乱跳。
+  String _seenSiteKeys = '';
+  String? _seenActiveKey;
+
+  /// 估算跳转后的重试次数（上限 5 次，避免死循环）。
+  int _scrollAttempts = 0;
+
   final Set<String> _picked = {};
   bool _selecting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeScrollToActiveSite(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _SiteList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeScrollToActiveSite(),
+    );
+  }
 
   @override
   void dispose() {
@@ -24,9 +54,60 @@ class _SiteListState extends State<_SiteList> {
     super.dispose();
   }
 
-  int get _failedCount => _health.values
-      .where((h) => h.status == 'error')
-      .where((h) => widget.sites.any((s) => s.key == h.key))
+  /// 切源后站点分组自动展示该源的站点，当前站点行底色高亮并自动滚动到
+  /// 可见位置（任务 15，由任务 5 的手风琴自动定位改过来：手风琴没了，
+  /// 定位落到这里）。只在站点集合或当前站点变化时触发。
+  void _maybeScrollToActiveSite() {
+    if (!mounted) return;
+    final siteKeys = widget.sites.map((s) => s.key).join(',');
+    final activeKey = widget.app.activeSite?.key;
+    if (siteKeys == _seenSiteKeys && activeKey == _seenActiveKey) return;
+    _seenSiteKeys = siteKeys;
+    _seenActiveKey = activeKey;
+    _scrollToActiveSite();
+  }
+
+  void _scrollToActiveSite() {
+    final activeKey = widget.app.activeSite?.key;
+    if (activeKey == null) return;
+    final index = widget.sites.indexWhere((s) => s.key == activeKey);
+    if (index <= 0) return; // 已在顶部，不用滚。
+    final ctx = _activeRowKey.currentContext;
+    if (ctx != null) {
+      _scrollAttempts = 0;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+      );
+      return;
+    }
+    if (_scrollAttempts >= 5) {
+      _scrollAttempts = 0;
+      return;
+    }
+    _scrollAttempts++;
+    final firstBox =
+        _firstRowKey.currentContext?.findRenderObject() as RenderBox?;
+    final rowHeight = firstBox?.size.height ?? 60.0;
+    if (!_controller.hasClients) return;
+    final target = (index * rowHeight).clamp(
+      0.0,
+      _controller.position.maxScrollExtent,
+    );
+    _controller.jumpTo(target);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActiveSite());
+  }
+
+  /// 异常站个数（共享健康度：最新探测结果 + 熔断器记录；曾用体检弹窗
+  /// 回填的私有 _health 表已删——probeSite 本来就写共享健康度，
+  /// 弹窗结果与它同一份，不再另存；体检弹窗本身在任务 14 里删掉）。
+  int get _failedCount => widget.sites
+      .where(
+        (s) => widget.app.siteHealthTags(s).contains(SiteHealthTag.abnormal),
+      )
       .length;
 
   @override
@@ -38,6 +119,10 @@ class _SiteListState extends State<_SiteList> {
       constraints: const BoxConstraints(maxHeight: 460),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        // 任务 12：列表块统一左对齐——外层 Column 默认是居中对齐，头部
+        // （提示文字 + 删除失败源 / 多选）比内容窄时会被居中，和左对齐的
+        // 行不在一条线上；改成 start 后头部与行的左边缘一致。
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -45,7 +130,7 @@ class _SiteListState extends State<_SiteList> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '按主页真实返回判定可用性（并发 4）',
+                  '站点状态为最近一次审计 / 诊断的结果',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
@@ -53,11 +138,6 @@ class _SiteListState extends State<_SiteList> {
                 Wrap(
                   spacing: 2,
                   children: [
-                    TextButton.icon(
-                      onPressed: () => _checkSites(context, widget.sites),
-                      icon: const Icon(Icons.monitor_heart_outlined, size: 16),
-                      label: const Text('一键体检'),
-                    ),
                     if (_failedCount > 0)
                       TextButton.icon(
                         onPressed: () => _deleteFailed(context),
@@ -97,11 +177,25 @@ class _SiteListState extends State<_SiteList> {
                 itemBuilder: (context, index) {
                   final site = widget.sites[index];
                   final usable = app.isSiteUsable(site);
+                  final active = app.activeSite?.key == site.key;
                   return _SiteRow(
+                    key: index == 0
+                        ? _firstRowKey
+                        : active
+                        ? _activeRowKey
+                        : null,
                     site: site,
-                    active: app.activeSite?.key == site.key,
+                    active: active,
                     usable: usable,
-                    health: _health[site.key],
+                    // 标签只从统一辅助 siteHealthTags 取（最新探测结果 +
+                    // 熔断器记录），不要各写一套判断；异常原因给 Tooltip 用。
+                    tags: app.siteHealthTags(site),
+                    healthMessage: app.latestProbeOf(site.key)?.message,
+                    // 任务 20：needs-ext 站的修复操作（刷新订阅 + 删除站点）
+                    // 也做到站点行里（同审计结果行的那两个按钮）；编辑填 ext
+                    // 只作高级入口（行上的编辑按钮仍在），不主推。
+                    needsExt: app.latestProbeOf(site.key)?.needsExt ?? false,
+                    onRefreshProfile: () => _refreshActiveProfile(context),
                     selecting: _selecting,
                     selected: _picked.contains(site.key),
                     onSelect: () => setState(() {
@@ -122,6 +216,30 @@ class _SiteListState extends State<_SiteList> {
                                 content: Text('已切换到 ${site.displayName}'),
                               ),
                             );
+                            // 用户主动切站：对新选中的站做一次单站审计（异步，
+                            // 不阻塞切换；不放进 setActiveSite——自动跳转、
+                            // 首次加载、恢复选中这些程序切换不要重复触发）。
+                            // 探出来不健康时按片库规则跳到下一个健康站，并
+                            // 明确提示，不要悄悄跳。
+                            final (:health, :jumpedTo) = await app
+                                .probeSiteAfterUserSwitch(site);
+                            if (!context.mounted) return;
+                            if (jumpedTo != null) {
+                              // 探站结果不要排在第一条 snackbar 后面等它的
+                              // 4 秒定时器：第一条只是「已切换」的即时反馈，
+                              // 探站一完就让它退场、直接显示结果。hide 只走
+                              // 退场动画（约 250ms），结果立即出现；探站很
+                              // 慢、第一条早已超时消失时它是空操作。
+                              final messenger = ScaffoldMessenger.of(context);
+                              messenger.hideCurrentSnackBar();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '「${site.displayName}」${health.message}，已切换到「${jumpedTo.displayName}」',
+                                  ),
+                                ),
+                              );
+                            }
                           }
                         : site.isJarSpider
                         ? () => ScaffoldMessenger.of(context).showSnackBar(
@@ -132,7 +250,7 @@ class _SiteListState extends State<_SiteList> {
                             ),
                           )
                         : null,
-                    onDiagnose: () => _checkSites(context, [site]),
+                    onDiagnose: () => _diagnoseSite(context, site),
                     onToggleSearch: () => _toggleSearch(context, site),
                     onEdit: () => _editSite(context, site),
                     onDelete: () => _deleteSite(context, site),
@@ -241,10 +359,11 @@ class _SiteListState extends State<_SiteList> {
   }
 
   Future<void> _deleteFailed(BuildContext context) async {
-    final failed = _health.values
-        .where((h) => h.status == 'error')
-        .map((h) => h.key)
-        .where((key) => widget.sites.any((s) => s.key == key))
+    final failed = widget.sites
+        .where(
+          (s) => widget.app.siteHealthTags(s).contains(SiteHealthTag.abnormal),
+        )
+        .map((s) => s.key)
         .toSet();
     if (failed.isEmpty) return;
     final ok = await _confirmDelete(context, '删除 ${failed.length} 个体检失败的站点？');
@@ -252,10 +371,7 @@ class _SiteListState extends State<_SiteList> {
     final removed = await widget.app.removeSites(failed);
     if (!context.mounted) return;
     setState(() {
-      for (final key in failed) {
-        _health.remove(key);
-        _picked.remove(key);
-      }
+      _picked.removeAll(failed);
     });
     _settingsSnack(context, '已删除 $removed 个失败源');
   }
@@ -279,15 +395,34 @@ class _SiteListState extends State<_SiteList> {
         ),
       );
 
-  Future<void> _checkSites(BuildContext context, List<SourceBean> sites) async {
-    final results = await showDialog<Map<String, SourceHealth>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _HealthCheckDialog(sites: sites),
-    );
-    if (results != null && mounted) {
-      setState(() => _health.addAll(results));
+  /// 站点分组展示的是当前源的站点：刷新订阅就是刷新当前激活的订阅
+  /// （重新拉取最新配置，维护者修好了 needs-ext 站的 ext 就会带回来）。
+  /// 做法与源分组行上的 _refreshProfile 一致（任务 15 已核查生效）。
+  Future<void> _refreshActiveProfile(BuildContext context) async {
+    final id = widget.app.activeProfileId;
+    if (id == null) return;
+    try {
+      final outcome = await widget.app.refreshProfile(id, activate: true);
+      if (!context.mounted) return;
+      _settingsSnack(
+        context,
+        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+      );
+    } catch (e) {
+      if (context.mounted) _settingsSnack(context, '刷新失败：$e');
     }
+  }
+
+  /// 站点行上的「诊断」：直接跑一次 probeSite（唯一的探测入口），结果写
+  /// 共享健康度，行上的标签随之更新；批量体检由统一的源审计分组覆盖，
+  /// 不再弹体检弹窗（任务 14 已删 _HealthCheckDialog 与一键体检按钮）。
+  Future<void> _diagnoseSite(BuildContext context, SourceBean site) async {
+    final health = await widget.app.probeSite(site);
+    if (!context.mounted) return;
+    _settingsSnack(
+      context,
+      '${site.displayName}：${health.statusLabel} · ${health.message}',
+    );
   }
 
   /// 站点行上的「参与搜索」开关：只改这一个字段，改动即时生效。
@@ -645,7 +780,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                 ),
                 minLines: 3,
                 maxLines: 8,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
                 onChanged: (_) => setState(_validateExt),
               ),
               if (_extError != null)
@@ -655,7 +790,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                     _extError!,
                     style: TextStyle(
                       color: theme.colorScheme.error,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                   ),
                 )
@@ -677,7 +812,7 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
                   _error!,
                   style: TextStyle(
                     color: theme.colorScheme.error,
-                    fontSize: 12,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -887,6 +1022,7 @@ class _RenameDialogState extends State<_RenameDialog> {
 
 class _SiteRow extends StatelessWidget {
   const _SiteRow({
+    super.key,
     required this.site,
     required this.active,
     required this.usable,
@@ -895,7 +1031,10 @@ class _SiteRow extends StatelessWidget {
     required this.onDiagnose,
     required this.onToggleSearch,
     this.onTap,
-    this.health,
+    this.tags = const {},
+    this.healthMessage,
+    this.needsExt = false,
+    this.onRefreshProfile,
     this.selecting = false,
     this.selected = false,
     this.onSelect,
@@ -903,7 +1042,17 @@ class _SiteRow extends StatelessWidget {
   final SourceBean site;
   final bool active;
   final bool usable;
-  final SourceHealth? health;
+
+  /// 健康标签（只从 AppState.siteHealthTags 取，不要各写一套判断）。
+  final Set<SiteHealthTag> tags;
+
+  /// 最近一次探测的失败原因（异常 chip 的 Tooltip 用；没探过为 null）。
+  final String? healthMessage;
+
+  /// 最近一次探测是 needs-ext（任务 20）：行上直接给刷新订阅 +
+  /// 删除站点两个操作；编辑填 ext 只作高级入口（行上的编辑按钮仍在）。
+  final bool needsExt;
+  final VoidCallback? onRefreshProfile;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onDiagnose;
@@ -923,302 +1072,222 @@ class _SiteRow extends StatelessWidget {
       // 站点名约 17px + 上下 14px 内边距 = 45px。
       focusColor: AppleTokens.focusHighlight(brightness),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            if (selecting) ...[
-              Checkbox(value: selected, onChanged: (_) => onSelect?.call()),
-              const SizedBox(width: 2),
-            ],
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: usable ? 0.12 : 0.05,
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                site.displayName.characters.first,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: usable
-                      ? theme.colorScheme.primary
-                      : theme.disabledColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          site.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _KindBadge(text: site.kindLabel, ok: usable),
-                    ],
-                  ),
-                  if (!usable)
-                    Text(
-                      site.unsupportedReason,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    )
-                  else
-                    Text(
-                      site.searchable == 1 ? site.key : '不参与搜索 · ${site.key}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: site.searchable == 1 ? 0.4 : 0.62,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (!selecting) ...[
-              if (health != null) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: '${health!.statusLabel} · ${health!.message}',
-                  child: _HealthDot(status: health!.status),
-                ),
+      // 任务 12：选中态用行底色区分（强调色 8% 透明度，圆角 12 与
+      // InkWell 一致），不再用行尾对勾图标；底色包在 InkWell 里面，
+      // 水波纹仍按圆角裁剪。
+      child: Container(
+        decoration: active
+            ? BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              if (selecting) ...[
+                Checkbox(value: selected, onChanged: (_) => onSelect?.call()),
+                const SizedBox(width: 2),
               ],
-              if (active)
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                )
-              else if (usable)
-                const Icon(Icons.chevron_right_rounded, size: 20)
-              else
-                Icon(Icons.block_rounded, color: theme.disabledColor, size: 18),
-              const SizedBox(width: 4),
-              _RowIconButton(
-                icon: site.searchable == 1
-                    ? Icons.search_rounded
-                    : Icons.search_off_rounded,
-                tooltip: site.searchable == 1
-                    ? '参与搜索：已开启（点击关闭）'
-                    : '参与搜索：已关闭（点击开启）',
-                color: site.searchable == 1
-                    ? theme.colorScheme.primary
-                    : theme.disabledColor,
-                onPressed: onToggleSearch,
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(
+                    alpha: usable ? 0.12 : 0.05,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  site.displayName.characters.first,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: usable
+                        ? theme.colorScheme.primary
+                        : theme.disabledColor,
+                  ),
+                ),
               ),
-              _RowIconButton(
-                icon: Icons.monitor_heart_outlined,
-                tooltip: '诊断',
-                onPressed: onDiagnose,
-              ),
-              _RowIconButton(
-                icon: Icons.edit_outlined,
-                tooltip: '编辑',
-                onPressed: onEdit,
-              ),
-              _RowIconButton(
-                icon: Icons.delete_outline_rounded,
-                tooltip: '删除',
-                onPressed: onDelete,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 站点行尾的体检状态点：绿=有内容/分类，黄=需补 ext，红=失败。
-class _HealthDot extends StatelessWidget {
-  const _HealthDot({required this.status});
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = switch (status) {
-      'ok-content' || 'ok-classes' => const Color(0xFF4CAF50),
-      'needs-ext' => const Color(0xFFFFB300),
-      'empty' => theme.colorScheme.onSurface.withValues(alpha: 0.55),
-      _ => theme.colorScheme.error,
-    };
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-/// 逐个源真实调用主页的体检弹窗；并发 4，边出结果边显示。
-class _HealthCheckDialog extends StatefulWidget {
-  const _HealthCheckDialog({required this.sites});
-  final List<SourceBean> sites;
-
-  @override
-  State<_HealthCheckDialog> createState() => _HealthCheckDialogState();
-}
-
-class _HealthCheckDialogState extends State<_HealthCheckDialog> {
-  final Map<String, SourceHealth> _results = {};
-  int _done = 0;
-  bool _running = true;
-  bool _closed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
-  }
-
-  Future<void> _run() async {
-    if (!mounted) return;
-    final app = AppScope.of(context);
-    var next = 0;
-    Future<void> worker() async {
-      while (!_closed && mounted) {
-        final index = next++;
-        if (index >= widget.sites.length) return;
-        final site = widget.sites[index];
-        final health = await app.probeSite(site);
-        if (!mounted) return;
-        setState(() {
-          _results[site.key] = health;
-          _done++;
-        });
-      }
-    }
-
-    final workers = <Future<void>>[];
-    for (var i = 0; i < 4 && i < widget.sites.length; i++) {
-      workers.add(worker());
-    }
-    await Future.wait(workers);
-    if (!mounted) return;
-    setState(() => _running = false);
-  }
-
-  void _close() {
-    _closed = true;
-    Navigator.of(context).pop(_results);
-  }
-
-  String get _title {
-    if (_running) return '源体检 $_done/${widget.sites.length}';
-    final ok = _results.values.where((e) => e.ok).length;
-    final need = _results.values.where((e) => e.needsExt).length;
-    final bad = _results.length - ok - need;
-    return '体检完成：$ok 可用 · $need 需补 ext · $bad 不可用';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AlertDialog(
-      title: Text(_title),
-      content: SizedBox(
-        width: 560,
-        height: 400,
-        child: ListView.builder(
-          itemCount: widget.sites.length,
-          itemBuilder: (context, index) {
-            final site = widget.sites[index];
-            final health = _results[site.key];
-            final (icon, color) = switch (health?.status) {
-              'ok-content' || 'ok-classes' => (
-                Icons.check_circle_rounded,
-                const Color(0xFF4CAF50),
-              ),
-              'needs-ext' => (Icons.info_rounded, const Color(0xFFFFB300)),
-              'empty' => (
-                Icons.remove_circle_outline,
-                theme.colorScheme.onSurface.withValues(alpha: 0.55),
-              ),
-              'error' => (Icons.error_rounded, theme.colorScheme.error),
-              _ => (Icons.more_horiz_rounded, theme.colorScheme.outline),
-            };
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  health == null
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(icon, size: 18, color: color),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          site.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (health != null)
-                          Text(
-                            health.elapsedMs > 0
-                                ? '${health.message} · ${health.elapsedMs}ms'
-                                : health.message,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: health.ok
-                                  ? theme.colorScheme.onSurface.withValues(
-                                      alpha: 0.55,
-                                    )
-                                  : theme.colorScheme.error,
+                        Flexible(
+                          child: Text(
+                            site.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        _KindBadge(text: site.kindLabel, ok: usable),
                       ],
                     ),
-                  ),
-                  if (health != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        health.statusLabel,
+                    if (!usable)
+                      Text(
+                        site.unsupportedReason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: color,
+                          color: theme.colorScheme.error,
+                        ),
+                      )
+                    else
+                      Text(
+                        site.searchable == 1 ? site.key : '不参与搜索 · ${site.key}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: site.searchable == 1 ? 0.4 : 0.62,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                    // 任务 17：状态用标签展示（取代原来单个健康点），和审计结果
+                    // 里的标签样式一致；没探过、没冷却的站不挂标签。
+                    // displayName 说明：它在 name 为空时回退到 key，永远不为空；
+                    // 截图里“只有徽章 + key”是因为该站 name 本来就是空的，行
+                    // 结构没挤掉名字，这里不另做处理。
+                    if (tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final tag in tags)
+                              _HealthTagChip(
+                                tag: tag,
+                                message: tag == SiteHealthTag.abnormal
+                                    ? healthMessage
+                                    : null,
+                              ),
+                          ],
+                        ),
+                      ),
+                    // 任务 20：needs-ext 站的修复操作——刷新订阅（重新拉取
+                    // 该源的最新配置，维护者修好了 ext 就会带回来）和删除
+                    // 站点，两个都能直接点；编辑填 ext 只作高级入口（行上
+                    // 的编辑按钮仍在），文案上不主推手填。
+                    if (needsExt)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Wrap(
+                          spacing: 4,
+                          children: [
+                            TextButton.icon(
+                              onPressed: onRefreshProfile,
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('刷新订阅'),
+                            ),
+                            TextButton.icon(
+                              onPressed: onDelete,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('删除站点'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.colorScheme.error,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            );
-          },
+              if (!selecting) ...[
+                // 任务 12：名字旁的箭头删掉（整行本来就可点，箭头是多余装饰）；
+                // 选中态改用行底色（见上方 Container），对勾图标删掉；
+                // 不可用站的 block 图标保留（那是状态，不是箭头）。
+                if (!usable)
+                  Icon(
+                    Icons.block_rounded,
+                    color: theme.disabledColor,
+                    size: 18,
+                  ),
+                const SizedBox(width: 4),
+                _RowIconButton(
+                  icon: site.searchable == 1
+                      ? Icons.search_rounded
+                      : Icons.search_off_rounded,
+                  tooltip: site.searchable == 1
+                      ? '参与搜索：已开启（点击关闭）'
+                      : '参与搜索：已关闭（点击开启）',
+                  color: site.searchable == 1
+                      ? theme.colorScheme.primary
+                      : theme.disabledColor,
+                  onPressed: onToggleSearch,
+                ),
+                _RowIconButton(
+                  icon: Icons.monitor_heart_outlined,
+                  tooltip: '诊断',
+                  onPressed: onDiagnose,
+                ),
+                _RowIconButton(
+                  icon: Icons.edit_outlined,
+                  tooltip: '编辑',
+                  onPressed: onEdit,
+                ),
+                _RowIconButton(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: '删除',
+                  onPressed: onDelete,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
-      actions: [
-        FilledButton(onPressed: _close, child: Text(_running ? '停止并关闭' : '关闭')),
-      ],
     );
+  }
+}
+
+/// 站点行 / 审计结果里的小标签 chips（任务 17 多标签制）：一个站符合几个
+/// 挂几个，和审计结果里的样式一致；异常 chip 长按/悬停显示失败原因。
+class _HealthTagChip extends StatelessWidget {
+  const _HealthTagChip({required this.tag, this.message});
+  final SiteHealthTag tag;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = switch (tag) {
+      SiteHealthTag.healthy => const Color(0xFF4CAF50),
+      SiteHealthTag.abnormal => theme.colorScheme.error,
+      // 冷却中用琥珀色：浅色下用深琥珀保证对比度，深色下用亮琥珀。
+      SiteHealthTag.cooling =>
+        theme.brightness == Brightness.dark
+            ? const Color(0xFFFFB340)
+            : const Color(0xFFA85400),
+    };
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        tag.label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+    if (message == null || message!.isEmpty) return chip;
+    return Tooltip(message: message!, child: chip);
   }
 }
 
@@ -1241,274 +1310,11 @@ class _KindBadge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9,
+          fontSize: 8,
           fontWeight: FontWeight.w700,
           color: ok ? theme.colorScheme.primary : theme.colorScheme.error,
         ),
       ),
     );
-  }
-}
-
-/// 设置页「订阅与站点」里的两级手风琴（视觉稿 v3.0.2）。
-///
-/// 订阅不再平铺成大卡片：每个订阅只占一行（名字 + 站点数 + 状态），
-/// 点一下先激活该源再展开它的站点列表，再点一下收起；一次只展开一个源。
-/// 多仓是一级，子仓是二级；点多仓展开子仓，再点子仓展开它的站点。
-/// 排版按视觉稿：源标题 14px 粗体，站点数与刷新时间 10px，
-/// 刷新时间单独换一行；前面没有选中圆圈。
-/// 刷新 / 编辑 / 删除还在行尾（与旧卡片同款逻辑，只换了位置）。
-class _SubscriptionAccordion extends StatefulWidget {
-  const _SubscriptionAccordion({required this.app});
-  final AppState app;
-
-  @override
-  State<_SubscriptionAccordion> createState() => _SubscriptionAccordionState();
-}
-
-class _SubscriptionAccordionState extends State<_SubscriptionAccordion> {
-  /// 当前展开站点的源 id（独立订阅或多仓子仓）；一次只展开一个。
-  String? _expandedSourceId;
-
-  /// 当前展开子仓列表的多仓 id。
-  String? _expandedGroupId;
-
-  /// 正在切换激活的源 id（行尾转圈）。
-  String? _busyProfileId;
-
-  AppState get app => widget.app;
-
-  @override
-  void initState() {
-    super.initState();
-    // 打开时默认展开当前源（多仓子仓时同时展开它所在的多仓），
-    // 和搜索页选择器保持一致。
-    _expandedSourceId = app.activeProfileId;
-    final depotId = app.activeProfile?.depotId ?? '';
-    _expandedGroupId = depotId.isEmpty ? null : depotId;
-  }
-
-  Future<void> _toggleSource(ConfigProfile profile) async {
-    if (_expandedSourceId == profile.id && app.activeProfileId == profile.id) {
-      setState(() => _expandedSourceId = null);
-      return;
-    }
-    if (app.activeProfileId != profile.id) {
-      setState(() => _busyProfileId = profile.id);
-      await activateProfileWithFeedback(context, profile.id);
-      if (!mounted) return;
-      setState(() => _busyProfileId = null);
-      // 激活失败（懒加载子仓拉取失败等）时不展开，等用户重试。
-      if (app.activeProfileId != profile.id) return;
-    }
-    setState(() {
-      _expandedSourceId = profile.id;
-      // 独立源展开时收起多仓；子仓展开时所在多仓保持打开。
-      if (!profile.isDepotChild) _expandedGroupId = null;
-    });
-  }
-
-  void _toggleGroup(ConfigDepotGroup group) {
-    setState(() {
-      if (_expandedGroupId == group.id) {
-        _expandedGroupId = null;
-        _expandedSourceId = null;
-      } else {
-        _expandedGroupId = group.id;
-        _expandedSourceId = null;
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final profile in app.standaloneVodProfiles) _sourceRow(profile),
-        for (final group in app.depotGroups) _groupRow(group),
-      ],
-    );
-  }
-
-  Widget _sourceRow(ConfigProfile profile) {
-    final active = app.activeProfileId == profile.id;
-    final expanded = _expandedSourceId == profile.id && active;
-    return AccordionRow(
-      title: profile.name,
-      titleSize: 14,
-      titleWeight: FontWeight.w700,
-      titleColor: active ? Theme.of(context).colorScheme.primary : null,
-      subtitleLines: [
-        profile.isLazy
-            ? '未加载 · 点按加载'
-            : '${profile.siteCount} 站点 · ${profile.report.ok} 可用'
-                  '${profile.report.degraded > 0 ? ' / ${profile.report.degraded} 降级' : ''}',
-        if (profile.loadError.isNotEmpty) '加载失败，点按重试',
-        if (profile.url.isNotEmpty) profile.url,
-        if (profile.lastRefreshAt != null)
-          '上次刷新 ${_dateLabel(profile.lastRefreshAt!)}',
-      ],
-      subtitleSize: 10,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_busyProfileId == profile.id)
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          if (profile.url.startsWith('http'))
-            _RowIconButton(
-              icon: Icons.refresh_rounded,
-              tooltip: profile.isLazy ? '加载子仓' : '刷新订阅',
-              onPressed: () => _refreshProfile(profile),
-            ),
-          _RowIconButton(
-            icon: Icons.edit_outlined,
-            tooltip: '重命名',
-            onPressed: () => _renameProfile(profile),
-          ),
-          _RowIconButton(
-            icon: Icons.delete_outline_rounded,
-            tooltip: '删除配置',
-            onPressed: () => _deleteProfile(profile),
-          ),
-        ],
-      ),
-      expanded: expanded,
-      onTap: () => _toggleSource(profile),
-      body: expanded
-          ? _SiteList(
-              sites: app.config?.sites ?? const <SourceBean>[],
-              app: app,
-            )
-          : null,
-    );
-  }
-
-  Widget _groupRow(ConfigDepotGroup group) {
-    final activeInside = app.activeProfile?.depotId == group.id;
-    final expanded = _expandedGroupId == group.id;
-    return AccordionRow(
-      title: group.name,
-      titleSize: 14,
-      titleWeight: FontWeight.w700,
-      titleColor: activeInside ? Theme.of(context).colorScheme.primary : null,
-      subtitleLines: [
-        '${group.children.length} 个子仓 · ${group.loadedCount} 已加载'
-            '${activeInside ? ' · 当前子仓在此' : ''}',
-      ],
-      subtitleSize: 10,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (group.url.isNotEmpty)
-            _RowIconButton(
-              icon: Icons.refresh_rounded,
-              tooltip: '刷新仓库列表',
-              onPressed: () => _refreshGroup(group),
-            ),
-          _RowIconButton(
-            icon: Icons.delete_outline_rounded,
-            tooltip: '删除多仓',
-            onPressed: () => _deleteGroup(group),
-          ),
-        ],
-      ),
-      expanded: expanded,
-      onTap: () => _toggleGroup(group),
-      body: expanded
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final child in group.children) _sourceRow(child)],
-            )
-          : null,
-    );
-  }
-
-  Future<void> _renameProfile(ConfigProfile profile) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _RenameDialog(initial: profile.name),
-    );
-    if (name == null) return;
-    await app.renameProfile(profile.id, name);
-  }
-
-  Future<void> _refreshProfile(ConfigProfile profile) async {
-    try {
-      final outcome = await app.refreshProfile(
-        profile.id,
-        activate: app.activeProfileId == profile.id,
-      );
-      if (!mounted) return;
-      _settingsSnack(
-        context,
-        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
-      );
-    } catch (e) {
-      if (mounted) _settingsSnack(context, '刷新失败：$e');
-    }
-  }
-
-  Future<void> _deleteProfile(ConfigProfile profile) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('删除「${profile.name}」？'),
-        content: const Text('只删除本机保存的订阅，不影响源站。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await app.removeProfile(profile.id);
-  }
-
-  Future<void> _refreshGroup(ConfigDepotGroup group) async {
-    try {
-      final outcome = await app.refreshDepot(group.id);
-      if (!mounted) return;
-      _settingsSnack(
-        context,
-        outcome.profile.isLazy
-            ? '已刷新多仓「${group.name}」：正在后台加载「${outcome.profile.name}」'
-            : '已刷新多仓「${group.name}」：当前子仓 ${outcome.profile.name}',
-      );
-    } catch (e) {
-      if (mounted) _settingsSnack(context, '刷新多仓失败：$e');
-    }
-  }
-
-  Future<void> _deleteGroup(ConfigDepotGroup group) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('删除多仓「${group.name}」？'),
-        content: Text('将删除本机保存的 ${group.children.length} 个子仓档案，不影响源站。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await app.removeDepot(group.id);
   }
 }

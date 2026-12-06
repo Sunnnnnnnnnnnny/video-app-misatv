@@ -166,7 +166,7 @@ class _MpvExtensionTileState extends State<_MpvExtensionTile> {
                         child: Text(
                           _loading ? '检查中' : (_installed ? '已安装' : '未安装'),
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 8,
                             fontWeight: FontWeight.w700,
                             color: _installed
                                 ? theme.colorScheme.primary
@@ -315,7 +315,7 @@ class _JvmRuntimeTileState extends State<_JvmRuntimeTile> {
                     child: Text(
                       _loading ? '检查中' : (_installed ? '已就绪' : '随包就绪'),
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 8,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.primary,
                       ),
@@ -414,7 +414,7 @@ class _ArmBridgeTileState extends State<_ArmBridgeTile> {
                     child: Text(
                       _loading ? '检查中' : (_installed ? '已就绪' : '随包就绪'),
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 8,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.primary,
                       ),
@@ -519,7 +519,7 @@ class _PythonRuntimeTileState extends State<_PythonRuntimeTile> {
                           ? '已内置'
                           : (_installed ? '已就绪' : '随包就绪'),
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 8,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.primary,
                       ),

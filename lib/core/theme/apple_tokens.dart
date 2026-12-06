@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// 所有颜色都有浅色 / 深色两个值，按语义命名；页面里禁止硬编码色值，
 /// 需要颜色时一律从这里取。字体沿用 AppTheme 的 MiSans / 雅黑 UI，
-/// 字号层级按苹果规范：大标题 34、标题 17、正文 16、脚注 13、备注 12。
+/// 字号层级按苹果规范：大标题 28、标题 16、正文 14、脚注 12、备注 11。
 class AppleTokens {
   const AppleTokens._();
 
@@ -125,20 +125,20 @@ class AppleTokens {
   static const double iconTileRadius = 7;
 
   // ---------- 字号 ----------
-  /// 大标题 34 加粗。
-  static const double largeTitleSize = 34;
+  /// 大标题 28 加粗。
+  static const double largeTitleSize = 28;
 
-  /// 标题 17。
-  static const double titleSize = 17;
+  /// 标题 16。
+  static const double titleSize = 16;
 
-  /// 正文 16。
-  static const double bodySize = 16;
+  /// 正文 14。
+  static const double bodySize = 14;
 
-  /// 脚注 13。
-  static const double footnoteSize = 13;
+  /// 脚注 12。
+  static const double footnoteSize = 12;
 
-  /// 备注 12。
-  static const double captionSize = 12;
+  /// 备注 11。
+  static const double captionSize = 11;
 
   /// 细分隔线 0.5px。
   static const double hairline = 0.5;

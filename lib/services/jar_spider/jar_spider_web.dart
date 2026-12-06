@@ -17,6 +17,12 @@ class JarSpiderService {
 
   String globalJar = '';
 
+  /// Web 版没有 JVM：没有转换产物、也不会转换；接口保持与 IO 版一致。
+  Future<bool> isJarConverted(SourceBean site) async => false;
+
+  /// Web 版没有 JVM：没有在途转换；接口保持与 IO 版一致。
+  bool isJarConverting(SourceBean site) => false;
+
   Future<CmsResult> home(SourceBean site) async => const CmsResult();
 
   Future<CmsResult> category(

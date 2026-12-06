@@ -161,7 +161,7 @@ class _PosterCardState extends State<PosterCard> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 11,
+                  fontSize: 10,
                   fontWeight: FontWeight.w600,
                   shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
                 ),
@@ -180,7 +180,7 @@ class _PosterCardState extends State<PosterCard> {
                 child: Text(
                   widget.badge,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9,
                     fontWeight: FontWeight.w800,
                     color: theme.colorScheme.onPrimary,
                   ),
@@ -348,7 +348,7 @@ class _Placeholder extends StatelessWidget {
         child: Text(
           name.isEmpty ? '?' : name.characters.first,
           style: TextStyle(
-            fontSize: 34,
+            fontSize: 28,
             fontWeight: FontWeight.w800,
             color: Colors.white.withValues(alpha: 0.75),
           ),
@@ -408,7 +408,7 @@ class _Badge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 9,
           fontWeight: FontWeight.w700,
           color: light ? Colors.black87 : Colors.white,
         ),

@@ -158,7 +158,7 @@ class DanmakuOverlay extends StatefulWidget {
     this.enabled = true,
     this.playing = true,
     this.rate = 1.0,
-    this.fontSize = 24,
+    this.fontSize = 22,
     this.opacity = 0.85,
     this.speed = 110,
     this.regionRatio = 1,

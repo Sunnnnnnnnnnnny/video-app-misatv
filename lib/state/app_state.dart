@@ -528,6 +528,30 @@ class AppState extends ChangeNotifier {
   bool isSiteUsable(SourceBean site) =>
       site.supported || (jarReady && site.isJarSpider);
 
+  /// 片库只展示健康站（任务 15）：该站不健康的原因，健康返回 null。
+  ///
+  /// 口径：可用（isSiteUsable）且未冷却、未被标记失败（breaker 正常）；
+  /// 没审计过、无失败记录的站按健康算。只改片库浏览，不管搜索
+  /// （搜索仍按选择器和搜索全部站开关走）。
+  String? libraryUnhealthyReason(SourceBean site) {
+    if (!isSiteUsable(site)) return '当前不可用';
+    final key = SearchService.healthKeyOf(site);
+    final record = searchService.breaker.recordOf(key);
+    if (record != null && DateTime.now().isBefore(record.cooldownUntil)) {
+      return '冷却中';
+    }
+    if (searchService.breaker.failureCount(key) > 0) return '最近失败';
+    return null;
+  }
+
+  /// 片库健康口径：可用且未冷却、未被标记失败。
+  bool isSiteHealthyForLibrary(SourceBean site) =>
+      libraryUnhealthyReason(site) == null;
+
+  /// 当前源下片库可展示的健康站点（自动跳转候选、选择器健康过滤共用）。
+  List<SourceBean> get healthyLibrarySites =>
+      usableSites.where(isSiteHealthyForLibrary).toList();
+
   /// 当前站点是豆瓣推荐源：点击条目要改为全源搜索，而不是进详情页。
   bool get activeSiteIsDouban => activeSite?.isDouban ?? false;
 
@@ -634,9 +658,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// 体检单个源：真实调用主页并分类，失败只记录原因，不向界面抛错。
+  ///
+  /// 每次结果都记到 [_latestProbe]（任务 17/18 的标签唯一来源）；
+  /// 成功 / 失败也同步写熔断器（markSiteHealthy / markSiteFailed）。
   Future<SourceHealth> probeSite(SourceBean site) async {
+    SourceHealth health;
     if (!isSiteUsable(site)) {
-      return SourceHealth(
+      health = SourceHealth(
         key: site.key,
         name: site.displayName,
         status: 'error',
@@ -644,31 +672,95 @@ class AppState extends ChangeNotifier {
             ? '该源当前不可用'
             : site.unsupportedReason,
       );
+    } else {
+      try {
+        final stopwatch = Stopwatch()..start();
+        final result = await sourceService
+            .home(site)
+            .timeout(Duration(seconds: site.timeout + 25));
+        stopwatch.stop();
+        // 体检成功即自愈：清掉该源的连续失败与冷却，下一次聚合搜索会重新纳入。
+        searchService.markSiteHealthy(site);
+        health = SourceHealth.fromHome(
+          site,
+          result,
+        ).withElapsed(stopwatch.elapsedMilliseconds);
+      } on TimeoutException {
+        searchService.markSiteFailed(site, '主页请求超时');
+        health = SourceHealth.failure(site, '主页请求超时（${site.timeout + 25} 秒）');
+      } catch (e) {
+        searchService.markSiteFailed(site, e);
+        // 体验话术：告诉用户「为什么失败 + 下一步做什么」，原文仍在日志里。
+        final failure = classifySpiderFailure(
+          e,
+          runtimeInstalled: await runtimeStatusFor(site),
+        );
+        health = SourceHealth.failure(site, failure.message);
+      }
     }
-    try {
-      final stopwatch = Stopwatch()..start();
-      final result = await sourceService
-          .home(site)
-          .timeout(Duration(seconds: site.timeout + 25));
-      stopwatch.stop();
-      // 体检成功即自愈：清掉该源的连续失败与冷却，下一次聚合搜索会重新纳入。
-      searchService.markSiteHealthy(site);
-      return SourceHealth.fromHome(
-        site,
-        result,
-      ).withElapsed(stopwatch.elapsedMilliseconds);
-    } on TimeoutException {
-      searchService.markSiteFailed(site, '主页请求超时');
-      return SourceHealth.failure(site, '主页请求超时（${site.timeout + 25} 秒）');
-    } catch (e) {
-      searchService.markSiteFailed(site, e);
-      // 体验话术：告诉用户「为什么失败 + 下一步做什么」，原文仍在日志里。
-      final failure = classifySpiderFailure(
-        e,
-        runtimeInstalled: await runtimeStatusFor(site),
-      );
-      return SourceHealth.failure(site, failure.message);
+    _recordProbe(health);
+    // 单站探测（行诊断、切站审计）也要刷新界面：标签、审计列表、选择器
+    // 都读最新探测表；全量审计本来就每条结果通知一次，这里多通知一次无害。
+    notifyListeners();
+    return health;
+  }
+
+  /// 各站点最近一次探测结果（probeSite / 片库探测缓存的最新一条）。
+  ///
+  /// 标签（[siteHealthTags]）的唯一事实来源：审计、站点行、选择器都读它，
+  /// 不要各处再拼一份「最近一次探测」。
+  final Map<String, SourceHealth> _latestProbe = {};
+
+  void _recordProbe(SourceHealth health) {
+    _latestProbe[health.key] = health;
+  }
+
+  /// 该站最近一次探测结果（没探过返回 null）。
+  SourceHealth? latestProbeOf(String siteKey) => _latestProbe[siteKey];
+
+  /// 该站的全部健康标签（多标签制，任务 17；任务 21 只留三个标签）。
+  ///
+  /// 健康 / 异常来自最近一次探测（没探过就不挂）；冷却中来自熔断器记录
+  /// （叠加维度，可与健康或异常同时挂）。
+  /// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
+  Set<SiteHealthTag> siteHealthTags(SourceBean site) {
+    final tags = <SiteHealthTag>{};
+    final latest = _latestProbe[site.key];
+    if (latest != null) {
+      if (latest.ok) {
+        tags.add(SiteHealthTag.healthy);
+      } else {
+        tags.add(SiteHealthTag.abnormal);
+      }
     }
+    final record = searchService.breaker.recordOf(
+      SearchService.healthKeyOf(site),
+    );
+    if (record != null && DateTime.now().isBefore(record.cooldownUntil)) {
+      tags.add(SiteHealthTag.cooling);
+    }
+    return tags;
+  }
+
+  /// 用户主动切站后对新站点做一次单站审计（任务 16）。
+  ///
+  /// 只给用户主动切换的入口调（搜索页选择器、设置页站点分组），不要放在
+  /// setActiveSite 里——自动跳转、首次加载、恢复选中这些程序切换不要重复
+  /// 触发（自动跳转本身就是探测，会死循环/重复请求）。
+  /// 只探新选中的那一个站，异步不阻塞切换；结果进同一份健康度
+  /// （probeSite 本来就写 markSiteHealthy / markSiteFailed）与标签。
+  /// 探出来不健康时按片库规则跳到下一个健康站，返回 (health, jumpedTo)
+  /// 供界面明确提示，不要悄悄跳；没有健康站可跳时留在原站。
+  Future<({SourceHealth health, SourceBean? jumpedTo})>
+  probeSiteAfterUserSwitch(SourceBean site) async {
+    final health = await probeSite(site);
+    if (health.ok) return (health: health, jumpedTo: null);
+    if (activeSite?.key != site.key) return (health: health, jumpedTo: null);
+    final next = await findNextContentfulSite(afterKey: site.key);
+    if (next == null) return (health: health, jumpedTo: null);
+    if (activeSite?.key != site.key) return (health: health, jumpedTo: null);
+    await setActiveSite(next.key);
+    return (health: health, jumpedTo: next);
   }
 
   /// 片库自动跳转的会话级探测缓存：site.key -> 最近一次主页探测结果。
@@ -681,13 +773,15 @@ class AppState extends ChangeNotifier {
 
   void cacheHomeProbe(SourceHealth health) {
     _homeProbeCache[health.key] = health;
+    _recordProbe(health);
   }
 
-  /// 从 [afterKey] 之后按 usableSites 顺序串行探测，直到找到有内容的站点。
+  /// 从 [afterKey] 之后按健康站点顺序串行探测，直到找到有内容的站点。
   ///
   /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
   /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
   /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
+  /// 候选只取健康站点（任务 15：异常与冷却中的站不进片库）。
   /// 返回找到的站点，未找到返回 null。
   /// 串行探测的候选选择（纯函数，便于单测）：在 [keys] 中从 [afterKey]
   /// 之后找下一个要检查的站点 —— 已缓存且有内容的直接返回；
@@ -709,14 +803,15 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// 从 [afterKey] 之后按 usableSites 顺序串行探测，直到找到有内容的站点。
+  /// 从 [afterKey] 之后按健康站点顺序串行探测，直到找到有内容的站点。
   ///
   /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
   /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
   /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
+  /// 候选只取健康站点（任务 15：异常与冷却中的站不进片库）。
   /// 返回找到的站点，未找到返回 null。
   Future<SourceBean?> findNextContentfulSite({required String afterKey}) async {
-    final sites = usableSites;
+    final sites = healthyLibrarySites;
     final byKey = {for (final s in sites) s.key: s};
     final keys = sites.map((s) => s.key).toList();
     var lastKey = afterKey;
@@ -834,9 +929,28 @@ class AppState extends ChangeNotifier {
       ..writeln(DateTime.now().toIso8601String())
       ..writeln('共 ${auditResults.length} 个源');
     for (final health in auditResults) {
+      // 报告里带上标签（任务 14/17）：按 key 在当前配置里找站，用统一
+      // 辅助 siteHealthTags 算；源已被删、找不到站时按本次探测结果回退
+      // （ok → 健康，否则异常），不挂冷却中。
+      SourceBean? site;
+      final sites = config?.sites;
+      if (sites != null) {
+        for (final s in sites) {
+          if (s.key == health.key) {
+            site = s;
+            break;
+          }
+        }
+      }
+      final tags = site == null
+          ? {health.ok ? SiteHealthTag.healthy : SiteHealthTag.abnormal}
+          : siteHealthTags(site);
+      final tagText = tags.isEmpty
+          ? ''
+          : ' · 标签：${tags.map((t) => t.label).join(' / ')}';
       buffer.writeln(
         '${health.ok ? 'OK' : 'FAIL'}\t${health.name}\t${health.statusLabel}\t'
-        '${health.elapsedMs}ms\t${health.message}',
+        '${health.elapsedMs}ms\t${health.message}$tagText',
       );
     }
     return buffer.toString();

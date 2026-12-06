@@ -101,7 +101,7 @@ Future<void> showSourceVariantsSheet(
                             child: Text(
                               '当前',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 9,
                                 fontWeight: FontWeight.w700,
                                 color: theme.colorScheme.primary,
                               ),

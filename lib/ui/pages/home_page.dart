@@ -18,7 +18,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/source_picker.dart';
 
 /// 只有明确标记为豆瓣/推荐型的源才用全源搜索代替详情页。
 ///
@@ -63,6 +62,15 @@ class _HomePageState extends State<HomePage> {
   /// 加载超过几秒后显示「首次转换 / 解包」提示，避免只看到骨架屏。
   Timer? _slowTimer;
   bool _slowLoading = false;
+
+  /// 按站点 key 缓存的上次首页结果（stale-while-revalidate）：切回已加载过的
+  /// 站点先渲染旧内容、后台刷新，刷新完成前不清空、不出加载横幅。
+  final Map<String, ({CmsResult data, int hidden})> _homeCache = {};
+
+  /// 当前 JAR 站的转换产物是否已存在（_loadHome 开始时异步查一次，慢提示
+  /// 出现时再查一次）：true = 已转换过、只是加载慢；false = 真·首次；
+  /// null = 未知（查到之前按通用慢提示，避免误报「首次」）。
+  bool? _jarConverted;
 
   /// 站点 / 分类切换后，旧请求的结果直接丢弃。
   int _loadSeq = 0;
@@ -162,7 +170,38 @@ class _HomePageState extends State<HomePage> {
     _slowLoading = false;
     _slowTimer = Timer(const Duration(seconds: 6), () {
       if (mounted && _loading) setState(() => _slowLoading = true);
+      // 慢提示出现时再查一次转换状态：6 秒里转换可能已经完成，
+      // 此时再显示「首次使用……」就是误报。
+      unawaited(_refreshJarConverted());
     });
+  }
+
+  /// 查当前站点的 JAR 转换产物状态（供慢提示用）。
+  ///
+  /// 只在当前加载仍在进行时才写回，避免旧请求的结果覆盖新站点。
+  Future<void> _refreshJarConverted() async {
+    final app = AppScope.of(context);
+    final site = app.activeSite;
+    if (site == null || !site.isJarSpider) return;
+    final seq = _loadSeq;
+    final converted = await app.sourceService.jar.isJarConverted(site);
+    if (!mounted || seq != _loadSeq) return;
+    if (_jarConverted != converted) setState(() => _jarConverted = converted);
+  }
+
+  /// 当前 JAR 站的慢提示是否用「首次使用……」文案。
+  ///
+  /// 正在转换 → 首次；已转换过 → 通用；查过、未转换 → 首次（转换还在后面，
+  /// 如下原始 JAR 下载、JVM 启动）；未知 → 通用（避免误报）。
+  bool _jarFirstUse(SourceBean site) {
+    if (!site.isJarSpider) return false;
+    if (AppScope.of(context).sourceService.jar.isJarConverting(site)) {
+      return true;
+    }
+    final converted = _jarConverted;
+    if (converted == true) return false;
+    if (converted == false) return true;
+    return false;
   }
 
   void _stopSlowHint() {
@@ -175,7 +214,7 @@ class _HomePageState extends State<HomePage> {
     if (site.isJarSpider) {
       return '「${site.displayName}」首次加载超时：正在后台转换 / 解包 JAR 蜘蛛，可能需要几分钟；稍后点重试即可';
     }
-    return '「${site.displayName}」加载超时（${_loadTimeout(site).inSeconds} 秒），请检查网络或切换站点后重试';
+    return '「${site.displayName}」加载超时（${_loadTimeout(site).inSeconds} 秒），请检查网络，或从上方选择器切换站点后重试';
   }
 
   /// 内容过滤开启时，把命中屏蔽词的条目从浏览列表里剔除。
@@ -244,23 +283,75 @@ class _HomePageState extends State<HomePage> {
       });
       return;
     }
+    // 片库只展示健康站（任务 15）：当前站不健康（冷却中 / 最近失败 /
+    // 不可用）时不拉首页，直接走失败自动跳转的路子（跳到下一个健康站）；
+    // 只改片库浏览，不管搜索（搜索不走 _loadHome）。报错文案写清原因，
+    // 跳转本身沿用失败自动跳转的现有模式（_maybeAutoJump）。
+    final unhealthyReason = app.libraryUnhealthyReason(site);
+    if (unhealthyReason != null) {
+      _loadSeq++;
+      _stopSlowHint();
+      setState(() {
+        _loadedSiteKey =
+            '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
+        _data = null;
+        _items.clear();
+        _hidden = 0;
+        _loading = false;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = '「${site.displayName}」$unhealthyReason，正在切换到下一个健康站点…';
+        _tid = null;
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+      });
+      _maybeAutoJump(site, failed: true);
+      return;
+    }
     final seq = ++_loadSeq;
-    _loadedSiteKey =
+    final key =
         '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
-    setState(() {
-      _loading = true;
-      _loadingMore = false;
-      _slowLoading = false;
-      _error = null;
-      _tid = null;
-      _filters = {};
-      _pg = 1;
-      _hasMore = false;
-      _pageInput.text = '1';
-      _items.clear();
-      _hidden = 0;
-    });
-    _startSlowHint();
+    _loadedSiteKey = key;
+    // 已加载过的站点：先渲染旧内容、后台刷新（stale-while-revalidate），
+    // 刷新完成前不清空、不出加载横幅；否则还是首次加载，老样子。
+    final cached = _homeCache[key];
+    if (site.isJarSpider) unawaited(_refreshJarConverted());
+    if (cached != null) {
+      setState(() {
+        _data = cached.data;
+        _items
+          ..clear()
+          ..addAll(cached.data.items);
+        _hidden = cached.hidden;
+        _loading = false;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = null;
+        _tid = null;
+        _filters = {};
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+        _jarConverted = null;
+      });
+    } else {
+      setState(() {
+        _loading = true;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = null;
+        _tid = null;
+        _filters = {};
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+        _items.clear();
+        _hidden = 0;
+        _jarConverted = null;
+      });
+      _startSlowHint();
+    }
     try {
       final result = await app.sourceService
           .home(site)
@@ -269,22 +360,25 @@ class _HomePageState extends State<HomePage> {
       _stopSlowHint();
       final visible = _visibleItems(app, result.items);
       final classes = _visibleClasses(app, result.classes);
+      final data = CmsResult(
+        classes: classes,
+        items: visible,
+        page: result.page,
+        pagecount: result.pagecount,
+        total: result.total,
+        homeFallback: result.homeFallback,
+      );
+      final hidden = result.items.length - visible.length;
       setState(() {
-        _data = CmsResult(
-          classes: classes,
-          items: visible,
-          page: result.page,
-          pagecount: result.pagecount,
-          total: result.total,
-          homeFallback: result.homeFallback,
-        );
+        _data = data;
         _items
           ..clear()
           ..addAll(visible);
-        _hidden = result.items.length - visible.length;
+        _hidden = hidden;
         _loading = false;
         _slowLoading = false;
       });
+      _homeCache[key] = (data: data, hidden: hidden);
       // 主页与分类都空：当前站点无内容，串行试下一个站点。
       if (visible.isEmpty && classes.isEmpty) _maybeAutoJump(site);
     } on TimeoutException {
@@ -531,12 +625,15 @@ class _HomePageState extends State<HomePage> {
     final site = app.activeSite;
     // 网盘配置源不依赖 JVM / 蜘蛛：即使加固壳解包失败也先给出宿主的登录面板。
     if (site != null && isDriveConfigSource(site)) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 720;
+      // 根部不用 LayoutBuilder（见下方主分支注释：SliverFillRemaining
+      // 查询内在高度时它在 debug 下抛异常）；宽度取 MediaQuery，等价。
+      return Builder(
+        builder: (context) {
+          final width = MediaQuery.sizeOf(context).width;
+          final isNarrow = width < 720;
           return Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+              constraints: BoxConstraints(maxWidth: width),
               child: CustomScrollView(
                 controller: _scrollController,
                 slivers: [
@@ -574,11 +671,17 @@ class _HomePageState extends State<HomePage> {
       return _UnsupportedSourceView(site: site);
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    // 注意：这里以前是 LayoutBuilder，但 HomePage 是 SliverFillRemaining
+    // 的直接子级（search_page.dart:864），而 SliverFillRemaining 布局时
+    // 会向子级查询内在高度（getMaxIntrinsicHeight），LayoutBuilder 在
+    // debug 下会因此抛异常（LayoutBuilder does not support returning
+    // intrinsic dimensions），导致所有泵起搜索页的单测失败。HomePage
+    // 始终占满视口宽度，改用 MediaQuery 宽度，等价且不再触发内在高度查询。
+    return Builder(
+      builder: (context) {
         final theme = Theme.of(context);
         final waterfall = app.homeBrowseMode == 1;
-        final width = constraints.maxWidth;
+        final width = MediaQuery.sizeOf(context).width;
         final isNarrow = width < 720;
         final maxContent = width;
         // 每行封面数：0 = 自动（沿用 188px 自适应），4-8 = 按窗口宽度算死列数。
@@ -731,8 +834,8 @@ class _HomePageState extends State<HomePage> {
                           child: _LoadingBanner(
                             siteName: site.displayName,
                             jarSource: site.isJarSpider,
+                            jarFirstUse: _jarFirstUse(site),
                             slow: _slowLoading,
-                            onPickSource: () => showSourcePicker(context),
                           ),
                         ),
                       ),
@@ -749,22 +852,10 @@ class _HomePageState extends State<HomePage> {
                           icon: Icons.cloud_off_rounded,
                           title: '加载失败',
                           message: _error,
-                          action: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: _retry,
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('重试'),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => showSourcePicker(context),
-                                icon: const Icon(Icons.dns_rounded),
-                                label: const Text('切换站点'),
-                              ),
-                            ],
+                          action: FilledButton.tonalIcon(
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('重试'),
                           ),
                         ),
                       )
@@ -794,6 +885,17 @@ class _HomePageState extends State<HomePage> {
                             index,
                           ) {
                             final item = _items[index];
+                            // 云盘配置操作项不用海报卡片：蜘蛛给的 vod_pic 是图床
+                            // URL，缺参数/签名时图床回一张 HTTP 200 的错误图
+                            // （白底裂图 + 「参数错误」四字），Flutter 认为加载
+                            // 成功，errorBuilder 永远不触发。只画图标 + 名字，
+                            // 点按走网盘配置面板（_openDetail 里拦截）。
+                            if (isDriveConfigItem(item)) {
+                              return _DriveConfigTile(
+                                item: item,
+                                onTap: () => _openDetail(context, item),
+                              );
+                            }
                             return PosterCard(
                               item: item,
                               badge: item.isFolder ? '分类' : '',
@@ -926,11 +1028,26 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openDetail(BuildContext context, VodItem item) {
+    final app = AppScope.of(context);
+    // 云盘蜘蛛站（玩偶哥哥 csp_WoGG）首页里混着返回配置操作项（清除阿里
+    // Token / 清除夸克 Cookie …）：不是影片，点进详情会把配置伪 id 送进
+    // 原生蜘蛛调 detailContent，加固壳 payload 能让 JVM 原生崩溃
+    // （SIGSEGV，Dart try/catch 拦不住）。在 isFolder 判断之前先拦截，
+    // 直接走网盘配置面板；用当前站点即可，不必要求它是配置源。
+    if (isDriveConfigItem(item)) {
+      final site = app.activeSite ?? _driveConfigSite(app, item);
+      if (site != null) {
+        unawaited(showDriveConfigActionSheet(context, app, item, site));
+      } else {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('这是网盘配置项，不打开详情')));
+      }
+      return;
+    }
     if (item.isFolder) {
       _enterFolder(item);
       return;
     }
-    final app = AppScope.of(context);
     // 云盘配置源返回的是「登入 / 清除 / 排序 / 授权」这类操作项，没有影片详情；
     // 直接换成宿主的网盘登录面板，否则点进去只有一段说明。
     final configSite = _driveConfigSite(app, item);
@@ -1102,7 +1219,7 @@ class _HeaderState extends State<_Header> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 20,
+                                fontSize: 18,
                                 height: 1.3,
                               ),
                             ),
@@ -1267,7 +1384,7 @@ class _PageBar extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
     );
     final totalLabel = pageCount > 0 ? '$pageCount' : '?';
     return Wrap(
@@ -1352,7 +1469,7 @@ class _PageBar extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             textStyle: const TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1392,7 +1509,7 @@ class _Chip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: selected
                   ? color
@@ -1481,19 +1598,74 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 }
 
+/// 云盘配置操作项在网格里的占位卡：不加载海报，只画图标 + 名字。
+///
+/// 版式与 PosterCard 的格子一致（海报区 + 下面两行标题），点按走
+/// `_openDetail` 里的拦截，进网盘配置面板。
+class _DriveConfigTile extends StatelessWidget {
+  const _DriveConfigTile({required this.item, required this.onTap});
+
+  final VodItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.45,
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.cloud_sync_rounded,
+                  size: 44,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 首页加载中提示：JAR / 加固壳源首次使用要转换、解包，长时间只有骨架屏会像卡死。
 class _LoadingBanner extends StatelessWidget {
   const _LoadingBanner({
     required this.siteName,
     required this.jarSource,
+    required this.jarFirstUse,
     required this.slow,
-    required this.onPickSource,
   });
 
   final String siteName;
   final bool jarSource;
+
+  /// JAR 站是否真·首次使用（产物不存在 / 正在转换）：true 时慢提示显示
+  /// 「首次使用……」，false 时显示通用慢提示。
+  final bool jarFirstUse;
   final bool slow;
-  final VoidCallback onPickSource;
 
   @override
   Widget build(BuildContext context) {
@@ -1527,17 +1699,15 @@ class _LoadingBanner extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      jarSource
+                      jarSource && jarFirstUse
                           ? '首次使用该 JAR / 加固壳源会自动转换和解包，可能需要几分钟；也可以先切换其他站点。'
-                          : '网络较慢或站点无响应，请稍候或切换站点。',
+                          : '网络较慢或站点无响应，请稍候，或从上方选择器切换站点。',
                       style: hint,
                     ),
                   ),
               ],
             ),
           ),
-          if (slow)
-            TextButton(onPressed: onPickSource, child: const Text('切换站点')),
         ],
       ),
     );
@@ -1587,14 +1757,10 @@ class _UnsupportedSourceView extends StatelessWidget {
       child: EmptyState(
         icon: Icons.extension_off_rounded,
         title: '当前站点暂不支持',
+        // 切换站点统一从顶部手风琴走：这里只给指引，不再放切换按钮。
         message: site == null
-            ? '这份配置里没有轻量内核可用的 CMS 源'
-            : '${site!.displayName}：${site!.unsupportedReason}',
-        action: FilledButton.tonalIcon(
-          onPressed: () => showSourcePicker(context),
-          icon: const Icon(Icons.swap_horiz_rounded),
-          label: const Text('切换站点'),
-        ),
+            ? '这份配置里没有轻量内核可用的 CMS 源，请从上方选择器切换到其他源。'
+            : '${site!.displayName}：${site!.unsupportedReason}，请从上方选择器切换到其他站点。',
       ),
     );
   }

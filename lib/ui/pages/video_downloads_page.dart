@@ -396,7 +396,7 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
                               padding: EdgeInsets.only(bottom: 6),
                               child: Text(
                                 '这些文件没有对应的下载记录（例如已清除记录，或上次中断留下的半截文件）。',
-                                style: TextStyle(fontSize: 12),
+                                style: TextStyle(fontSize: 11),
                               ),
                             ),
                             for (final file in files)
@@ -684,7 +684,7 @@ class _HintBanner extends StatelessWidget {
           Icon(icon, size: 18, color: color),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(message, style: TextStyle(fontSize: 12, color: color)),
+            child: Text(message, style: TextStyle(fontSize: 11, color: color)),
           ),
         ],
       ),

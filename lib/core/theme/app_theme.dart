@@ -76,7 +76,7 @@ class AppTheme {
       fontFamilyFallback: fontFamilyFallback,
     );
     final text = applied.copyWith(
-      // Apple 大标题：34pt 加粗（搜索 / 追片 / 设置三页的页标题）。
+      // Apple 大标题：28pt 加粗（搜索 / 追片 / 设置三页的页标题）。
       headlineLarge: applied.headlineLarge?.copyWith(
         fontWeight: FontWeight.w700,
         fontSize: AppleTokens.largeTitleSize,
@@ -85,51 +85,66 @@ class AppTheme {
       ),
       headlineMedium: applied.headlineMedium?.copyWith(
         fontWeight: FontWeight.w800,
+        fontSize: 24,
         letterSpacing: -0.6,
       ),
       headlineSmall: applied.headlineSmall?.copyWith(
         fontWeight: FontWeight.w800,
+        fontSize: 22,
         letterSpacing: -0.4,
       ),
       titleLarge: applied.titleLarge?.copyWith(
         fontWeight: FontWeight.w700,
+        fontSize: 20,
         letterSpacing: -0.2,
       ),
-      titleMedium: applied.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      titleSmall: applied.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      titleMedium: applied.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+      ),
+      titleSmall: applied.titleSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        fontSize: 12,
+      ),
       // 正文 / 标签换成雅黑 UI：见 [bodyFontFamily] 的说明。
       bodyLarge: applied.bodyLarge?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w500,
+        fontSize: 14,
         height: 1.5,
       ),
       bodyMedium: applied.bodyMedium?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w500,
+        fontSize: 12,
         height: 1.5,
       ),
       bodySmall: applied.bodySmall?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w500,
+        fontSize: 11,
         height: 1.45,
       ),
       labelLarge: applied.labelLarge?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w600,
+        fontSize: 12,
       ),
       labelMedium: applied.labelMedium?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w600,
+        fontSize: 11,
       ),
       labelSmall: applied.labelSmall?.copyWith(
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
         fontWeight: FontWeight.w500,
+        fontSize: 10,
       ),
     );
 
@@ -245,13 +260,13 @@ class AppTheme {
                 fontFamily: bodyFontFamily,
                 fontFamilyFallback: bodyFontFamilyFallback,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 12,
               )
             : TextStyle(
                 fontFamily: bodyFontFamily,
                 fontFamilyFallback: bodyFontFamilyFallback,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 12,
                 color: WidgetStateColor.resolveWith(
                   (states) => states.contains(WidgetState.selected)
                       ? scheme.onSecondaryContainer

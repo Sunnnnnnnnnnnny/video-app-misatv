@@ -33,11 +33,11 @@ class DanmakuSettings {
     this.blockWords = const [],
   });
 
-  /// 默认值：弹幕关闭、全屏、24px、0.85 透明度、全量密度、110px/s、无偏移；仅炊烟袅袅启用。
+  /// 默认值：弹幕关闭、全屏、22px、0.85 透明度、全量密度、110px/s、无偏移；仅炊烟袅袅启用。
   factory DanmakuSettings.defaults() => DanmakuSettings(
     enabled: false,
     regionRatio: 1,
-    fontSize: 24,
+    fontSize: 22,
     opacity: 0.85,
     density: 1,
     speed: 110,

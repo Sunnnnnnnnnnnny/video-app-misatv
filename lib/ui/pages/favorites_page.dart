@@ -77,7 +77,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                 Text(
                                   '我的片单',
                                   style: theme.textTheme.headlineSmall
-                                      ?.copyWith(fontSize: 26),
+                                      ?.copyWith(fontSize: 24),
                                 ),
                                 const SizedBox(height: 3),
                               ],

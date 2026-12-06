@@ -234,7 +234,6 @@ class _PlayerPageState extends State<PlayerPage>
     'com.juju.player/sleep_inhibitor',
   );
   bool _portraitFullscreen = false;
-  bool _manualOrientationLocked = false;
   String? _verticalDragMode;
   double? _androidBrightness;
   bool _brightnessOverridden = false;
@@ -357,6 +356,14 @@ class _PlayerPageState extends State<PlayerPage>
   Timer? _hideTimer;
   Timer? _saveTimer;
 
+  /// 首屏 3 秒后收起控制栏的计时器（进播放器先直接看画面）。
+  ///
+  /// 单独一个 Timer，不借用 `_hideTimer`（光标专用）也不用
+  /// `_chromeAutoHide`（暂停时不生效，而此刻还没开始播放）。以前是
+  /// 裸 `Future.delayed`，dispose 时取消不掉，页面都关了它还挂着
+  /// （测试里表现为「widget tree disposed 后仍有 Timer 待处理」）。
+  Timer? _initialHideTimer;
+
   /// 控制栏（顶栏 / 底栏）的自动隐藏策略。
   ///
   /// 原来的 4 秒定时从「单击唤出」那一刻起算，用户还在栏里找按钮就整条消失，
@@ -461,12 +468,9 @@ class _PlayerPageState extends State<PlayerPage>
     if (apply != null) {
       unawaited(apply(size.width, size.height));
     }
-    if (_isAndroid &&
-        !_manualOrientationLocked &&
-        _app.playerSettings.autoLandscape) {
-      final isPortraitVideo = size.height > size.width * 1.05;
-      unawaited(_applyAndroidOrientation(portrait: isPortraitVideo));
-    }
+    // 不按视频比例锁方向：竖屏视频竖着播、横屏视频横着播，由画面比例
+    // 决定，不由方向锁决定；手机物理旋转仍可转（方向不锁 = 跟随传感器）。
+    // 想固定横 / 竖屏用播放器里的方向按钮手动切。
   }
 
   void _syncAudioTracks(VideoPlayerController controller) {
@@ -519,7 +523,7 @@ class _PlayerPageState extends State<PlayerPage>
     // 不用 `_hideTimer`：那个计时器归光标逻辑所有（[_onPointerMove] 会重建它），
     // 借用会被后续的鼠标移动覆盖掉。也不用 `_chromeAutoHide`：它刻意在暂停时
     // 不生效，而此刻还没开始播放。
-    Future<void>.delayed(const Duration(seconds: 3), () {
+    _initialHideTimer = Timer(const Duration(seconds: 3), () {
       if (mounted && !_playing && _controls) {
         setState(() {
           _controls = false;
@@ -575,21 +579,9 @@ class _PlayerPageState extends State<PlayerPage>
     }
     _lastAppliedBufferMin = _app.playerSettings.bufferMinSec;
     _lastAppliedBufferMax = _app.playerSettings.bufferMaxSec;
-    // 移动端播放时自动横屏：进入播放器即请求横屏，并隐藏系统栏
-    // 避免系统状态栏/导航栏的白色条盖住播放器按键；退出时（dispose）恢复。
-    if (_isMobile && _app.playerSettings.autoLandscape) {
-      unawaited(
-        SystemChrome.setPreferredOrientations(<DeviceOrientation>[
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      );
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
-      _landscapeUiApplied = true;
-      _portraitFullscreen = false;
-    }
+    // 不自动横屏：进播放器保持手机当前方向，不锁方向也不强制沉浸；
+    // 想横屏用播放器里的全屏按钮（_toggleFullscreen）或方向按钮
+    // （_applyAndroidOrientation）手动切。
     if (_isAndroid) {
       unawaited(_syncAndroidDeviceState());
     }
@@ -2190,7 +2182,7 @@ class _PlayerPageState extends State<PlayerPage>
                       '${_fmt(target)} / ${_fmt(_duration)}',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
@@ -2202,7 +2194,7 @@ class _PlayerPageState extends State<PlayerPage>
                   '${diff.isNegative ? '-' : '+'}${_fmt(diff.abs())}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -2229,14 +2221,11 @@ class _PlayerPageState extends State<PlayerPage>
     } catch (_) {}
   }
 
-  Future<void> _applyAndroidOrientation({
-    required bool portrait,
-    bool manual = false,
-  }) async {
+  /// 手动切方向（播放器里的方向按钮）：锁到横屏或竖屏，并隐藏系统栏。
+  ///
+  /// 只由用户点按钮触发；进播放器与视频加载都不调这里。
+  Future<void> _applyAndroidOrientation({required bool portrait}) async {
     if (!_isAndroid) return;
-    if (manual) {
-      _manualOrientationLocked = true;
-    }
     if (mounted) {
       setState(() {
         _portraitFullscreen = portrait;
@@ -2367,7 +2356,7 @@ class _PlayerPageState extends State<PlayerPage>
                     '${(value * 100).round()}%',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2568,6 +2557,7 @@ class _PlayerPageState extends State<PlayerPage>
       unawaited(_app.sourceService.jar.stopPlayback());
     }
     _hideTimer?.cancel();
+    _initialHideTimer?.cancel();
     _chromeAutoHide.dispose();
     _saveTimer?.cancel();
     _detailsTimer?.cancel();
@@ -2601,17 +2591,17 @@ class _PlayerPageState extends State<PlayerPage>
             defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.macOS);
     // 离开播放器时恢复系统栏与方向：全屏过的桌面窗口退出全屏，
-    // 移动端全屏 / 自动横屏隐藏的系统栏恢复为 edgeToEdge，
-    // 自动横屏锁定的方向解除，交还系统。
+    // 移动端全屏 / 手动切方向隐藏的系统栏恢复为 edgeToEdge，
+    // 锁定的方向解除，交还系统。
     if (_fullscreen && isDesktop) {
       setWindowFullscreen(false);
     } else if (_fullscreen && !isDesktop) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     } else if (_landscapeUiApplied && !isDesktop) {
-      // 自动横屏隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
+      // 手动切方向隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
-    // 移动端自动横屏：离开播放器时恢复方向，解除锁定，交还系统。
+    // 移动端：离开播放器时恢复方向（手动切过方向也解除锁定），交还系统。
     if (_opened && _isMobile) {
       unawaited(
         SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
@@ -2716,7 +2706,7 @@ class _PlayerPageState extends State<PlayerPage>
           message,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 13,
+            fontSize: 12,
             height: 1.4,
           ),
         ),
@@ -3212,115 +3202,156 @@ class _PlayerPageState extends State<PlayerPage>
                   : SystemMouseCursors.none,
               // 鼠标移动只维持光标可见，不唤出控制栏（单击才唤出）。
               onHover: (_) => _onPointerMove(),
-              child: GestureDetector(
-                // 单击切换控制栏；双击全屏。二者由 Flutter 手势仲裁区分：
-                // 双击判定窗口内的第二次点击会取消 onTap，因此快速双击不会
-                // 顺带把控制栏切一下。
-                // opaque：加载中/无控制栏时子级（进度圈、弹幕层）不吸收点击，
-                // 默认的 deferToChild 会导致单击落空、无法唤出控制栏返回。
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleControls,
-                onDoubleTap: () => unawaited(_toggleFullscreen()),
-                // 手机：画面任意位置左右滑动 = 拖动进度（松手后 seek）。
-                onHorizontalDragStart: _isMobile ? _onSeekDragStart : null,
-                onHorizontalDragUpdate: _isMobile ? _onSeekDragUpdate : null,
-                onHorizontalDragEnd: _isMobile ? _onSeekDragEnd : null,
-                onHorizontalDragCancel: _isMobile ? _onSeekDragCancel : null,
-                onVerticalDragStart: _isAndroid ? _onVerticalDragStart : null,
-                onVerticalDragUpdate: _isAndroid ? _onVerticalDragUpdate : null,
-                onVerticalDragEnd: _isAndroid ? _onVerticalDragEnd : null,
-                onVerticalDragCancel: _isAndroid ? _onVerticalDragCancel : null,
-                onLongPressStart: (_) => _startHoldRate(),
-                onLongPressEnd: (_) => _endHoldRate(),
-                onLongPressCancel: _endHoldRate,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _videoView(),
-                    DanmakuOverlay(
-                      items: _danmaku,
-                      position:
-                          _position +
-                          Duration(
-                            milliseconds: (_app.danmakuSettings.offset * 1000)
-                                .round(),
-                          ),
-                      enabled: _danmakuEnabled && !_live && !_mini,
-                      playing: _playing && !_buffering && !_resolving,
-                      rate: _rate,
-                      fontSize: _app.danmakuSettings.fontSize,
-                      opacity: _app.danmakuSettings.opacity,
-                      speed: _app.danmakuSettings.speed,
-                      density: _app.danmakuSettings.density,
-                      regionRatio: _app.danmakuSettings.regionRatio,
-                    ),
-                    if (_bufferingHint || _resolving)
-                      const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      ),
-                    if (_error.isNotEmpty && !_buffering)
-                      Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(28),
-                          padding: const EdgeInsets.all(22),
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: Colors.white70,
-                                size: 36,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    // 单击切换控制栏；双击全屏。二者由 Flutter 手势仲裁区分：
+                    // 双击判定窗口内的第二次点击会取消 onTap，因此快速双击不会
+                    // 顺带把控制栏切一下。
+                    // opaque：加载中/无控制栏时子级（进度圈、弹幕层）不吸收点击，
+                    // 默认的 deferToChild 会导致单击落空、无法唤出控制栏返回。
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggleControls,
+                    onDoubleTap: () => unawaited(_toggleFullscreen()),
+                    // 手机：画面任意位置左右滑动 = 拖动进度（松手后 seek）。
+                    onHorizontalDragStart: _isMobile ? _onSeekDragStart : null,
+                    onHorizontalDragUpdate: _isMobile
+                        ? _onSeekDragUpdate
+                        : null,
+                    onHorizontalDragEnd: _isMobile ? _onSeekDragEnd : null,
+                    onHorizontalDragCancel: _isMobile
+                        ? _onSeekDragCancel
+                        : null,
+                    onVerticalDragStart: _isAndroid
+                        ? _onVerticalDragStart
+                        : null,
+                    onVerticalDragUpdate: _isAndroid
+                        ? _onVerticalDragUpdate
+                        : null,
+                    onVerticalDragEnd: _isAndroid ? _onVerticalDragEnd : null,
+                    onVerticalDragCancel: _isAndroid
+                        ? _onVerticalDragCancel
+                        : null,
+                    onLongPressStart: (_) => _startHoldRate(),
+                    onLongPressEnd: (_) => _endHoldRate(),
+                    onLongPressCancel: _endHoldRate,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _videoView(),
+                        DanmakuOverlay(
+                          items: _danmaku,
+                          position:
+                              _position +
+                              Duration(
+                                milliseconds:
+                                    (_app.danmakuSettings.offset * 1000)
+                                        .round(),
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _error,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  height: 1.5,
-                                ),
+                          enabled: _danmakuEnabled && !_live && !_mini,
+                          playing: _playing && !_buffering && !_resolving,
+                          rate: _rate,
+                          fontSize: _app.danmakuSettings.fontSize,
+                          opacity: _app.danmakuSettings.opacity,
+                          speed: _app.danmakuSettings.speed,
+                          density: _app.danmakuSettings.density,
+                          regionRatio: _app.danmakuSettings.regionRatio,
+                        ),
+                        if (_bufferingHint || _resolving)
+                          const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          ),
+                        if (_error.isNotEmpty && !_buffering)
+                          Center(
+                            child: Container(
+                              margin: const EdgeInsets.all(28),
+                              padding: const EdgeInsets.all(22),
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 10,
-                                alignment: WrapAlignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  FilledButton.tonalIcon(
-                                    onPressed: () => _openEpisode(
-                                      index: _index,
-                                      startMs: _position.inMilliseconds,
-                                    ),
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('重试'),
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: Colors.white70,
+                                    size: 36,
                                   ),
-                                  if (!_ephemeral)
-                                    FilledButton.tonalIcon(
-                                      onPressed: _switchSource,
-                                      icon: const Icon(
-                                        Icons.swap_horiz_rounded,
-                                      ),
-                                      label: const Text('换源'),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _error,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      height: 1.5,
                                     ),
-                                  if (_mpvReady)
-                                    FilledButton.tonalIcon(
-                                      onPressed: _openWithMpv,
-                                      icon: const Icon(
-                                        Icons.open_in_new_rounded,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Wrap(
+                                    spacing: 10,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      FilledButton.tonalIcon(
+                                        onPressed: () => _openEpisode(
+                                          index: _index,
+                                          startMs: _position.inMilliseconds,
+                                        ),
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: const Text('重试'),
                                       ),
-                                      label: const Text('用 MPV 播放'),
-                                    ),
+                                      if (!_ephemeral)
+                                        FilledButton.tonalIcon(
+                                          onPressed: _switchSource,
+                                          icon: const Icon(
+                                            Icons.swap_horiz_rounded,
+                                          ),
+                                          label: const Text('换源'),
+                                        ),
+                                      if (_mpvReady)
+                                        FilledButton.tonalIcon(
+                                          onPressed: _openWithMpv,
+                                          icon: const Icon(
+                                            Icons.open_in_new_rounded,
+                                          ),
+                                          label: const Text('用 MPV 播放'),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
+                            ),
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 110,
+                          child: Center(
+                            child: VolumeHud(
+                              volume: _volume,
+                              visible: _volumeHudVisible,
+                            ),
                           ),
                         ),
-                      ),
-                    AnimatedOpacity(
+                        _seekDragHud(),
+                        _androidBrightnessHud(),
+                        if (_detailsVisible && !_mini) _detailsOverlay(context),
+                      ],
+                    ),
+                  ),
+                  // 控制层（顶栏 / 中央播放 / 底栏）与画面手势层平级，不再包在
+                  // 全屏 GestureDetector 里：按钮点按直接落到按钮上，不再与页面
+                  // 的单击/双击/拖动/长按进同一个手势仲裁池。390 宽屏上底栏方向
+                  // 按钮点不到，就是仲裁把点按吞了（测试里播放器打不开、处在报
+                  // 错态时尤其明显）。视觉层叠不变（控制层仍在最上层）；空处点
+                  // 按会穿过控制层（Stack 空处不占点击）落到下面的手势层，单击
+                  // 唤出/收起不变；控制栏收起时 IgnorePointer 让点按全部穿过。
+                  Positioned.fill(
+                    child: AnimatedOpacity(
                       opacity: _controls ? 1 : 0,
                       duration: const Duration(milliseconds: 220),
                       child: IgnorePointer(
@@ -3376,22 +3407,8 @@ class _PlayerPageState extends State<PlayerPage>
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 110,
-                      child: Center(
-                        child: VolumeHud(
-                          volume: _volume,
-                          visible: _volumeHudVisible,
-                        ),
-                      ),
-                    ),
-                    _seekDragHud(),
-                    _androidBrightnessHud(),
-                    if (_detailsVisible && !_mini) _detailsOverlay(context),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -3445,14 +3462,14 @@ class _PlayerPageState extends State<PlayerPage>
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: 16,
+                          fontSize: 14,
                         ),
                       ),
                       HoverMarqueeText(
                         '${_live ? '直播' : (_episodeName.isEmpty ? '正片' : _episodeName)} · ${_site.displayName} · $_flag',
                         style: const TextStyle(
                           color: Colors.white70,
-                          fontSize: 12,
+                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -3557,7 +3574,7 @@ class _PlayerPageState extends State<PlayerPage>
             '直播',
             style: TextStyle(
               color: Colors.white70,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -3566,7 +3583,7 @@ class _PlayerPageState extends State<PlayerPage>
             '实时',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.38),
-              fontSize: 11,
+              fontSize: 10,
             ),
           ),
         ],
@@ -3663,7 +3680,7 @@ class _PlayerPageState extends State<PlayerPage>
                       _fmt(_position),
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                     Expanded(
@@ -3741,7 +3758,7 @@ class _PlayerPageState extends State<PlayerPage>
                       _fmt(_duration),
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -3958,7 +3975,7 @@ class _PlayerPageState extends State<PlayerPage>
                                             'MPV',
                                             style: TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12,
+                                              fontSize: 11,
                                             ),
                                           ),
                                   ),
@@ -3975,7 +3992,7 @@ class _PlayerPageState extends State<PlayerPage>
                                           '${_rate.toStringAsFixed(_rate % 1 == 0 ? 0 : 2)}x',
                                           style: const TextStyle(
                                             color: Colors.white70,
-                                            fontSize: 12,
+                                            fontSize: 11,
                                           ),
                                         ),
                                 ),
@@ -3994,7 +4011,7 @@ class _PlayerPageState extends State<PlayerPage>
                                             '流转',
                                             style: TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12,
+                                              fontSize: 11,
                                             ),
                                           ),
                                   ),
@@ -4010,7 +4027,6 @@ class _PlayerPageState extends State<PlayerPage>
                             unawaited(
                               _applyAndroidOrientation(
                                 portrait: !_portraitFullscreen,
-                                manual: true,
                               ),
                             );
                           },
@@ -4108,7 +4124,7 @@ class _PlayerPageState extends State<PlayerPage>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: color,
-                    fontSize: largeTargets ? 13 : 12,
+                    fontSize: largeTargets ? 12 : 11,
                   ),
                 ),
               ),
@@ -4245,7 +4261,7 @@ class _PlayerPageState extends State<PlayerPage>
                               child: HoverMarqueeText(
                                 episodes[index].name,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: active
                                       ? FontWeight.w800
                                       : FontWeight.w500,
@@ -4296,7 +4312,7 @@ class _PlayerPageState extends State<PlayerPage>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
           ),
         ),

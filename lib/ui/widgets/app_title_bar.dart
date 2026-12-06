@@ -180,7 +180,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
                       widget.tooltip,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 11,
+                        fontSize: 10,
                         height: 1.2,
                       ),
                     ),

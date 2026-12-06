@@ -379,7 +379,7 @@ class PlayerSettings {
     this.historyLimit = 200,
     this.overlayMetrics = kDefaultPlayerOverlayMetrics,
     this.liveOverlayMetrics = kDefaultLivePlayerOverlayMetrics,
-    this.overlayFontSize = 14,
+    this.overlayFontSize = 12,
     this.overlayVisible = false,
     this.volume = 1.0,
     this.m3u8Purify = false,
@@ -398,12 +398,10 @@ class PlayerSettings {
     this.tmdbApiKey = '',
     this.tmdbReadToken = '',
     this.bossKey = kUnsetBossKey,
-    this.autoLandscape = true,
     this.useFfmpeg = true,
   });
   final double speed;
   final bool autoPlayNext;
-  final bool autoLandscape;
 
   /// 内置播放器是否使用 FFmpeg/libmdk（fvp）解码内核：安卓端开启后支持更多
   /// 封装与编码（与 FongMi/TV 同款解码能力），关掉则回落到系统 ExoPlayer。
@@ -484,11 +482,9 @@ class PlayerSettings {
     String? tmdbApiKey,
     String? tmdbReadToken,
     String? bossKey,
-    bool? autoLandscape,
     bool? useFfmpeg,
   }) => PlayerSettings(
     speed: speed ?? this.speed,
-    autoLandscape: autoLandscape ?? this.autoLandscape,
     useFfmpeg: useFfmpeg ?? this.useFfmpeg,
     autoPlayNext: autoPlayNext ?? this.autoPlayNext,
     autoSwitchLine: autoSwitchLine ?? this.autoSwitchLine,
@@ -573,7 +569,6 @@ class PlayerSettings {
 
   Map<String, dynamic> toJson() => {
     'speed': speed,
-    'autoLandscape': autoLandscape,
     'useFfmpeg': useFfmpeg,
     'autoPlayNext': autoPlayNext,
     'autoSwitchLine': autoSwitchLine,
@@ -612,7 +607,6 @@ class PlayerSettings {
     final storedMax = (j['bufferMaxSec'] as num?)?.toDouble();
     return PlayerSettings(
       speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
-      autoLandscape: (j['autoLandscape'] as bool?) ?? true,
       useFfmpeg: (j['useFfmpeg'] as bool?) ?? true,
       autoPlayNext: (j['autoPlayNext'] as bool?) ?? true,
       autoSwitchLine: (j['autoSwitchLine'] as bool?) ?? false,
@@ -634,7 +628,7 @@ class PlayerSettings {
               .where((e) => kLivePlayerOverlayMetrics.any((m) => m.id == e))
               .toList() ??
           kDefaultLivePlayerOverlayMetrics,
-      overlayFontSize: (j['overlayFontSize'] as num?)?.toDouble() ?? 14,
+      overlayFontSize: (j['overlayFontSize'] as num?)?.toDouble() ?? 12,
       overlayVisible: (j['overlayVisible'] as bool?) ?? false,
       volume: ((j['volume'] as num?)?.toDouble() ?? 1.0)
           .clamp(0.0, 1.0)

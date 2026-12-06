@@ -30,21 +30,27 @@ class _AppShellState extends State<AppShell> {
       GlobalKey<SettingsPageState>();
 
   // 底部导航：搜索（含片库浏览）、追片、设置。
+  //
+  // 三项必须用同一家族的「实心（选中）/ 描边（未选中）」成对图标，才
+  // 能在 24 下看起来一样大、一样重。`_rounded` 变体不行：search 与
+  // settings 没有 `_outline_rounded` 变体（SDK 里只有
+  // `bookmark_outline_rounded`），原来搜索两边都是 `search_rounded`
+  //（没有描边态）、设置是 `settings_rounded` 配非 rounded 的
+  // `settings_outlined`，实心比描边看着大、看着重，三个混了两种风格，
+  // 用户 2026-12-06 15:26 截图反馈大小不一。改成默认家族的实心 /
+  // 描边成对（search / bookmark / settings），宽屏侧栏共用同一份
+  // `_items`（18 号字），一并统一。
   static const _items = [
-    _NavItem(
-      icon: Icons.search_rounded,
-      outline: Icons.search_rounded,
-      label: '搜索',
-    ),
+    _NavItem(icon: Icons.search, outline: Icons.search_outlined, label: '搜索'),
     // 历史与收藏合并成「追片」一个 Tab：两者是同一件事的两面
     // （看过的 / 想看的），拆成两个 Tab 只是让底部横条多一格。
     _NavItem(
-      icon: Icons.bookmark_rounded,
-      outline: Icons.bookmark_outline_rounded,
+      icon: Icons.bookmark,
+      outline: Icons.bookmark_outlined,
       label: '追片',
     ),
     _NavItem(
-      icon: Icons.settings_rounded,
+      icon: Icons.settings,
       outline: Icons.settings_outlined,
       label: '设置',
     ),
@@ -179,7 +185,7 @@ class _Sidebar extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(10, 2, 10, 18),
             child: Text(
               '聚剧',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
           for (var i = 0; i < _AppShellState._items.length; i++)
@@ -248,7 +254,7 @@ class _SidebarItem extends StatelessWidget {
               Text(
                 item.label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -355,7 +361,7 @@ class _NavButton extends StatelessWidget {
             style: TextStyle(
               fontFamily: AppTheme.bodyFontFamily,
               fontFamilyFallback: AppTheme.bodyFontFamilyFallback,
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: color,
             ),
