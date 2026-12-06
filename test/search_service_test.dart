@@ -534,9 +534,8 @@ void main() {
     test('JAR 源搜索超时后立即取消该源的蜘蛛调用', () async {
       final jar = _ScriptedJar(
         searchBehavior: {
-          'jar1': () => Future<List<VodItem>>.error(
-            const TimeoutException('test timeout'),
-          ),
+          'jar1': () =>
+              Future<List<VodItem>>.error(TimeoutException('test timeout')),
         },
       );
       final service = SearchService(_serviceWithJar(_FakeCms({}), jar));

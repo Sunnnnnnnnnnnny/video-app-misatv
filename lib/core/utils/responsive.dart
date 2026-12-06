@@ -14,9 +14,9 @@ class Responsive {
   static bool isTablet(double shortestSide) =>
       shortestSide >= tabletShortestSide;
 
-  /// 按 BuildContext 判断（MediaQuery.shortestSideOf）。
+  /// 按 BuildContext 判断（MediaQuery.sizeOf().shortestSide）。
   static bool isTabletContext(BuildContext context) =>
-      isTablet(MediaQuery.shortestSideOf(context));
+      isTablet(MediaQuery.sizeOf(context).shortestSide);
 
   /// 首页海报网格「自动列数」模式下的卡片最大宽度：
   /// 手机 188dp（约 3 列），平板 148dp（800dp 宽约 5 列，

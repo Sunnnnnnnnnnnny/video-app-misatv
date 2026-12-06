@@ -46,6 +46,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
+import '../widgets/name_input_dialog.dart';
 import '../widgets/repo_picker.dart';
 import '../widgets/uc_tv_login_dialog.dart';
 import '../widgets/update_dialog.dart';
