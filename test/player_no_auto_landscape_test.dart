@@ -262,6 +262,15 @@ void main() {
     // 复位会被判定为「测试改了 foundation 调试变量」。
     debugDefaultTargetPlatformOverride = null;
 
+    // 把 5 秒 dispose 超时放完再结束：打开失败后 _openEpisode 在等
+    // `controller.dispose().timeout(5s)`（player_page.dart:1247），
+    // 测试环境里 fvp 没实现、原生 dispose 一直不返回，超时计时器要
+    // 到 5 秒才响；不等它响完就结束，_verifyInvariants 会报
+    // 「A Timer is still pending」。这是有意设的超时、不是泄漏，
+    // 6 秒足够把它放完（其他短定时器也一并走完；60 秒那个在 dispose
+    // 里取消，不用等）。
+    await tester.pump(const Duration(seconds: 6));
+
     expect(tester.takeException(), isNull);
   });
 }
