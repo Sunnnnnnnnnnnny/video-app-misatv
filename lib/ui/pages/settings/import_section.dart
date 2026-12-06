@@ -29,6 +29,46 @@ Widget importTopSection(BuildContext context, AppState app) {
   );
 }
 
+/// 「订阅与站点」展开内容顶部的本地操作按钮（Table 两列里的一个单元格）。
+///
+/// 任务 9（2026-12-06）：原来六个按钮放在 Wrap 里流式排布，每行第二个
+/// 按钮的 x 起点各不相同；改成 Table 两列，第一列按最长文案定宽（Intrinsic），
+/// 第二列每行从同一个 x 起点开始，两列都左对齐。字体比全局字号再小一档
+/// （11），图标 17→15，按钮 padding 与行距同步收紧（按钮 32px 高、
+/// 行距 2、上下各留 4）；点按区域仍有 32px 高。
+class _LocalActionCell extends StatelessWidget {
+  const _LocalActionCell({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.bottomPadding = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            minimumSize: const Size(0, 32),
+          ),
+          icon: Icon(icon, size: 15),
+          label: Text(label, style: const TextStyle(fontSize: 11)),
+        ),
+      ),
+    );
+  }
+}
+
 /// 设置页「内容与订阅」分页里的「订阅与站点」分组：订阅与站点是联集选择，
 /// 不再是两个平级卡片。
 ///
@@ -62,48 +102,65 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
             compact: true,
           )
         else ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              if (!kIsWeb) ...[
-                TextButton.icon(
-                  onPressed: () => _importLocalJsonFile(context),
-                  icon: const Icon(Icons.file_open_outlined, size: 17),
-                  label: const Text('本地配置目录'),
+          const SizedBox(height: 4),
+          if (!kIsWeb)
+            Table(
+              columnWidths: const {
+                0: IntrinsicColumnWidth(),
+                1: FlexColumnWidth(),
+              },
+              children: [
+                TableRow(
+                  children: [
+                    _LocalActionCell(
+                      icon: Icons.file_open_outlined,
+                      label: '本地配置目录',
+                      onPressed: () => _importLocalJsonFile(context),
+                      bottomPadding: 2,
+                    ),
+                    _LocalActionCell(
+                      icon: Icons.code_rounded,
+                      label: '本地 PY（可多选）',
+                      onPressed: () => _importLocalPyFiles(context),
+                      bottomPadding: 2,
+                    ),
+                  ],
                 ),
-                TextButton.icon(
-                  onPressed: () => _importLocalPyFiles(context),
-                  icon: const Icon(Icons.code_rounded, size: 17),
-                  label: const Text('本地 PY（可多选）'),
+                TableRow(
+                  children: [
+                    _LocalActionCell(
+                      icon: Icons.folder_open_rounded,
+                      label: '本地包',
+                      onPressed: () => _importLocalPackage(context),
+                      bottomPadding: 2,
+                    ),
+                    _LocalActionCell(
+                      icon: Icons.archive_outlined,
+                      label: '本地包 ZIP',
+                      onPressed: () => _importLocalPackage(context, zip: true),
+                      bottomPadding: 2,
+                    ),
+                  ],
                 ),
-                TextButton.icon(
-                  onPressed: () => _importLocalPackage(context),
-                  icon: const Icon(Icons.folder_open_rounded, size: 17),
-                  label: const Text('本地包'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _importLocalPackage(context, zip: true),
-                  icon: const Icon(Icons.archive_outlined, size: 17),
-                  label: const Text('本地包 ZIP'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _showProfileHistory(context, app),
-                  icon: const Icon(Icons.history_rounded, size: 17),
-                  label: Text('订阅历史（${app.profileHistory.length}）'),
-                ),
-                TextButton.icon(
-                  onPressed: app.vodProfiles.length < 2
-                      ? null
-                      : () => _exportMerged(context),
-                  icon: const Icon(Icons.merge_rounded, size: 17),
-                  label: const Text('合并导出'),
+                TableRow(
+                  children: [
+                    _LocalActionCell(
+                      icon: Icons.history_rounded,
+                      label: '订阅历史（${app.profileHistory.length}）',
+                      onPressed: () => _showProfileHistory(context, app),
+                    ),
+                    _LocalActionCell(
+                      icon: Icons.merge_rounded,
+                      label: '合并导出',
+                      onPressed: app.vodProfiles.length < 2
+                          ? null
+                          : () => _exportMerged(context),
+                    ),
+                  ],
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 8),
+            ),
+          const SizedBox(height: 4),
           // 订阅列表是两级手风琴（视觉稿 v3.0.2）：一行一个订阅，
           // 点一下激活该源并展开它的站点，再点收起；一次只展开一个。
           // 上方的本地导入 / 历史 / 合并导出按钮不动。
