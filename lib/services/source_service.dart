@@ -117,20 +117,13 @@ class SourceService {
     summarize: (r) => 'items=${r.items.length} page=${r.page}/${r.pagecount}',
   );
 
-  Future<VodDetail?> detail(
-    SourceBean site,
-    String id, {
-    String name = '',
-  }) {
+  Future<VodDetail?> detail(SourceBean site, String id, {String name = ''}) {
     // 纵深防御：云盘配置操作项绝不能进原生蜘蛛——伪 id 会让加固壳 JVM
     // 原生崩溃，Dart try/catch 拦不住。直接返回 null，详情页走现有
     // 「详情为空」错误 UI。正常入口（_openDetail）已在条目级拦截，这里是
     // 搜索结果 / 历史等其他路径进来的兜底。
     if (isDriveConfigItemText('$name $id')) {
-      AppLog.i(
-        'source',
-        '网盘配置项不进详情 site=${site.key} id=${shorten(id, 80)}',
-      );
+      AppLog.i('source', '网盘配置项不进详情 site=${site.key} id=${shorten(id, 80)}');
       return Future<VodDetail?>.value();
     }
     return _logged(

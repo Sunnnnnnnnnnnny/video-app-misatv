@@ -109,10 +109,7 @@ void main() {
         isDriveConfigItem(const VodItem(id: 'login-ali', name: '登入阿里')),
         isTrue,
       );
-      expect(
-        isDriveConfigItem(const VodItem(id: 'x', name: 'UC盘授权')),
-        isTrue,
-      );
+      expect(isDriveConfigItem(const VodItem(id: 'x', name: 'UC盘授权')), isTrue);
       expect(
         isDriveConfigItem(const VodItem(id: 'baidu-sort', name: '百度排序')),
         isTrue,
@@ -124,10 +121,7 @@ void main() {
     });
 
     test('只有操作词、没有网盘名时不命中', () {
-      expect(
-        isDriveConfigItem(const VodItem(id: 'sort', name: '排序')),
-        isFalse,
-      );
+      expect(isDriveConfigItem(const VodItem(id: 'sort', name: '排序')), isFalse);
       expect(
         isDriveConfigItem(const VodItem(id: 'clear', name: '清除缓存')),
         isFalse,
@@ -135,20 +129,14 @@ void main() {
     });
 
     test('普通影片不命中', () {
-      expect(
-        isDriveConfigItem(const VodItem(id: '1', name: '正常影片')),
-        isFalse,
-      );
+      expect(isDriveConfigItem(const VodItem(id: '1', name: '正常影片')), isFalse);
       // 有网盘名、无操作词。
       expect(
         isDriveConfigItem(const VodItem(id: '2', name: '阿里巴巴与神灯')),
         isFalse,
       );
       // 有操作词、无网盘名。
-      expect(
-        isDriveConfigItem(const VodItem(id: '3', name: '清除记忆')),
-        isFalse,
-      );
+      expect(isDriveConfigItem(const VodItem(id: '3', name: '清除记忆')), isFalse);
     });
   });
 
@@ -211,9 +199,7 @@ void main() {
           id: 'p1',
           name: '测试源',
           url: '',
-          rawJson: jsonEncode(
-            SiteConfig(sites: [_cmsSite]).toJson(),
-          ),
+          rawJson: jsonEncode(SiteConfig(sites: [_cmsSite]).toJson()),
           importedAt: DateTime.now(),
           siteCount: 1,
         ),

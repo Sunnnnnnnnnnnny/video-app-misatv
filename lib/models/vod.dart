@@ -109,16 +109,7 @@ class VodItem {
 /// 几乎不可能同时命中。
 bool isDriveConfigItemText(String text) {
   final lower = text.toLowerCase();
-  const actions = [
-    '清除',
-    'clear',
-    '登入',
-    '登录',
-    '授权',
-    '排序',
-    'token',
-    'cookie',
-  ];
+  const actions = ['清除', 'clear', '登入', '登录', '授权', '排序', 'token', 'cookie'];
   const drives = [
     '阿里',
     '夸克',

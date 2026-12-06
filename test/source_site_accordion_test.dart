@@ -128,10 +128,8 @@ void main() {
   }
 
   /// 选择器头（一行当前源 · 当前站点）的点按区。
-  Finder headerButton(String title) => find.ancestor(
-    of: find.text(title),
-    matching: find.byType(InkWell),
-  );
+  Finder headerButton(String title) =>
+      find.ancestor(of: find.text(title), matching: find.byType(InkWell));
 
   /// 选中行高亮底色的断言：强调色 8% 透明的圆角容器，只选中行有。
   Finder highlightBox() {
@@ -149,9 +147,7 @@ void main() {
     final app = await _newApp();
     await app.acceptEula();
     final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
-    app.profiles = [
-      _profile(id: 'laoliubei', name: '老刘备', sites: sites),
-    ];
+    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
     await app.activateProfile('laoliubei');
     await app.setActiveSite('站点-150');
     await pumpAccordion(tester, app);
@@ -166,10 +162,7 @@ void main() {
     // 选中行已滚进视口、居中可见。
     expect(find.text('樱花'), findsOneWidget);
     final listRect = tester.getRect(find.byType(ListView).first);
-    expect(
-      listRect.contains(tester.getCenter(find.text('樱花'))),
-      isTrue,
-    );
+    expect(listRect.contains(tester.getCenter(find.text('樱花'))), isTrue);
     // 选中行高亮：底色 + 行尾对勾，只此一行。
     expect(highlightBox(), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
@@ -181,9 +174,7 @@ void main() {
     final app = await _newApp();
     await app.acceptEula();
     final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
-    app.profiles = [
-      _profile(id: 'laoliubei', name: '老刘备', sites: sites),
-    ];
+    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
     await app.activateProfile('laoliubei');
     // 选中站 key 不属于当前源：activeSite 回落到首站，不该滚。
     await app.setActiveSite('site-from-other-source');

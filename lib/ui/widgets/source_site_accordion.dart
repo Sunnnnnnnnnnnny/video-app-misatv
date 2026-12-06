@@ -121,9 +121,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
     if (!mounted || !_siteScrollController.hasClients) return;
     final app = AppScope.of(context);
     final sites = _usableSites(app);
-    final selectedIndex = sites.indexWhere(
-      (s) => s.key == app.activeSite?.key,
-    );
+    final selectedIndex = sites.indexWhere((s) => s.key == app.activeSite?.key);
     if (selectedIndex <= 0) return;
     // 各行同一样式、等高：用首行的实测行高算偏移，不写死数值
     // （字号、Dynamic Type 变了也准）。
@@ -310,9 +308,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
             child: Container(
               decoration: active
                   ? BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(
-                        alpha: 0.08,
-                      ),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
                     )
                   : null,

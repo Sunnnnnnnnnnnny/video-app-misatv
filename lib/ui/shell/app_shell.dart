@@ -41,11 +41,7 @@ class _AppShellState extends State<AppShell> {
   // 描边成对（search / bookmark / settings），宽屏侧栏共用同一份
   // `_items`（18 号字），一并统一。
   static const _items = [
-    _NavItem(
-      icon: Icons.search,
-      outline: Icons.search_outlined,
-      label: '搜索',
-    ),
+    _NavItem(icon: Icons.search, outline: Icons.search_outlined, label: '搜索'),
     // 历史与收藏合并成「追片」一个 Tab：两者是同一件事的两面
     // （看过的 / 想看的），拆成两个 Tab 只是让底部横条多一格。
     _NavItem(
