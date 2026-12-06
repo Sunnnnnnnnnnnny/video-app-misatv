@@ -2,6 +2,28 @@ import '../core/logging/log_redact.dart';
 import 'site_config.dart';
 import 'vod.dart';
 
+/// 站点健康标签（多标签制，任务 17/18）：一个站符合几个挂几个，不是单选。
+///
+/// - 健康：最近一次探测 ok（ok-content / ok-classes）；
+/// - 异常：最近一次探测不 ok（error / empty / needs-ext）；
+/// - 冷却中：熔断器正在冷却（叠加维度：可与健康或异常同时挂）；
+/// - 可修复：只有 needs-ext（站没坏、缺 ext 配置；任务 19 起只判 JS 蜘蛛）。
+/// 健康与异常互斥；最多同时挂三个（异常 + 冷却中 + 可修复）。
+/// 没探过、也没冷却的站不挂标签。
+/// 标签由 [AppState.siteHealthTags] 统一算（最新探测结果 + 熔断器记录），
+/// 审计列表、设置页站点行、搜索页选择器都用它，不要各写一套。
+enum SiteHealthTag {
+  healthy('健康'),
+  abnormal('异常'),
+  cooling('冷却中'),
+  fixable('可修复');
+
+  const SiteHealthTag(this.label);
+
+  /// 用户可见文案（「冻结」已改叫「冷却中」，只改文案，标识符不动）。
+  final String label;
+}
+
 /// 单个源的主页体检结果。
 ///
 /// 分类与 winbox 的 `classifyHealth` 对齐：
