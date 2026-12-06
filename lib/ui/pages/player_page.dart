@@ -3193,115 +3193,156 @@ class _PlayerPageState extends State<PlayerPage>
                   : SystemMouseCursors.none,
               // 鼠标移动只维持光标可见，不唤出控制栏（单击才唤出）。
               onHover: (_) => _onPointerMove(),
-              child: GestureDetector(
-                // 单击切换控制栏；双击全屏。二者由 Flutter 手势仲裁区分：
-                // 双击判定窗口内的第二次点击会取消 onTap，因此快速双击不会
-                // 顺带把控制栏切一下。
-                // opaque：加载中/无控制栏时子级（进度圈、弹幕层）不吸收点击，
-                // 默认的 deferToChild 会导致单击落空、无法唤出控制栏返回。
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleControls,
-                onDoubleTap: () => unawaited(_toggleFullscreen()),
-                // 手机：画面任意位置左右滑动 = 拖动进度（松手后 seek）。
-                onHorizontalDragStart: _isMobile ? _onSeekDragStart : null,
-                onHorizontalDragUpdate: _isMobile ? _onSeekDragUpdate : null,
-                onHorizontalDragEnd: _isMobile ? _onSeekDragEnd : null,
-                onHorizontalDragCancel: _isMobile ? _onSeekDragCancel : null,
-                onVerticalDragStart: _isAndroid ? _onVerticalDragStart : null,
-                onVerticalDragUpdate: _isAndroid ? _onVerticalDragUpdate : null,
-                onVerticalDragEnd: _isAndroid ? _onVerticalDragEnd : null,
-                onVerticalDragCancel: _isAndroid ? _onVerticalDragCancel : null,
-                onLongPressStart: (_) => _startHoldRate(),
-                onLongPressEnd: (_) => _endHoldRate(),
-                onLongPressCancel: _endHoldRate,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _videoView(),
-                    DanmakuOverlay(
-                      items: _danmaku,
-                      position:
-                          _position +
-                          Duration(
-                            milliseconds: (_app.danmakuSettings.offset * 1000)
-                                .round(),
-                          ),
-                      enabled: _danmakuEnabled && !_live && !_mini,
-                      playing: _playing && !_buffering && !_resolving,
-                      rate: _rate,
-                      fontSize: _app.danmakuSettings.fontSize,
-                      opacity: _app.danmakuSettings.opacity,
-                      speed: _app.danmakuSettings.speed,
-                      density: _app.danmakuSettings.density,
-                      regionRatio: _app.danmakuSettings.regionRatio,
-                    ),
-                    if (_bufferingHint || _resolving)
-                      const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      ),
-                    if (_error.isNotEmpty && !_buffering)
-                      Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(28),
-                          padding: const EdgeInsets.all(22),
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: Colors.white70,
-                                size: 36,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    // 单击切换控制栏；双击全屏。二者由 Flutter 手势仲裁区分：
+                    // 双击判定窗口内的第二次点击会取消 onTap，因此快速双击不会
+                    // 顺带把控制栏切一下。
+                    // opaque：加载中/无控制栏时子级（进度圈、弹幕层）不吸收点击，
+                    // 默认的 deferToChild 会导致单击落空、无法唤出控制栏返回。
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggleControls,
+                    onDoubleTap: () => unawaited(_toggleFullscreen()),
+                    // 手机：画面任意位置左右滑动 = 拖动进度（松手后 seek）。
+                    onHorizontalDragStart: _isMobile ? _onSeekDragStart : null,
+                    onHorizontalDragUpdate: _isMobile
+                        ? _onSeekDragUpdate
+                        : null,
+                    onHorizontalDragEnd: _isMobile ? _onSeekDragEnd : null,
+                    onHorizontalDragCancel: _isMobile
+                        ? _onSeekDragCancel
+                        : null,
+                    onVerticalDragStart: _isAndroid
+                        ? _onVerticalDragStart
+                        : null,
+                    onVerticalDragUpdate: _isAndroid
+                        ? _onVerticalDragUpdate
+                        : null,
+                    onVerticalDragEnd: _isAndroid ? _onVerticalDragEnd : null,
+                    onVerticalDragCancel: _isAndroid
+                        ? _onVerticalDragCancel
+                        : null,
+                    onLongPressStart: (_) => _startHoldRate(),
+                    onLongPressEnd: (_) => _endHoldRate(),
+                    onLongPressCancel: _endHoldRate,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _videoView(),
+                        DanmakuOverlay(
+                          items: _danmaku,
+                          position:
+                              _position +
+                              Duration(
+                                milliseconds:
+                                    (_app.danmakuSettings.offset * 1000)
+                                        .round(),
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _error,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  height: 1.5,
-                                ),
+                          enabled: _danmakuEnabled && !_live && !_mini,
+                          playing: _playing && !_buffering && !_resolving,
+                          rate: _rate,
+                          fontSize: _app.danmakuSettings.fontSize,
+                          opacity: _app.danmakuSettings.opacity,
+                          speed: _app.danmakuSettings.speed,
+                          density: _app.danmakuSettings.density,
+                          regionRatio: _app.danmakuSettings.regionRatio,
+                        ),
+                        if (_bufferingHint || _resolving)
+                          const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          ),
+                        if (_error.isNotEmpty && !_buffering)
+                          Center(
+                            child: Container(
+                              margin: const EdgeInsets.all(28),
+                              padding: const EdgeInsets.all(22),
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 10,
-                                alignment: WrapAlignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  FilledButton.tonalIcon(
-                                    onPressed: () => _openEpisode(
-                                      index: _index,
-                                      startMs: _position.inMilliseconds,
-                                    ),
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('重试'),
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: Colors.white70,
+                                    size: 36,
                                   ),
-                                  if (!_ephemeral)
-                                    FilledButton.tonalIcon(
-                                      onPressed: _switchSource,
-                                      icon: const Icon(
-                                        Icons.swap_horiz_rounded,
-                                      ),
-                                      label: const Text('换源'),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _error,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      height: 1.5,
                                     ),
-                                  if (_mpvReady)
-                                    FilledButton.tonalIcon(
-                                      onPressed: _openWithMpv,
-                                      icon: const Icon(
-                                        Icons.open_in_new_rounded,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Wrap(
+                                    spacing: 10,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      FilledButton.tonalIcon(
+                                        onPressed: () => _openEpisode(
+                                          index: _index,
+                                          startMs: _position.inMilliseconds,
+                                        ),
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: const Text('重试'),
                                       ),
-                                      label: const Text('用 MPV 播放'),
-                                    ),
+                                      if (!_ephemeral)
+                                        FilledButton.tonalIcon(
+                                          onPressed: _switchSource,
+                                          icon: const Icon(
+                                            Icons.swap_horiz_rounded,
+                                          ),
+                                          label: const Text('换源'),
+                                        ),
+                                      if (_mpvReady)
+                                        FilledButton.tonalIcon(
+                                          onPressed: _openWithMpv,
+                                          icon: const Icon(
+                                            Icons.open_in_new_rounded,
+                                          ),
+                                          label: const Text('用 MPV 播放'),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
+                            ),
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 110,
+                          child: Center(
+                            child: VolumeHud(
+                              volume: _volume,
+                              visible: _volumeHudVisible,
+                            ),
                           ),
                         ),
-                      ),
-                    AnimatedOpacity(
+                        _seekDragHud(),
+                        _androidBrightnessHud(),
+                        if (_detailsVisible && !_mini) _detailsOverlay(context),
+                      ],
+                    ),
+                  ),
+                  // 控制层（顶栏 / 中央播放 / 底栏）与画面手势层平级，不再包在
+                  // 全屏 GestureDetector 里：按钮点按直接落到按钮上，不再与页面
+                  // 的单击/双击/拖动/长按进同一个手势仲裁池。390 宽屏上底栏方向
+                  // 按钮点不到，就是仲裁把点按吞了（测试里播放器打不开、处在报
+                  // 错态时尤其明显）。视觉层叠不变（控制层仍在最上层）；空处点
+                  // 按会穿过控制层（Stack 空处不占点击）落到下面的手势层，单击
+                  // 唤出/收起不变；控制栏收起时 IgnorePointer 让点按全部穿过。
+                  Positioned.fill(
+                    child: AnimatedOpacity(
                       opacity: _controls ? 1 : 0,
                       duration: const Duration(milliseconds: 220),
                       child: IgnorePointer(
@@ -3357,22 +3398,8 @@ class _PlayerPageState extends State<PlayerPage>
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 110,
-                      child: Center(
-                        child: VolumeHud(
-                          volume: _volume,
-                          visible: _volumeHudVisible,
-                        ),
-                      ),
-                    ),
-                    _seekDragHud(),
-                    _androidBrightnessHud(),
-                    if (_detailsVisible && !_mini) _detailsOverlay(context),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -203,14 +203,10 @@ void main() {
     );
 
     // 手动切方向仍可用：默认是「竖屏全屏」按钮，点一下锁竖屏。
-    // 方向按钮不在横向滚动行里（它贴在底栏 Row 最右端，始终可见），
-    // 之前「滚出可视区」的判断是错的。CI 上两轮 tap + ensureVisible
-    // 都没点到它（tooltip 一次都没翻转）：测试环境里播放器打不开
-    // （fvp 未实现，UnimplementedError: init() has not been
-    // implemented），页面处在报错态，点按被外层手势层截获、落不到按
-    // 钮上；真机上按钮可点（用户一直在用的手动全屏切换）。所以先正
-    // 常点按，tooltip 翻了就是点到了；没翻就直接调按钮的 onPressed，
-    // 验按钮的处理逻辑（点它会调方向锁）。
+    // v3.0.4 重构：控制层（顶栏 / 中央播放 / 底栏）已与画面手势层平级，
+    // 不再包在全屏 GestureDetector 里，按钮点按直接落到按钮上，不再与
+    // 页面的单击/双击/拖动/长按进同一个手势仲裁池——之前 tap 点不到
+    // 就是仲裁把点按吞了。所以这里就是正常点按，不再直接调 onPressed。
     // onPressed 里 _applyAndroidOrientation 是异步链（先调
     // setEnabledSystemUIMode 再调 setPreferredOrientations），平台调用
     // 要等 mock handler 的微任务跑完；只 pump 一帧未必够。轮询等：
@@ -222,18 +218,6 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump();
       if (find.byTooltip('横屏全屏').evaluate().isNotEmpty) break;
-    }
-    if (find.byTooltip('横屏全屏').evaluate().isEmpty) {
-      // 点按没落到按钮上（测试环境报错态截获），直接调 onPressed。
-      final portraitButton = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.stay_current_portrait_rounded),
-      );
-      expect(portraitButton.onPressed, isNotNull);
-      portraitButton.onPressed!();
-      for (var i = 0; i < 10; i++) {
-        await tester.pump();
-        if (find.byTooltip('横屏全屏').evaluate().isNotEmpty) break;
-      }
     }
     expect(find.byTooltip('横屏全屏'), findsOneWidget);
     for (var i = 0; i < 10 && orientationCalls().isEmpty; i++) {
@@ -248,24 +232,13 @@ void main() {
       ]),
     );
 
-    // 再点一切回横屏（同样：点按没落到就直接调 onPressed）。
+    // 再点一切回横屏。
     expect(find.byTooltip('横屏全屏'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('横屏全屏'));
     await tester.tap(find.byTooltip('横屏全屏'));
     for (var i = 0; i < 10; i++) {
       await tester.pump();
       if (find.byTooltip('竖屏全屏').evaluate().isNotEmpty) break;
-    }
-    if (find.byTooltip('竖屏全屏').evaluate().isEmpty) {
-      final landscapeButton = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.stay_current_landscape_rounded),
-      );
-      expect(landscapeButton.onPressed, isNotNull);
-      landscapeButton.onPressed!();
-      for (var i = 0; i < 10; i++) {
-        await tester.pump();
-        if (find.byTooltip('竖屏全屏').evaluate().isNotEmpty) break;
-      }
     }
     expect(find.byTooltip('竖屏全屏'), findsOneWidget);
     for (var i = 0; i < 10; i++) {
@@ -283,6 +256,11 @@ void main() {
         'DeviceOrientation.landscapeRight',
       ]),
     );
+
+    // debugDefaultTargetPlatformOverride 必须在用例体里就复位：用例结束
+    // 时的 _verifyInvariants 在 addTearDown 之前跑，只留在 tearDown 里
+    // 复位会被判定为「测试改了 foundation 调试变量」。
+    debugDefaultTargetPlatformOverride = null;
 
     expect(tester.takeException(), isNull);
   });

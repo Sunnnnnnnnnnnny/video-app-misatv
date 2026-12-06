@@ -212,21 +212,18 @@ void main() {
     await pumpSiteSection(tester, app);
 
     await tester.tap(find.text('乙站'));
-    // 设置页行点按先弹「已切换到 乙站」，跳走的提示是第二条 snackbar，
-    // 排在第一条后面。第一条的 4 秒定时器在 build 里才创建（要等入场
-    // 动画跑完、controller completed 后 build 才建定时器），而 build
-    // 只在 pump 帧时发生：一次推 5 秒并不会让定时器在 4 秒处准时响，
-    // 它是在 5 秒末那一帧的 build 里才新建、要到 9 秒才响；一次推太
-    // 多又会越过第二条的 4 秒定时器把它也推没了。所以：先轮询 pump
-    // 直到第一条真的出现，再每次推 1 秒并检查一次，直到第二条出现
-    // 就停（第二条出现后停 4 秒才消失，1 秒一步不会错过）。
+    // 设置页行点按先弹「已切换到 乙站」，探站一完立即把第一条退场
+    // （hideCurrentSnackBar）再显示跳走结果，不再排在第一条后面等
+    // 它的 4 秒定时器（见 source_widgets.dart）。所以等第二条只需
+    // 走过约 250ms 的退场动画：每次推 100ms 并检查一次，出现就停；
+    // 不会越过第二条的 4 秒定时器（出现后立刻停下断言）。
     for (var i = 0; i < 20; i++) {
       await tester.pump();
       if (find.text('已切换到 乙站').evaluate().isNotEmpty) break;
     }
     expect(find.text('已切换到 乙站'), findsOneWidget);
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
       if (find.textContaining('已切换到「好站」').evaluate().isNotEmpty) {
         break;
       }

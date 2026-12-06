@@ -225,7 +225,14 @@ class _SiteListState extends State<_SiteList> {
                                 .probeSiteAfterUserSwitch(site);
                             if (!context.mounted) return;
                             if (jumpedTo != null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              // 探站结果不要排在第一条 snackbar 后面等它的
+                              // 4 秒定时器：第一条只是「已切换」的即时反馈，
+                              // 探站一完就让它退场、直接显示结果。hide 只走
+                              // 退场动画（约 250ms），结果立即出现；探站很
+                              // 慢、第一条早已超时消失时它是空操作。
+                              final messenger = ScaffoldMessenger.of(context);
+                              messenger.hideCurrentSnackBar();
+                              messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     '「${site.displayName}」${health.message}，已切换到「${jumpedTo.displayName}」',
