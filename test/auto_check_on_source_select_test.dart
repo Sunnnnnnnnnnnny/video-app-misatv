@@ -66,6 +66,7 @@ Future<AppState> _newApp(
   Map<String, String> bodies,
   Map<String, int> calls, [
   Map<String, Duration> delays = const {},
+  DateTime Function()? clock,
 ]) async {
   final tokens = <String, String>{};
   final http = _ProbeFakeHttp(bodies, calls, delays);
@@ -85,6 +86,7 @@ Future<AppState> _newApp(
     sourceService: source,
     searchService: SearchService(source),
     driveTokens: tokens,
+    clock: clock,
   );
 }
 
@@ -186,19 +188,83 @@ void main() {
     expect(app.siteHealthTags(_jarSite), isEmpty);
   });
 
-  test('每会话只检测一次：重复调用不重复发请求', () async {
+  test('两小时内重复选源不重新检测：用最近一次的结果', () async {
     final calls = <String, int>{};
-    final app = await _newApp({
-      'https://ok.example/api.php': _cmsBody(['影片1']),
-    }, calls);
+    var now = DateTime(2026, 12, 6, 12);
+    final app = await _newApp(
+      {
+        'https://ok.example/api.php': _cmsBody(['影片1']),
+      },
+      calls,
+      {},
+      () => now,
+    );
     await _setProfile(app, [_okSite, _badSite]);
 
     await app.autoCheckCurrentSource();
-    await app.autoCheckCurrentSource();
-    await app.autoCheckCurrentSource();
-
     expect(calls['https://ok.example/api.php'], 1);
     expect(calls['https://bad.example/api.php'], 1);
+    expect(app.lastAutoCheckAt('p1'), now);
+
+    // 1 小时 59 分后再次选中：不重新检测，标签保持上次的。
+    now = now.add(const Duration(hours: 1, minutes: 59));
+    await app.autoCheckCurrentSource();
+    await app.autoCheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 1);
+    expect(calls['https://bad.example/api.php'], 1);
+    expect(app.siteHealthTags(_okSite), {SiteHealthTag.healthy});
+    expect(app.lastAutoCheckAt('p1'), DateTime(2026, 12, 6, 12));
+  });
+
+  test('超过两小时后再次选源重新检测', () async {
+    final calls = <String, int>{};
+    var now = DateTime(2026, 12, 6, 12);
+    final app = await _newApp(
+      {
+        'https://ok.example/api.php': _cmsBody(['影片1']),
+      },
+      calls,
+      {},
+      () => now,
+    );
+    await _setProfile(app, [_okSite, _badSite]);
+
+    await app.autoCheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 1);
+
+    now = now.add(const Duration(hours: 2, minutes: 1));
+    await app.autoCheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 2);
+    expect(calls['https://bad.example/api.php'], 2);
+    expect(app.lastAutoCheckAt('p1'), now);
+  });
+
+  test('手动刷新不受两小时节流限制，刷新后重新开始计时', () async {
+    final calls = <String, int>{};
+    var now = DateTime(2026, 12, 6, 12);
+    final app = await _newApp(
+      {
+        'https://ok.example/api.php': _cmsBody(['影片1']),
+      },
+      calls,
+      {},
+      () => now,
+    );
+    await _setProfile(app, [_okSite, _badSite]);
+
+    await app.autoCheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 1);
+
+    // 30 分钟后手动刷新：立即重新检测。
+    now = now.add(const Duration(minutes: 30));
+    await app.recheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 2);
+    expect(calls['https://bad.example/api.php'], 2);
+    expect(app.lastAutoCheckAt('p1'), now);
+
+    // 手动刷新也算一次检测：接下来两小时内自动检测不再跑。
+    await app.autoCheckCurrentSource();
+    expect(calls['https://ok.example/api.php'], 2);
   });
 
   test('检测进行中切源：只跑最新的快照', () async {

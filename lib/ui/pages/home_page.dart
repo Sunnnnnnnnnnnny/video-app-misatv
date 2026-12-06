@@ -866,7 +866,7 @@ class _HomePageState extends State<HomePage> {
                           icon: Icons.movie_filter_outlined,
                           title: _hidden > 0 ? '内容被过滤规则隐藏' : '这个站点暂时没有内容',
                           message: _hidden > 0
-                              ? '本页 $_hidden 条内容命中了屏蔽词，可在 设置 → 内容过滤 里调整'
+                              ? '本页 $_hidden 条内容命中了屏蔽词，已隐藏'
                               : '换一个站点或分类看看',
                         ),
                       )

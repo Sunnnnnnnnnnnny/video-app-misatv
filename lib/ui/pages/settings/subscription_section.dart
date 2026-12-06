@@ -10,7 +10,9 @@ part of '../settings_page.dart';
 /// 检测完每个站点后面带上标签（健康 / 异常 / 冷却中）。用户不感知检测
 /// 这一步：只看到选中源之后加载，加载完成后站点上自然带标签；没有「审计」
 /// 字样、没有检测进度 UI。检测由 AppState.autoCheckCurrentSource 跑
-/// （JAR 蜘蛛站不主动探测，见那里的注释——原来点「源审计」闪退的根因）。
+/// （JAR 蜘蛛站不主动探测，见那里的注释——原来点「源审计」闪退的根因），
+/// 两小时内重复选源不重新检测（用最近一次的结果）；每个源行上的小刷新
+/// 按钮（「刷新站点状态」）点一下立即重新检测，不受两小时节流限制。
 ///
 /// 本分组顶部仍保留任务 9 的本地操作按钮（本地配置目录 / 本地 PY /
 /// 本地包 / 订阅历史 / 合并导出），源行行尾保留刷新、重命名、删除
@@ -86,7 +88,6 @@ Widget subscriptionSection(BuildContext context, AppState app) {
           ),
         const SizedBox(height: 4),
         SourceSiteAccordion(
-          showHeader: false,
           detailedSourceRows: true,
           siteListBuilder: (context, sites) =>
               _SiteList(sites: sites, app: app),

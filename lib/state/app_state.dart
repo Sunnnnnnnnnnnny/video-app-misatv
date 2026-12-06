@@ -132,7 +132,11 @@ class AppState extends ChangeNotifier {
     required this.sourceService,
     required this.searchService,
     required this.driveTokens,
-  });
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  /// 供单测控制时间的时钟（默认系统时间）；自动检测的两小时节流用它计时。
+  final DateTime Function() _clock;
 
   final LocalStore store;
   final AppHttp http;
@@ -881,33 +885,65 @@ class AppState extends ChangeNotifier {
   /// 果，没探过的不挂标签；浏览该站时仍会正常探测（单站、用户主动）。
   /// CMS / JS / PY / Kazumi 站照常探测。
   ///
-  /// 每个源每会话最多自动检测一次（订阅刷新后清掉标记，下次选源再检测）；
+  /// 每个源两小时内最多自动检测一次（用户 2026-12-06 22:56：两小时内
+  /// 再次选中已检测过的源不重新检测，直接用最近一次的结果；订阅刷新后
+  /// 清掉该源的记录，下次选源重新检测；删除订阅时一并清掉）。手动刷新
+  /// （设置手风琴源行上的刷新按钮，[recheckCurrentSource]）不受节流限制。
   /// 检测进行中又选了别的源时，记下最新的待检测快照，当前这轮跑完再跑它
-  /// （单飞，不叠加并发）。「已检测」标记在该源的快照真正跑完后才打：
-  /// 排队中的快照若被更新的快照顶掉，该源不算检测过，下次选它时重新检测。
-  bool _autoChecking = false;
-  ({String profileId, List<SourceBean> sites})? _pendingAutoCheck;
-  final Set<String> _autoCheckedProfileIds = {};
+  /// （单飞，不叠加并发）。「已检测」时间在该源的快照真正跑完后才记：
+  /// 排队中的快照若被更新的快照顶掉，该源不算检测过，下次选它时重新检测；
+  /// 跑排队快照前再核一次节流（期间可能已被手动刷新过），已在两小时内
+  /// 检测过就直接跳过。
+  static const _autoCheckThrottle = Duration(hours: 2);
 
-  Future<void> autoCheckCurrentSource() async {
+  bool _autoChecking = false;
+  ({String profileId, List<SourceBean> sites, bool force})? _pendingAutoCheck;
+  final Map<String, DateTime> _lastAutoCheckAt = {};
+
+  /// 上次检测完成的时间（供单测断言节流用）。
+  @visibleForTesting
+  DateTime? lastAutoCheckAt(String profileId) => _lastAutoCheckAt[profileId];
+
+  bool _autoCheckThrottled(String profileId) {
+    final last = _lastAutoCheckAt[profileId];
+    if (last == null) return false;
+    return _clock().difference(last) < _autoCheckThrottle;
+  }
+
+  /// 选源后触发的自动检测（受两小时节流限制）。
+  Future<void> autoCheckCurrentSource() => _runAutoCheck(force: false);
+
+  /// 手动刷新当前源的站点状态（设置手风琴源行上的刷新按钮）：立即重新
+  /// 检测该源全部站点，不受两小时节流限制；检测完更新标签。
+  Future<void> recheckCurrentSource() => _runAutoCheck(force: true);
+
+  Future<void> _runAutoCheck({required bool force}) async {
     final profileId = activeProfileId;
     if (profileId == null) return;
-    if (_autoCheckedProfileIds.contains(profileId)) return;
+    if (!force && _autoCheckThrottled(profileId)) return;
     final sites = usableSites.where((s) => !s.isJarSpider).toList();
     if (sites.isEmpty) {
-      _autoCheckedProfileIds.add(profileId);
+      _lastAutoCheckAt[profileId] = _clock();
       return;
     }
     if (_autoChecking) {
-      _pendingAutoCheck = (profileId: profileId, sites: sites);
+      _pendingAutoCheck = (
+        profileId: profileId,
+        sites: sites,
+        force: force || _pendingAutoCheck?.force == true,
+      );
       return;
     }
     _autoChecking = true;
     try {
-      var current = (profileId: profileId, sites: sites);
+      var current = (profileId: profileId, sites: sites, force: force);
       while (true) {
-        await _probeSitesConcurrently(current.sites);
-        _autoCheckedProfileIds.add(current.profileId);
+        if (!current.force && _autoCheckThrottled(current.profileId)) {
+          // 排队期间已被手动刷新过：直接跳过，不重复检测。
+        } else {
+          await _probeSitesConcurrently(current.sites);
+          _lastAutoCheckAt[current.profileId] = _clock();
+        }
         if (_pendingAutoCheck == null) break;
         current = _pendingAutoCheck!;
         _pendingAutoCheck = null;
@@ -1701,7 +1737,7 @@ class AppState extends ChangeNotifier {
         '刷新订阅完成 name=${profile.name} ${sw.elapsedMilliseconds}ms',
       );
       // 订阅内容变了：上次自动检测的结果作废，下次选这个源时重新检测。
-      _autoCheckedProfileIds.remove(id);
+      _lastAutoCheckAt.remove(id);
       return outcome;
     } catch (e, s) {
       AppLog.e(
@@ -2390,7 +2426,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeProfile(String id) async {
     profiles = profiles.where((p) => p.id != id).toList();
-    _autoCheckedProfileIds.remove(id);
+    _lastAutoCheckAt.remove(id);
     if (activeProfileId == id) {
       final vod = vodProfiles;
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
@@ -2927,12 +2963,6 @@ class AppState extends ChangeNotifier {
               return jsonEncode({
                 'items': items.map((e) => e.toJson()).toList(),
               });
-            case 'live':
-              final text = await sourceService.liveContent(
-                site,
-                (args['url'] ?? '').toString(),
-              );
-              return text;
             case 'play':
               final config = this.config;
               if (config == null) {

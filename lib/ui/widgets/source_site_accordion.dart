@@ -3,42 +3,60 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
-import '../../core/theme/apple_tokens.dart';
 import '../../models/site_config.dart';
-import '../../models/source_health.dart';
 import '../../state/app_state.dart';
 import 'accordion_row.dart';
-import 'repo_picker.dart';
 
-/// 源 / 站点两级联级手风琴选择器（v3.0.5，用户 2026-12-06 22:18–22:19 重新设计）：
-/// 源行展开后下面就是它的站点；设置页与搜索页共用同一个组件。
+/// 切换订阅并兜底错误：懒加载子仓可能拉取失败，不能把异常抛给回调。
 ///
-/// - 搜索页（默认，[showHeader] 为 true）：顶部有一行当前选择（源名 · 站点名），
-///   点开展开源列表；站点行是简洁的选择行（名字 + 标签 + 对勾）。
-/// - 设置页（[showHeader] 为 false）：不带顶部选择行（外层 _Section 本身就是
-///   分组），源列表直接展示；站点列表由调用方提供（管理列表 _SiteList），
-///   源行右侧可带管理按钮（刷新 / 重命名 / 删除）。
+/// 原来在 `repo_picker.dart`（v3.0.5 删掉该文件：两个仓库选择弹层
+/// `showRepoPicker` / `showImmersiveRepoPicker` 都已无调用方，沉浸版
+/// 随 TV 版在 v2.0.0 已删）；只剩这个函数还在被手风琴用，移到这里。
+Future<void> activateProfileWithFeedback(
+  BuildContext context,
+  String id,
+) async {
+  final app = AppScope.of(context);
+  try {
+    await app.activateProfile(id);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('切换失败：$e')));
+    }
+  }
+}
+
+/// 源 / 站点两级联级手风琴选择器（v3.0.5，用户 2026-12-06 22:18–22:19
+/// 重新设计；2026-12-06 22:42 用户纠正「只是不要选择」：只在设置页用，
+/// 搜索页（片库）里不要选择器，片库的浏览（海报墙 / 自动跳转 / 首页加载）
+/// 与搜索都不动）。
+///
+/// 设置页「订阅与站点」分组里用：源列表直接展示（外层 _Section 本身就是
+/// 分组，不带顶部选择行）；源行展开后下面就是它的站点（管理列表 _SiteList，
+/// 由调用方通过 [siteListBuilder] 提供），源行右侧可带管理按钮
+/// （刷新 / 重命名 / 删除），多仓行右侧可带刷新 / 删除。
 ///
 /// 选源即触发后台自动检测：选中某个源后，后台探该源全部可用站点（JAR 站
 /// 除外，见 [AppState.autoCheckCurrentSource]），结果逐条写共享健康度，
 /// 站点行上的标签陆续出现。用户只看到「选中源 → 加载 → 站点带标签」，
 /// 没有「审计」字样、没有检测进度 UI。
+///
+/// 两小时节流（用户 2026-12-06 22:56）：两小时内再次选中已检测过的源
+/// 不重新检测，直接用最近一次的结果；每个源行上另有一个小刷新按钮
+/// （「刷新站点状态」，不抢眼，检测时变小转圈），点它立即重新检测该源
+/// 全部站点，不受节流限制。
 class SourceSiteAccordion extends StatefulWidget {
   const SourceSiteAccordion({
     super.key,
-    this.showHeader = true,
-    this.siteListBuilder,
+    required this.siteListBuilder,
     this.sourceTrailingBuilder,
     this.groupTrailingBuilder,
     this.detailedSourceRows = false,
   });
 
-  /// 为 true 时顶部显示当前选择行（搜索页）；为 false 时源列表直接展示（设置页）。
-  final bool showHeader;
-
-  /// 展开源后渲染站点列表的回调（设置页传管理列表 _SiteList）。不传时用内置
-  /// 的简洁选择列表（搜索页）。
-  final Widget Function(BuildContext context, List<SourceBean> sites)?
+  /// 展开源后渲染站点列表的回调（设置页传管理列表 _SiteList）。
+  final Widget Function(BuildContext context, List<SourceBean> sites)
   siteListBuilder;
 
   /// 源行右侧的管理按钮（设置页传刷新 / 重命名 / 删除）。不传时不显示。
@@ -57,10 +75,10 @@ class SourceSiteAccordion extends StatefulWidget {
 }
 
 class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
-  bool _open = false;
   String? _expandedProfileId;
   String? _expandedGroupId;
   String? _busyProfileId;
+  String? _checkingProfileId;
   bool _groupInitDone = false;
 
   @override
@@ -81,37 +99,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
       final depotId = app.activeProfile?.depotId;
       if (depotId != null) _expandedGroupId = depotId;
     }
-    if (!widget.showHeader) return _sourceList(app);
-    return _header(app);
-  }
-
-  Widget _header(AppState app) {
-    final profile = app.activeProfile;
-    final site = app.activeSite;
-    final allSites = app.searchAllSites;
-    final healthyCount = app.healthyLibrarySites.length;
-    return AccordionRow(
-      icon: Icons.subscriptions_rounded,
-      title: allSites
-          ? '全部源 · 全部站点'
-          : '${profile?.name ?? '未选择'} · ${site?.displayName ?? '未选择站点'}',
-      subtitleLines: [
-        if (allSites)
-          '已开启搜索全部站，源 / 站点选择器暂时不可用'
-        else
-          '源：${profile?.name ?? '未选择'} / 站点：${site?.displayName ?? '未选择'} · '
-              '$healthyCount / ${app.usableSites.length} 个健康',
-      ],
-      expanded: _open && !allSites,
-      enabled: !allSites,
-      onTap: _toggleOpen,
-      body: _sourceList(app),
-    );
-  }
-
-  void _toggleOpen() {
-    if (AppScope.of(context).searchAllSites) return;
-    setState(() => _open = !_open);
+    return _sourceList(app);
   }
 
   Widget _sourceList(AppState app) {
@@ -171,20 +159,39 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
       titleColor: active ? theme.colorScheme.primary : null,
       subtitleLines: _sourceSubtitleLines(profile),
       subtitleSize: 10,
-      trailing: _busyProfileId == profile.id || trailingBuilder != null
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_busyProfileId == profile.id)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                if (trailingBuilder != null) trailingBuilder(context, profile),
-              ],
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 手动刷新站点状态（用户 2026-12-06 22:56）：立即重新检测该源
+          // 全部站点，不受两小时节流限制。图标比管理按钮更小、更淡，
+          // 不抢眼；检测时变成小转圈。不要「审计」字样。
+          if (_checkingProfileId == profile.id)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : null,
+          else
+            IconButton(
+              tooltip: '刷新站点状态',
+              onPressed: _busyProfileId == profile.id
+                  ? null
+                  : () => _refreshSource(profile),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            ),
+          if (_busyProfileId == profile.id)
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          if (trailingBuilder != null) trailingBuilder(context, profile),
+        ],
+      ),
       expanded: expanded,
       onTap: () => _selectSource(profile),
       body: expanded ? _siteListBody(app) : null,
@@ -239,14 +246,34 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
 
   Widget _siteListBody(AppState app) {
     final sites = app.config?.sites ?? const <SourceBean>[];
-    final builder = widget.siteListBuilder;
-    if (builder != null) return builder(context, sites);
-    return _SearchSiteList(sites: sites, onSelect: _selectSite);
+    return widget.siteListBuilder(context, sites);
+  }
+
+  /// 源行上的刷新按钮：立即重新检测该源全部站点的状态，不受两小时节流限制。
+  ///
+  /// 不是当前源时先激活它（懒加载源先拉取，失败弹提示、不检测），再检测；
+  /// 已是当前源时直接检测。检测时按钮变成小转圈，检测完标签更新。
+  Future<void> _refreshSource(ConfigProfile profile) async {
+    final app = AppScope.of(context);
+    if (app.activeProfileId != profile.id) {
+      setState(() => _busyProfileId = profile.id);
+      await activateProfileWithFeedback(context, profile.id);
+      if (!mounted) return;
+      final ok = app.activeProfileId == profile.id;
+      setState(() {
+        _busyProfileId = null;
+        if (ok) _expandedProfileId = profile.id;
+      });
+      if (!ok) return;
+    }
+    setState(() => _checkingProfileId = profile.id);
+    await app.recheckCurrentSource();
+    if (mounted) setState(() => _checkingProfileId = null);
   }
 
   /// 选源：激活（懒加载源先拉取）→ 展开站点列表 → 后台自动检测该源全部站点。
   ///
-  /// 已是当前源时只展开 / 收起；后台检测由会话标记去重，重复点也不会多跑。
+  /// 已是当前源时只展开 / 收起；后台检测受两小时节流限制，重复点也不会多跑。
   Future<void> _selectSource(ConfigProfile profile) async {
     final app = AppScope.of(context);
     if (app.activeProfileId == profile.id) {
@@ -267,197 +294,5 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
       if (ok) _expandedProfileId = profile.id;
     });
     if (ok) unawaited(app.autoCheckCurrentSource());
-  }
-
-  Future<void> _selectSite(SourceBean site) async {
-    final app = AppScope.of(context);
-    await app.setActiveSite(site.key);
-    if (!mounted) return;
-    if (widget.showHeader) setState(() => _open = false);
-  }
-}
-
-/// 搜索页的简洁站点选择列表：名字 + 标签 + 对勾；挂载后自动滚到已选站点。
-class _SearchSiteList extends StatefulWidget {
-  const _SearchSiteList({required this.sites, required this.onSelect});
-
-  final List<SourceBean> sites;
-  final ValueChanged<SourceBean> onSelect;
-
-  @override
-  State<_SearchSiteList> createState() => _SearchSiteListState();
-}
-
-class _SearchSiteListState extends State<_SearchSiteList> {
-  final _controller = ScrollController();
-  final _selectedKey = GlobalKey();
-  final _firstKey = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// 两段滚到已选站点：先按首行高度估算偏移（远处的行此时还没建出来），
-  /// 再在下一帧用 ensureVisible 精确对齐。
-  void _scrollToSelected() {
-    if (!mounted || !_controller.hasClients) return;
-    final app = AppScope.of(context);
-    final index = widget.sites.indexWhere((s) => s.key == app.activeSite?.key);
-    if (index <= 0) return;
-    final firstBox = _firstKey.currentContext?.findRenderObject() as RenderBox?;
-    final rowHeight = firstBox?.size.height ?? 0.0;
-    if (rowHeight <= 0) return;
-    final position = _controller.position;
-    final target =
-        (index * rowHeight + rowHeight / 2 - position.viewportDimension / 2)
-            .clamp(0.0, position.maxScrollExtent);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpTo(target);
-    } else {
-      _controller.animateTo(
-        target,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final ctx = _selectedKey.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        alignment: 0.5,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final sites = widget.sites;
-    if (sites.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('这个源下还没有站点'),
-      );
-    }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 360),
-      child: ListView.builder(
-        controller: _controller,
-        shrinkWrap: true,
-        itemCount: sites.length,
-        itemBuilder: (context, index) {
-          final site = sites[index];
-          final active = app.activeSite?.key == site.key;
-          final tags = app.siteHealthTags(site);
-          return InkWell(
-            key: index == 0 ? _firstKey : (active ? _selectedKey : null),
-            borderRadius: BorderRadius.circular(8),
-            focusColor: AppleTokens.focusHighlight(brightness),
-            onTap: () => widget.onSelect(site),
-            child: Container(
-              decoration: active
-                  ? BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    )
-                  : null,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          site.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: active
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: active ? theme.colorScheme.primary : null,
-                          ),
-                        ),
-                        if (tags.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Wrap(
-                              spacing: 4,
-                              children: [
-                                for (final tag in tags) _SiteTagChip(tag: tag),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (active) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.check,
-                      size: 16,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// 站点健康标签小芯片（和设置页管理列表里的 _HealthTagChip 同款式）。
-class _SiteTagChip extends StatelessWidget {
-  const _SiteTagChip({required this.tag});
-
-  final SiteHealthTag tag;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
-    final color = switch (tag) {
-      SiteHealthTag.healthy => const Color(0xFF4CAF50),
-      SiteHealthTag.abnormal => theme.colorScheme.error,
-      SiteHealthTag.cooling =>
-        brightness == Brightness.dark
-            ? const Color(0xFFFFB340)
-            : const Color(0xFFA85400),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        tag.label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
   }
 }

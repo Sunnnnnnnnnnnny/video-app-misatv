@@ -454,8 +454,7 @@ const String spiderJsBootstrap = r'''
     category: ['categoryContent', 'category'],
     detail: ['detailContent', 'detail'],
     search: ['searchContent', 'search'],
-    play: ['playerContent', 'play'],
-    live: ['liveContent', 'live']
+    play: ['playerContent', 'play']
   };
 
   function __looksLikeSpider(o) {

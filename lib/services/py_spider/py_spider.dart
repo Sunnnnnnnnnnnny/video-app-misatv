@@ -20,28 +20,6 @@ import '../drive/drive_ext.dart';
 import 'py_runtime.dart';
 
 /// 蜘蛛 `localProxy` 的返回值（状态码 / 类型 / 正文 / 响应头）。
-class SpiderProxyResult {
-  const SpiderProxyResult({
-    required this.status,
-    required this.contentType,
-    required this.body,
-    this.headers = const {},
-  });
-
-  final int status;
-  final String contentType;
-  final String body;
-  final Map<String, String> headers;
-
-  String header(String name) {
-    final key = name.toLowerCase();
-    for (final e in headers.entries) {
-      if (e.key.toLowerCase() == key) return e.value;
-    }
-    return '';
-  }
-}
-
 /// 一次性 / 常驻调用共用的准备结果。
 ///
 /// Android 走 Chaquopy 进程内调用，没有可执行文件，[exe] 为空。
@@ -205,57 +183,6 @@ class PySpiderService {
         host == 'localhost' ||
         host == '::1' ||
         host == '0.0.0.0';
-  }
-
-  /// 调用蜘蛛的 liveContent(url)，返回直播订阅原文。
-  Future<String> live(SourceBean site, String url) async {
-    final text = await _invoke(site, 'liveContent', [url]);
-    _throwIfError(text);
-    return text;
-  }
-
-  /// 调用蜘蛛的 localProxy(param)：直播频道地址多为 `/proxy?do=py&...`，
-  /// 由蜘蛛在点击时返回 302 Location（动态签名 / 授权）。
-  Future<SpiderProxyResult> proxy(
-    SourceBean site,
-    Map<String, String> params,
-  ) async {
-    final text = await _invoke(site, 'proxy', [jsonEncode(params)]);
-    if (text.trim().isEmpty) {
-      throw SourceException('直播蜘蛛没有返回代理结果');
-    }
-    dynamic decoded;
-    try {
-      decoded = jsonDecode(text);
-    } catch (_) {
-      throw SourceException('直播蜘蛛返回的代理结果无法解析');
-    }
-    if (decoded is! List || decoded.isEmpty) {
-      throw SourceException('直播蜘蛛返回的代理结果格式错误');
-    }
-    final status = decoded[0] is num
-        ? (decoded[0] as num).toInt()
-        : int.tryParse('${decoded[0]}') ?? 200;
-    final contentType = decoded.length > 1 ? '${decoded[1]}' : 'text/plain';
-    var body = decoded.length > 2 ? decoded[2] : '';
-    if (body is Map && body['base64'] != null) {
-      try {
-        body = utf8.decode(base64Decode('${body['base64']}'));
-      } catch (_) {
-        body = '';
-      }
-    }
-    final headers = decoded.length > 3 && decoded[3] is Map
-        ? (decoded[3] as Map).map(
-            (k, v) => MapEntry(k.toString(), v.toString()),
-          )
-        : const <String, String>{};
-    return SpiderProxyResult(
-      status: status,
-      contentType: contentType,
-      body: '$body',
-      headers: headers,
-    );
   }
 
   // ---------------------------------------------------------------------------

@@ -110,21 +110,19 @@ void main() {
       });
     });
 
-    test('直播详情指标独立保存，未知项过滤，旧配置用默认值', () {
+    test('详情指标未知项过滤，旧配置用默认值', () {
       final settings = PlayerSettings.fromJson({
         'overlayMetrics': ['title', 'episode', 'bogus'],
-        'liveOverlayMetrics': ['title', 'group', 'epg', 'bogus'],
         'overlayFontSize': 16,
       });
       expect(settings.overlayMetrics, ['title', 'episode']);
-      expect(settings.liveOverlayMetrics, ['title', 'group', 'epg']);
       expect(settings.overlayFontSize, 16);
 
       final back = PlayerSettings.fromJson(settings.toJson());
-      expect(back.liveOverlayMetrics, settings.liveOverlayMetrics);
+      expect(back.overlayMetrics, settings.overlayMetrics);
       expect(
-        PlayerSettings.fromJson({}).liveOverlayMetrics,
-        kDefaultLivePlayerOverlayMetrics,
+        PlayerSettings.fromJson({}).overlayMetrics,
+        kDefaultPlayerOverlayMetrics,
       );
     });
   });
