@@ -397,6 +397,7 @@ class ConfigProfile {
     this.depotId = '',
     this.depotName = '',
     this.depotOrder = 0,
+    this.loadError = '',
   });
 
   final String id;
@@ -441,6 +442,46 @@ class ConfigProfile {
   /// 多仓子仓尚未拉取正文：只保存元数据，切换时才加载，避免合并全部站点。
   bool get isLazy => isDepotChild && rawJson.trim().isEmpty;
 
+  /// 多仓子仓后台加载失败时的原因（空 = 无失败）：订阅列表里显示
+  /// 「加载失败，点按重试」，点按即切换激活重试；成功加载后清掉。
+  final String loadError;
+
+  ConfigProfile copyWith({
+    String? id,
+    String? name,
+    String? url,
+    String? baseUrl,
+    String? rawJson,
+    DateTime? importedAt,
+    ImportReport? report,
+    int? siteCount,
+    DateTime? lastRefreshAt,
+    List<String>? deletedSiteKeys,
+    List<String>? addedSiteKeys,
+    String? depotId,
+    String? depotName,
+    int? depotOrder,
+    String? loadError,
+  }) {
+    return ConfigProfile(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      url: url ?? this.url,
+      baseUrl: baseUrl ?? this.baseUrl,
+      rawJson: rawJson ?? this.rawJson,
+      importedAt: importedAt ?? this.importedAt,
+      report: report ?? this.report,
+      siteCount: siteCount ?? this.siteCount,
+      lastRefreshAt: lastRefreshAt ?? this.lastRefreshAt,
+      deletedSiteKeys: deletedSiteKeys ?? this.deletedSiteKeys,
+      addedSiteKeys: addedSiteKeys ?? this.addedSiteKeys,
+      depotId: depotId ?? this.depotId,
+      depotName: depotName ?? this.depotName,
+      depotOrder: depotOrder ?? this.depotOrder,
+      loadError: loadError ?? this.loadError,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -457,6 +498,7 @@ class ConfigProfile {
     if (depotId.isNotEmpty) 'depotId': depotId,
     if (depotName.isNotEmpty) 'depotName': depotName,
     if (depotOrder != 0) 'depotOrder': depotOrder,
+    if (loadError.isNotEmpty) 'loadError': loadError,
   };
 
   factory ConfigProfile.fromJson(Map<String, dynamic> j) => ConfigProfile(
@@ -481,6 +523,7 @@ class ConfigProfile {
     depotId: (j['depotId'] ?? '').toString(),
     depotName: (j['depotName'] ?? '').toString(),
     depotOrder: (j['depotOrder'] as num?)?.toInt() ?? 0,
+    loadError: (j['loadError'] ?? '').toString(),
   );
 }
 

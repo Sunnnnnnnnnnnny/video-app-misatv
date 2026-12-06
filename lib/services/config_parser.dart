@@ -416,6 +416,26 @@ class ConfigParser {
       );
     }
 
+    // 非点播站过滤（v3.0.0）：只保留剧集/电影/综艺点播；直播/音乐/网盘/
+    // 推送/应用市场等非点播站直接跳过，不进站点列表、不进搜索。
+    // 只按 api 与名称判定，绝不因 searchable==1 而误删点播站；
+    // 通用蜘蛛（drpy/js/py/CMS/App 点播）一律保留。
+    if (isNonVodSite(api: api, name: safeString(o, 'name', key))) {
+      return SiteParseResult(
+        bean: null,
+        report: SiteReportItem(
+          index: index,
+          key: key,
+          name: safeString(o, 'name', key),
+          type: type,
+          api: api,
+          status: 'SKIP',
+          reason: 'NON_VOD',
+          message: '跳过：非点播站（直播/音乐/网盘/推送/应用市场）',
+        ),
+      );
+    }
+
     if (type == 2) {
       return SiteParseResult(
         bean: null,
@@ -500,6 +520,45 @@ class ConfigParser {
         message: message,
       ),
     );
+  }
+
+  /// 非点播站判定：api 命中已知非点播蜘蛛，或名称含直播/音乐/网盘等关键词。
+  ///
+  /// 保守策略：只认明确的非点播 api 片段与名称关键词；drpy/js/py 通用蜘蛛、
+  /// CMS 采集、App 点播蜘蛛、磁力站一律保留。名称关键词不含「电视」
+  /// （「电视┃点播」是点播站）、不含「短剧/短视频」（短剧是剧集）。
+  static bool isNonVodSite({required String api, required String name}) {
+    final a = api.toLowerCase();
+    // py_xxx：只认明确的直播/央视/体育（py_文才影视等点播站保留）。
+    if (a.startsWith('py_')) {
+      final stem = a.substring(3);
+      if (stem.startsWith('cctv') || stem == 'qie') return true;
+    }
+    // api 片段命中（覆盖 csp_Xxx 与 csp_XxxGuard 变体、js 路径）。
+    const apiNeedles = [
+      'alllive', 'justlive', 'livelm', 'kslive', 'live', 'douyu',
+      'music', 'kugou', 'buguyy', 'chuxin', 'aitingmusic',
+      'yueting', 'tingbook', 'tingyou',
+      'duopan', 'pansearch', 'mipanso', 'pansou', 'pansso', 'upyun',
+      'dovx', 'zhaozy', 'kkss', 'uuss', 'soai', 'fishps', 'seedhub',
+      'ypanso', 'bpan', 'alist', 'webdav', 'mydrive', 'fishdrive',
+      'panwebshare', 'panconfig', 'mypan', 'local',
+      'push', 'market', 'fishconfig', 'firstaid', 'wallpaper',
+      'kanqiu', 'sir88', 'qiutongty', 'guazity', 'c919ty', 'cctv',
+      'sport',
+    ];
+    for (final needle in apiNeedles) {
+      if (a.contains(needle)) return true;
+    }
+    // 名称关键词。
+    const nameKeywords = [
+      '直播', '音乐', '网盘', '云盘', '推送', '商店', '电台',
+      '有声', '听书', '小说', '壁纸', '教学', '体育', '看球',
+    ];
+    for (final keyword in nameKeywords) {
+      if (name.contains(keyword)) return true;
+    }
+    return false;
   }
 
   /// 根部 `headers`：兼容 `[{host, header}]` 与单个 `{host, header}` 两种写法。

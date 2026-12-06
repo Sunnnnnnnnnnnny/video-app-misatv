@@ -350,12 +350,6 @@ class AppState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   int accentIndex = 0;
 
-  /// 底部导航栏尺寸：0 紧凑 / 1 标准 / 2 较大 / 3 超大。
-  int navBarSize = 1;
-
-  /// 底部导航栏是否自动隐藏（只在鼠标靠近窗口底部时滑出）。
-  bool navBarAutoHide = false;
-
   /// 首页每行封面数：0 = 自动（按窗口宽度），4-8 = 固定列数。
   int homeColumns = 0;
 
@@ -450,6 +444,7 @@ class AppState extends ChangeNotifier {
   bool jarReady = false;
 
   static const accentPalette = <Color>[
+    Color(0xFF007AFF), // 苹果蓝（v3.0.0 默认强调色）
     Color(0xFF8FBF8F), // 抹茶绿（Kazumi 风格）
     Color(0xFF7EA6E0), // 雾蓝
     Color(0xFFE0A27E), // 暖橙
@@ -593,6 +588,81 @@ class AppState extends ChangeNotifier {
       );
       return SourceHealth.failure(site, failure.message);
     }
+  }
+
+  /// 片库自动跳转的会话级探测缓存：site.key -> 最近一次主页探测结果。
+  ///
+  /// 只在会话内存里，不落盘；片库打开时当前站点无内容才用它决定跳去哪，
+  /// 绝不在启动时全量探测。
+  final Map<String, SourceHealth> _homeProbeCache = {};
+
+  SourceHealth? homeProbeOf(String key) => _homeProbeCache[key];
+
+  void cacheHomeProbe(SourceHealth health) {
+    _homeProbeCache[health.key] = health;
+  }
+
+  /// 从 [afterKey] 之后按 usableSites 顺序串行探测，直到找到有内容的站点。
+  ///
+  /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
+  /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
+  /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
+  /// 返回找到的站点，未找到返回 null。
+  /// 串行探测的候选选择（纯函数，便于单测）：在 [keys] 中从 [afterKey]
+  /// 之后找下一个要检查的站点 —— 已缓存且有内容的直接返回；
+  /// 否则返回第一个未缓存的（调用方去探测）；已缓存无内容的跳过；
+  /// 都没有返回 null。调用方按返回的 key 逐个处理，探测失败就把
+  /// 该 key 记为已缓存无内容、再调一次选下一个。
+  static String? nextContentfulCandidate({
+    required List<String> keys,
+    required Map<String, bool> cachedOk,
+    required String afterKey,
+  }) {
+    final start = keys.indexOf(afterKey);
+    for (var i = start + 1; i < keys.length; i++) {
+      final key = keys[i];
+      final ok = cachedOk[key];
+      if (ok == true) return key;
+      if (ok == null) return key;
+    }
+    return null;
+  }
+
+  /// 从 [afterKey] 之后按 usableSites 顺序串行探测，直到找到有内容的站点。
+  ///
+  /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
+  /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
+  /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
+  /// 返回找到的站点，未找到返回 null。
+  Future<SourceBean?> findNextContentfulSite({required String afterKey}) async {
+    final sites = usableSites;
+    final byKey = {for (final s in sites) s.key: s};
+    final keys = sites.map((s) => s.key).toList();
+    var lastKey = afterKey;
+    var attempts = 0;
+    final stopwatch = Stopwatch()..start();
+    while (attempts < 10 &&
+        stopwatch.elapsed <= const Duration(seconds: 45)) {
+      final cachedOk = {
+        for (final e in _homeProbeCache.entries) e.key: e.value.ok,
+      };
+      final key = nextContentfulCandidate(
+        keys: keys,
+        cachedOk: cachedOk,
+        afterKey: lastKey,
+      );
+      if (key == null) return null;
+      final site = byKey[key]!;
+      final cached = _homeProbeCache[key];
+      // 候选只会在「已缓存且有内容」时返回已缓存的 key。
+      if (cached != null) return site;
+      attempts++;
+      final health = await probeSite(site);
+      _homeProbeCache[key] = health;
+      if (health.ok) return site;
+      lastKey = key;
+    }
+    return null;
   }
 
   /// 该源依赖的运行时是否已安装；与源无关时返回 null。
@@ -774,8 +844,6 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     accentIndex = store.accentIndex.clamp(0, accentPalette.length - 1);
-    navBarSize = store.navBarSize.clamp(0, 3);
-    navBarAutoHide = store.navBarAutoHide;
     homeColumns = store.homeColumns <= 0 ? 0 : store.homeColumns.clamp(4, 8);
     homeBrowseMode = store.homeBrowseMode == 1 ? 1 : 0;
     showMovieQuotes = store.showMovieQuotes;
@@ -1951,9 +2019,24 @@ class AppState extends ChangeNotifier {
       AppLog.i('import', '多仓子仓后台加载完成 name=${before.name}');
     } catch (e, s) {
       // 失败保留 isLazy：下次切换 / 刷新会重试，不影响已保存的其他子仓。
+      // 同时把原因写进档案，订阅列表显示「加载失败，点按重试」。
       AppLog.w('import', '多仓子仓后台加载失败 name=${before.name}', e, s);
+      await _setProfileLoadError(id, '$e');
       notifyListeners();
     }
+  }
+
+  /// 记下多仓子仓的后台加载失败（持久化到档案，供订阅列表显示）。
+  ///
+  /// 成功加载会重建档案（loadError 默认为空），失败原因随之清掉。
+  Future<void> _setProfileLoadError(String id, String message) async {
+    final profile = _profileById(id);
+    if (profile == null || profile.loadError == message) return;
+    profiles = [
+      for (final p in profiles)
+        if (p.id == id) p.copyWith(loadError: message) else p,
+    ];
+    await _persistProfiles();
   }
 
   String _resolveDepotChildUrl(String raw, String baseUrl) {
@@ -2872,8 +2955,6 @@ class AppState extends ChangeNotifier {
       _ => 'system',
     },
     'accentIndex': accentIndex,
-    'navBarSize': navBarSize,
-    'navBarAutoHide': navBarAutoHide,
     'homeColumns': homeColumns,
     'homeBrowseMode': homeBrowseMode,
     'showMovieQuotes': showMovieQuotes,
@@ -3004,11 +3085,6 @@ class AppState extends ChangeNotifier {
       0,
       accentPalette.length - 1,
     );
-    navBarSize = ((data['navBarSize'] as num?)?.toInt() ?? navBarSize).clamp(
-      0,
-      3,
-    );
-    navBarAutoHide = data['navBarAutoHide'] as bool? ?? navBarAutoHide;
     homeColumns = (data['homeColumns'] as num?)?.toInt() ?? homeColumns;
     homeColumns = homeColumns <= 0 ? 0 : homeColumns.clamp(4, 8);
     homeBrowseMode =
@@ -3057,8 +3133,6 @@ class AppState extends ChangeNotifier {
       _ => 'system',
     });
     await store.setAccentIndex(accentIndex);
-    await store.setNavBarSize(navBarSize);
-    await store.setNavBarAutoHide(navBarAutoHide);
     await store.setHomeColumns(homeColumns);
     await store.setHomeBrowseMode(homeBrowseMode);
     await store.setShowMovieQuotes(showMovieQuotes);
@@ -3088,23 +3162,6 @@ class AppState extends ChangeNotifier {
   Future<void> setAccentIndex(int index) async {
     accentIndex = index.clamp(0, accentPalette.length - 1);
     await store.setAccentIndex(accentIndex);
-    notifyListeners();
-  }
-
-  /// 调整底部导航栏尺寸（0 紧凑 / 1 标准 / 2 较大 / 3 超大）。
-  Future<void> setNavBarSize(int value) async {
-    final next = value.clamp(0, 3);
-    if (next == navBarSize) return;
-    navBarSize = next;
-    await store.setNavBarSize(next);
-    notifyListeners();
-  }
-
-  /// 常驻 / 自动隐藏底部导航栏。
-  Future<void> setNavBarAutoHide(bool value) async {
-    if (value == navBarAutoHide) return;
-    navBarAutoHide = value;
-    await store.setNavBarAutoHide(value);
     notifyListeners();
   }
 
