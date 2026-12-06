@@ -173,11 +173,21 @@ void main() {
     );
   });
 
+  /// 任务 14：站点列表头部不再有一键体检按钮（批量体检由统一的源审计
+  /// 分组覆盖，弹窗已删）；删除失败源与多选入口保留。
+  testWidgets('站点列表头部无「一键体检」按钮', (tester) async {
+    final app = await appWithSites();
+    await pumpSection(tester, app);
+
+    expect(find.text('一键体检'), findsNothing);
+    expect(find.text('多选'), findsOneWidget);
+  });
+
   testWidgets('列表头与行左对齐', (tester) async {
     final app = await appWithSites();
     await pumpSection(tester, app);
 
-    final hintDx = tester.getTopLeft(find.text('按主页真实返回判定可用性（并发 4）')).dx;
+    final hintDx = tester.getTopLeft(find.text('站点状态为最近一次审计 / 诊断的结果')).dx;
     // 站点行首字方块里的字（站一的「站」）左边缘应与提示文字一致。
     final tileDx = tester.getTopLeft(find.text('站').first).dx;
     expect((hintDx - tileDx).abs(), lessThan(1.0));

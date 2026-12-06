@@ -929,9 +929,28 @@ class AppState extends ChangeNotifier {
       ..writeln(DateTime.now().toIso8601String())
       ..writeln('共 ${auditResults.length} 个源');
     for (final health in auditResults) {
+      // 报告里带上标签（任务 14/17）：按 key 在当前配置里找站，用统一
+      // 辅助 siteHealthTags 算；源已被删、找不到站时按本次探测结果回退
+      // （ok → 健康，否则异常），不挂冷却中。
+      SourceBean? site;
+      final sites = config?.sites;
+      if (sites != null) {
+        for (final s in sites) {
+          if (s.key == health.key) {
+            site = s;
+            break;
+          }
+        }
+      }
+      final tags = site == null
+          ? {health.ok ? SiteHealthTag.healthy : SiteHealthTag.abnormal}
+          : siteHealthTags(site);
+      final tagText = tags.isEmpty
+          ? ''
+          : ' · 标签：${tags.map((t) => t.label).join(' / ')}';
       buffer.writeln(
         '${health.ok ? 'OK' : 'FAIL'}\t${health.name}\t${health.statusLabel}\t'
-        '${health.elapsedMs}ms\t${health.message}',
+        '${health.elapsedMs}ms\t${health.message}$tagText',
       );
     }
     return buffer.toString();

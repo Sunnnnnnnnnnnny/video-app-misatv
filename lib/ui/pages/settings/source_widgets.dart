@@ -22,9 +22,9 @@ class _SiteListState extends State<_SiteList> {
     super.dispose();
   }
 
-  /// 异常站个数（共享健康度：最新探测结果 + 熔断器记录；任务 14 前这里
-  /// 曾用体检弹窗回填的私有 _health 表，已删——probeSite 本来就写共享
-  /// 健康度，弹窗结果与它同一份，不再另存）。
+  /// 异常站个数（共享健康度：最新探测结果 + 熔断器记录；曾用体检弹窗
+  /// 回填的私有 _health 表已删——probeSite 本来就写共享健康度，
+  /// 弹窗结果与它同一份，不再另存；体检弹窗本身在任务 14 里删掉）。
   int get _failedCount => widget.sites
       .where(
         (s) => widget.app.siteHealthTags(s).contains(SiteHealthTag.abnormal),
@@ -41,7 +41,7 @@ class _SiteListState extends State<_SiteList> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         // 任务 12：列表块统一左对齐——外层 Column 默认是居中对齐，头部
-        // （提示文字 + 一键体检 / 多选）比内容窄时会被居中，和左对齐的
+        // （提示文字 + 删除失败源 / 多选）比内容窄时会被居中，和左对齐的
         // 行不在一条线上；改成 start 后头部与行的左边缘一致。
         children: [
           Padding(
@@ -50,7 +50,7 @@ class _SiteListState extends State<_SiteList> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '按主页真实返回判定可用性（并发 4）',
+                  '站点状态为最近一次审计 / 诊断的结果',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
@@ -58,11 +58,6 @@ class _SiteListState extends State<_SiteList> {
                 Wrap(
                   spacing: 2,
                   children: [
-                    TextButton.icon(
-                      onPressed: () => _checkSites(context, widget.sites),
-                      icon: const Icon(Icons.monitor_heart_outlined, size: 16),
-                      label: const Text('一键体检'),
-                    ),
                     if (_failedCount > 0)
                       TextButton.icon(
                         onPressed: () => _deleteFailed(context),
@@ -285,19 +280,9 @@ class _SiteListState extends State<_SiteList> {
         ),
       );
 
-  Future<void> _checkSites(BuildContext context, List<SourceBean> sites) async {
-    // 弹窗里跑的 probeSite 本来就把结果写进共享健康度（最新探测表 +
-    // 熔断器），行上的标签直接读它；这里不再另存一份结果。
-    await showDialog<Map<String, SourceHealth>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _HealthCheckDialog(sites: sites),
-    );
-  }
-
   /// 站点行上的「诊断」：直接跑一次 probeSite（唯一的探测入口），结果写
-  /// 共享健康度，行上的标签随之更新；不再弹体检弹窗（批量体检由源审计
-  /// 覆盖，弹窗在任务 14 里删）。
+  /// 共享健康度，行上的标签随之更新；批量体检由统一的源审计分组覆盖，
+  /// 不再弹体检弹窗（任务 14 已删 _HealthCheckDialog 与一键体检按钮）。
   Future<void> _diagnoseSite(BuildContext context, SourceBean site) async {
     final health = await widget.app.probeSite(site);
     if (!context.mounted) return;
@@ -1133,157 +1118,6 @@ class _HealthTagChip extends StatelessWidget {
     );
     if (message == null || message!.isEmpty) return chip;
     return Tooltip(message: message!, child: chip);
-  }
-}
-
-/// 逐个源真实调用主页的体检弹窗；并发 4，边出结果边显示。
-class _HealthCheckDialog extends StatefulWidget {
-  const _HealthCheckDialog({required this.sites});
-  final List<SourceBean> sites;
-
-  @override
-  State<_HealthCheckDialog> createState() => _HealthCheckDialogState();
-}
-
-class _HealthCheckDialogState extends State<_HealthCheckDialog> {
-  final Map<String, SourceHealth> _results = {};
-  int _done = 0;
-  bool _running = true;
-  bool _closed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
-  }
-
-  Future<void> _run() async {
-    if (!mounted) return;
-    final app = AppScope.of(context);
-    var next = 0;
-    Future<void> worker() async {
-      while (!_closed && mounted) {
-        final index = next++;
-        if (index >= widget.sites.length) return;
-        final site = widget.sites[index];
-        final health = await app.probeSite(site);
-        if (!mounted) return;
-        setState(() {
-          _results[site.key] = health;
-          _done++;
-        });
-      }
-    }
-
-    final workers = <Future<void>>[];
-    for (var i = 0; i < 4 && i < widget.sites.length; i++) {
-      workers.add(worker());
-    }
-    await Future.wait(workers);
-    if (!mounted) return;
-    setState(() => _running = false);
-  }
-
-  void _close() {
-    _closed = true;
-    Navigator.of(context).pop(_results);
-  }
-
-  String get _title {
-    if (_running) return '源体检 $_done/${widget.sites.length}';
-    final ok = _results.values.where((e) => e.ok).length;
-    final need = _results.values.where((e) => e.needsExt).length;
-    final bad = _results.length - ok - need;
-    return '体检完成：$ok 可用 · $need 需补 ext · $bad 不可用';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AlertDialog(
-      title: Text(_title),
-      content: SizedBox(
-        width: 560,
-        height: 400,
-        child: ListView.builder(
-          itemCount: widget.sites.length,
-          itemBuilder: (context, index) {
-            final site = widget.sites[index];
-            final health = _results[site.key];
-            final (icon, color) = switch (health?.status) {
-              'ok-content' || 'ok-classes' => (
-                Icons.check_circle_rounded,
-                const Color(0xFF4CAF50),
-              ),
-              'needs-ext' => (Icons.info_rounded, const Color(0xFFFFB300)),
-              'empty' => (
-                Icons.remove_circle_outline,
-                theme.colorScheme.onSurface.withValues(alpha: 0.55),
-              ),
-              'error' => (Icons.error_rounded, theme.colorScheme.error),
-              _ => (Icons.more_horiz_rounded, theme.colorScheme.outline),
-            };
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  health == null
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(icon, size: 18, color: color),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          site.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (health != null)
-                          Text(
-                            health.elapsedMs > 0
-                                ? '${health.message} · ${health.elapsedMs}ms'
-                                : health.message,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: health.ok
-                                  ? theme.colorScheme.onSurface.withValues(
-                                      alpha: 0.55,
-                                    )
-                                  : theme.colorScheme.error,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (health != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        health.statusLabel,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: color,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-      actions: [
-        FilledButton(onPressed: _close, child: Text(_running ? '停止并关闭' : '关闭')),
-      ],
-    );
   }
 }
 
