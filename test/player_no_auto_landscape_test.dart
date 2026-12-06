@@ -203,7 +203,11 @@ void main() {
     );
 
     // 手动切方向仍可用：默认是「竖屏全屏」按钮，点一下锁竖屏。
+    // 方向按钮在底部栏一条横向可滚动的操作行里（右对齐），390 宽的测
+    // 试屏上行内项目太多，按钮被滚到可视区外，直接 tap 点不到；先
+    // ensureVisible 把行滚到按钮可见再点。
     expect(find.byTooltip('竖屏全屏'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('竖屏全屏'));
     await tester.tap(find.byTooltip('竖屏全屏'));
     await tester.pump();
     expect(orientationCalls(), isNotEmpty, reason: '点方向按钮应锁方向');
@@ -217,6 +221,7 @@ void main() {
 
     // 再点一切回横屏。
     expect(find.byTooltip('横屏全屏'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('横屏全屏'));
     await tester.tap(find.byTooltip('横屏全屏'));
     await tester.pump();
     expect(

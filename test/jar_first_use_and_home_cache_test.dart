@@ -218,14 +218,27 @@ void main() {
           converted: converted,
           converting: converting,
           // 首页 10 分钟不回来：模拟冷进程下 JAR 加载很慢。10 分钟后
-          // 返回一条内容（不是空结果），这样测试末尾排空定时器时它完成
-          // 后不会触发自动跳转去探另一个站、又挂出新的定时器。
-          homeImpl: (_) => Future<CmsResult>.delayed(
-            const Duration(minutes: 10),
-            () => CmsResult(
-              items: [VodItem(id: 'jar-a-1', name: '影片A1')],
-            ),
-          ),
+          // 返回一条内容（不是空结果）。
+          // 注意：5 分钟加载超时会先触发自动跳转去探 jar-b；jar-b 也必
+          // 须立即返回内容——如果它也挂 10 分钟定时器（到 15 分钟才到
+          // 期），11 分钟的排空结束时它还挂着，dispose 会报 "A Timer
+          // is still pending"。所以非当前站（jar-b）直接返回一条内容，
+          // 自动跳转探站立即完成，不再产生新定时器，11 分钟排空足够。
+          homeImpl: (site) {
+            if (site.key != 'jar-a') {
+              return Future.value(
+                CmsResult(
+                  items: [VodItem(id: 'jar-b-1', name: '影片B1')],
+                ),
+              );
+            }
+            return Future<CmsResult>.delayed(
+              const Duration(minutes: 10),
+              () => CmsResult(
+                items: [VodItem(id: 'jar-a-1', name: '影片A1')],
+              ),
+            );
+          },
         ),
       );
       await app.acceptEula();

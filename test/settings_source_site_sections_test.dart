@@ -111,6 +111,21 @@ String _configJson(List<(String, String)> sites) => jsonEncode({
 ///   底色高亮并自动滚动到可见位置。
 /// - 审计分类按任务 17 的多标签制（健康 / 异常 / 冷却中），已在统一的
 ///   源审计分组里落（任务 14），这里不再重复测。
+/// 刷新/删除后界面重建要等 _purgeUnusedJars() 的 compute 隔离线程跑完
+/// 才 notifyListeners；隔离线程的结果是真异步事件，pumpAndSettle 等不
+/// 到它。交替等：每轮先 runAsync 等 500ms 真时间（让隔离线程跑完），再
+/// pump 一帧，直到条件满足或约 15 秒超时。
+Future<void> _waitForUi(WidgetTester tester, bool Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -299,7 +314,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除'));
-    await tester.pumpAndSettle();
+    // 删除要过 _purgeUnusedJars() 的 compute 隔离线程才 notifyListeners，
+    // pumpAndSettle 等不到它；交替等到「源A」行真的从界面上消失。
+    await _waitForUi(tester, () => find.text('源A').evaluate().isEmpty);
     expect(app.profiles.length, 1);
     expect(find.text('源A'), findsNothing);
     expect(find.text('源B'), findsOneWidget);
@@ -312,20 +329,15 @@ void main() {
 
     expect(app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt, isNull);
     await tester.tap(find.byIcon(Icons.refresh_rounded).first);
-    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程）：隔离线程的
-    // 结果是真异步事件，不产生帧，pumpAndSettle 等不到它——168ms 后断
-    // 言时刷新还在跑。先用 runAsync 在真时间里等到 lastRefreshAt 写回，
-    // 再等 300ms 让「已刷新」snackbar 的后续续体跑完，最后再 pump。
-    await tester.runAsync(() async {
-      final deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt ==
-          null) {
-        if (DateTime.now().isAfter(deadline)) break;
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pumpAndSettle();
+    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程），之后还要过
+    // _purgeUnusedJars() 的第二次解析才 notifyListeners；隔离线程的结
+    // 果是真异步事件，pumpAndSettle 等不到它。交替等：每轮 runAsync 等
+    // 500ms 真时间（让隔离线程跑完）再 pump 一帧，直到「已刷新」snackbar
+    // 真的出现在界面上。
+    await _waitForUi(
+      tester,
+      () => find.textContaining('已刷新「源A」').evaluate().isNotEmpty,
+    );
 
     expect(
       app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt,

@@ -87,6 +87,21 @@ String _configJson(List<(String, String)> sites) => jsonEncode({
 ///   冷却中只从 AppState.siteHealthTags 取；删除失败源也按共享健康度。
 /// displayName 核查：它在 name 为空时回退到 key，永远不为空；截图里
 /// “只有徽章 + key”是因为该站 name 本来就是空的，行结构没挤掉名字。
+/// 刷新/删除后界面重建要等 _purgeUnusedJars() 的 compute 隔离线程跑完
+/// 才 notifyListeners；隔离线程的结果是真异步事件，pumpAndSettle 等不
+/// 到它。交替等：每轮先 runAsync 等 500ms 真时间（让隔离线程跑完），再
+/// pump 一帧，直到条件满足或约 15 秒超时。
+Future<void> _waitForUi(WidgetTester tester, bool Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -241,8 +256,21 @@ void main() {
     await pumpSiteSection(tester, app);
 
     final hintDx = tester.getTopLeft(find.text('站点状态为最近一次审计 / 诊断的结果')).dx;
-    // 站点行首字方块里的字（站一的「站」）左边缘应与提示文字一致。
-    final tileDx = tester.getTopLeft(find.text('站').first).dx;
+    // 量 34×34 首字方块「容器」的左边缘（不是方块里居中字的左边缘：字
+    // 在方块里本身就有约 10px 内边距，量字会把这 10px 算成错位）。
+    // Container 的 width/height 只进 constraints，不留公开字段，
+    // 按 tightFor(34, 34) 的约束认这个方块。
+    final tileBox = find.ancestor(
+      of: find.text('站').first,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.constraints ==
+                const BoxConstraints.tightFor(width: 34, height: 34),
+      ),
+    );
+    expect(tileBox, findsOneWidget);
+    final tileDx = tester.getTopLeft(tileBox).dx;
     expect((hintDx - tileDx).abs(), lessThan(1.0));
   });
 
@@ -282,7 +310,9 @@ void main() {
     await tester.tap(find.text('删除失败源（1）'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
-    await tester.pumpAndSettle();
+    // 删除要过 _purgeUnusedJars() 的 compute 隔离线程才 notifyListeners，
+    // pumpAndSettle 等不到它；交替等到「站二」行真的从界面上消失。
+    await _waitForUi(tester, () => find.text('站二').evaluate().isEmpty);
     expect(find.text('站二'), findsNothing);
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('站三'), findsOneWidget);
@@ -309,20 +339,15 @@ void main() {
 
     // 刷新订阅真的重新拉取并成功。
     await tester.tap(find.widgetWithText(TextButton, '刷新订阅'));
-    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程）：隔离线程的
-    // 结果是真异步事件，不产生帧，pumpAndSettle 等不到它。先用 runAsync
-    // 在真时间里等到 lastRefreshAt 写回，再等 300ms 让「已刷新」snackbar
-    // 的后续续体跑完，最后再 pump。
-    await tester.runAsync(() async {
-      final deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt ==
-          null) {
-        if (DateTime.now().isAfter(deadline)) break;
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pumpAndSettle();
+    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程），之后还要过
+    // _purgeUnusedJars() 的第二次解析才 notifyListeners；隔离线程的结
+    // 果是真异步事件，pumpAndSettle 等不到它。交替等：每轮 runAsync 等
+    // 500ms 真时间（让隔离线程跑完）再 pump 一帧，直到「已刷新」snackbar
+    // 真的出现在界面上。
+    await _waitForUi(
+      tester,
+      () => find.textContaining('已刷新「源A」').evaluate().isNotEmpty,
+    );
     expect(find.textContaining('已刷新「源A」'), findsOneWidget);
   });
 

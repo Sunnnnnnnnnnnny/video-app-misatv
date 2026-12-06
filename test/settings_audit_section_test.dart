@@ -90,6 +90,21 @@ String _configJson(List<(String, String)> sites) => jsonEncode({
 /// - 筛选 chips 按标签筛（全部 / 健康 / 异常 / 冷却中），多标签的站在
 ///   它每个标签的筛选下都出现；复制/导出报告里带上标签。
 /// - 文案里没有「冻结」（已改叫「冷却中」）。
+/// 刷新/删除后界面重建要等 _purgeUnusedJars() 的 compute 隔离线程跑完
+/// 才 notifyListeners；隔离线程的结果是真异步事件，pumpAndSettle 等不
+/// 到它。交替等：每轮先 runAsync 等 500ms 真时间（让隔离线程跑完），再
+/// pump 一帧，直到条件满足或约 15 秒超时。
+Future<void> _waitForUi(WidgetTester tester, bool Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -315,20 +330,15 @@ void main() {
 
     // 刷新订阅真的重新拉取并成功。
     await tester.tap(find.widgetWithText(TextButton, '刷新订阅'));
-    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程）：隔离线程的
-    // 结果是真异步事件，不产生帧，pumpAndSettle 等不到它。先用 runAsync
-    // 在真时间里等到 lastRefreshAt 写回，再等 300ms 让「已刷新」snackbar
-    // 的后续续体跑完，最后再 pump。
-    await tester.runAsync(() async {
-      final deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt ==
-          null) {
-        if (DateTime.now().isAfter(deadline)) break;
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pumpAndSettle();
+    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程），之后还要过
+    // _purgeUnusedJars() 的第二次解析才 notifyListeners；隔离线程的结
+    // 果是真异步事件，pumpAndSettle 等不到它。交替等：每轮 runAsync 等
+    // 500ms 真时间（让隔离线程跑完）再 pump 一帧，直到「已刷新」snackbar
+    // 真的出现在界面上。
+    await _waitForUi(
+      tester,
+      () => find.textContaining('已刷新「源A」').evaluate().isNotEmpty,
+    );
     expect(find.textContaining('已刷新「源A」'), findsOneWidget);
 
     // 删除站点：二次确认后真的删掉。

@@ -213,10 +213,12 @@ void main() {
 
     await tester.tap(find.text('乙站'));
     // 设置页行点按先弹「已切换到 乙站」，跳走的提示是第二条 snackbar，
-    // 排在第一条后面；第一条 4 秒后才消失，pumpAndSettle 推不动假时间
-    // 里的 snackbar 定时器——先推 5 秒让第一条走完，第二条显示出来。
+    // 排在第一条后面。第一条的 4 秒定时器要等它被渲染后才启动：先 pump
+    // 一帧渲染第一条（启动定时器），再推 5 秒让它走完，最后 pump 一帧
+    // 渲染第二条。
+    await tester.pump();
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(http.requestedUrls.where((u) => u.contains('b.example')).length, 1);
     expect(app.activeSite?.key, 'good');
