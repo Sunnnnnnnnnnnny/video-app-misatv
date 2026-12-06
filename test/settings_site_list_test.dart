@@ -236,4 +236,21 @@ void main() {
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('点击展开管理'), findsNothing);
   });
+
+  testWidgets('「N / N 可用」收起不显示，展开后在内容顶部显示', (tester) async {
+    // 任务 11 修正版（用户 2026-12-06 15:44 澄清）：不是彻底删掉，
+    // 是换个地方——收起时标题栏不显示，展开后列表顶部显示。
+    final app = await appWithSites();
+    await pumpSection(tester, app, expand: false);
+
+    expect(find.textContaining('可用'), findsNothing);
+    await tester.tap(find.text('订阅与站点'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3 / 3 可用'), findsOneWidget);
+    // 在本地配置那三行操作按钮上面。
+    final countDy = tester.getTopLeft(find.text('3 / 3 可用')).dy;
+    final actionsDy = tester.getTopLeft(find.text('本地配置目录')).dy;
+    expect(countDy, lessThan(actionsDy));
+  });
 }

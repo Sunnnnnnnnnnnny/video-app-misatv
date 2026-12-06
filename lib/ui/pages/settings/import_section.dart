@@ -86,14 +86,18 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
     title: '订阅与站点',
     collapsible: true,
     initiallyExpanded: false,
-    trailing: Text(
-      '${app.usableSites.length} / ${sites.length} 可用',
-      style: theme.textTheme.labelSmall,
-    ),
     summary: _SubscriptionSiteSummary(app: app),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 任务 11 修正版（2026-12-06 15:44）：「N / N 可用」收起时不显示
+        // 在标题栏（trailing 删掉），展开后在内容顶部显示，放在本地配置
+        // 那三行操作按钮上面；数字仍是当前订阅的可用站点数 / 总站点数。
+        Text(
+          '${app.usableSites.length} / ${sites.length} 可用',
+          style: theme.textTheme.labelSmall,
+        ),
+        const SizedBox(height: 4),
         if (app.vodProfiles.isEmpty)
           const EmptyState(
             icon: Icons.inbox_outlined,
@@ -102,7 +106,6 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
             compact: true,
           )
         else ...[
-          const SizedBox(height: 4),
           if (!kIsWeb)
             Table(
               columnWidths: const {
