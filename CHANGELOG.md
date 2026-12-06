@@ -2,12 +2,13 @@
 
 ## [3.0.4] — 2026-12-06
 
-点视频不再自动横屏；横屏矮屏下空状态不再溢出；全 App 字体小一号。
+点视频不再自动横屏；横屏矮屏下空状态不再溢出；全 App 字体小一号；底栏三个图标视觉统一。
 
 - **点视频不再自动横屏（用户 2026-12-06 15:18 反馈）**：原来点视频进播放器就强制横屏 + 隐藏系统栏，还会按视频比例锁方向。改成进播放器保持手机当前方向，不锁方向也不强制沉浸；横屏视频横着播、竖屏视频竖着播，由画面比例决定；手机物理旋转仍可转（方向不锁 = 跟随传感器）。想横屏用播放器里的全屏按钮或方向按钮手动切（竖屏全屏 / 横屏全屏切换保留，退出时仍恢复方向与系统栏）。删掉已死的 `PlayerSettings.autoLandscape`（字段、默认值、序列化、copyWith、设置页「播放时自动横屏」开关）；旧存盘 JSON 里残留这个 key 时解析不崩（手动解析本来就忽略多余 key）。
 - **横屏矮屏下空状态不再溢出（v3.0.3 遗留）**：`EmptyState` 本身解决，所有用法一起受益：可用高度不足 200px 时自动用紧凑样式（小图标 46、小 padding 12），再矮就内部滚动，保证任何高度都不溢出；高度够时观感不变。横屏手机（高约 390px）上搜索页、片库的无数据态不再报溢出。
 - **全 App 字体小一号（用户 2026-12-06 15:21 要求）**：每一档字号往下挪一档，相对层级不变（标题仍大于正文、正文仍大于说明文字）。字阶映射：主题 `headlineLarge 34→28、headlineMedium 28→24、headlineSmall 24→22、titleLarge 22→20、titleMedium 16→14、titleSmall 14→12、bodyLarge 16→14、bodyMedium 14→12、bodySmall 12→11、labelLarge 14→12、labelMedium 12→11、labelSmall 11→10`；Apple token `largeTitleSize 34→28、titleSize 17→16、bodySize 16→14、footnoteSize 13→12、captionSize 12→11`；全仓 66 处显式 `fontSize` 同步下调（34→28、26→24、24→22、22→20、20→18、19→18、18→16、16→14、14→12、13→12、12.5→11、12→11、11.5→10、11→10、10→9、9→8），另有详情页标题三档 22/26/34→20/24/28、播放器角标 13/12→12/11。只动字号：图标大小、间距、布局尺寸、颜色 token（次要文字 #8E8E93、强调蓝 #007AFF）一律不动。用户可调的默认值也跟降一档：弹幕字号默认 24→22（滑杆 12–40 不变）、播放器角标字号默认 14→12；已存的旧设置值不受影响（下次打开设置改回默认才会变）。
-- **测试**：新增 `test/player_no_auto_landscape_test.dart`（旧存盘残留 key 解析不崩、toJson 不写 autoLandscape、进播放器不调 setPreferredOrientations、方向按钮手动切横/竖屏）；新增 `test/empty_state_test.dart`（75px 盒子、SliverFillRemaining 剩余 75px、高屏完整样式）；`test/apple_tokens_test.dart` 与 `test/danmaku_test.dart` 的字号默认值断言同步改成新值（28/16/14/12/11、弹幕 22）。
+- **底栏三个图标视觉统一（用户 2026-12-06 15:26 截图反馈）**：原来三项混了两种风格——搜索两边都是实心的 `search_rounded`（没有描边态），追片是 `bookmark_rounded` 配 `bookmark_outline_rounded`，设置是 `settings_rounded` 配非 rounded 的 `settings_outlined`；实心比描边看着大、看着重，三个图标看起来大小不一。改成默认家族的实心（选中）/ 描边（未选中）成对图标：搜索 `search` / `search_outlined`、追片 `bookmark` / `bookmark_outlined`、设置 `settings` / `settings_outlined`。`_rounded` 变体走不通：SDK 里 search 与 settings 没有 `_outline_rounded` 变体（只有 `bookmark_outline_rounded`）。图标名义尺寸保持 24，文字和颜色不动；宽屏侧栏共用同一份 `_items`（18 号字），一并统一。
+- **测试**：新增 `test/player_no_auto_landscape_test.dart`（旧存盘残留 key 解析不崩、toJson 不写 autoLandscape、进播放器不调 setPreferredOrientations、方向按钮手动切横/竖屏）；新增 `test/empty_state_test.dart`（75px 盒子、SliverFillRemaining 剩余 75px、高屏完整样式）；新增 `test/bottom_nav_icons_test.dart`（三项图标名义尺寸都是 24；逐个切 tab 断言选中实心 / 未选中描边的成对图标）；`test/apple_tokens_test.dart` 与 `test/danmaku_test.dart` 的字号默认值断言同步改成新值（28/16/14/12/11、弹幕 22）。
 
 ## [3.0.3] — 2026-12-06
 
