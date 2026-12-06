@@ -260,6 +260,8 @@ class SettingsPageState extends State<SettingsPage> {
                 _SettingsPager(index: _pageIndex, onChanged: _selectPage),
                 const SizedBox(height: 16),
                 if (_pageIndex == _contentPage) ...[
+                  // v3.0.1：导入入口提到最上面单独成组（唯一入口，仍在设置里）。
+                  importTopSection(context, app),
                   // Fork：内置源（手动导入默认源、每 6 小时自动更新、发现新源）。
                   _Section(
                     title: '内置源',

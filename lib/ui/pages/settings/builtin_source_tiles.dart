@@ -7,7 +7,8 @@ import '../../../state/app_state.dart';
 
 /// Fork「内置源」设置区：自动更新开关 + 立即检查更新 + 发现新源。
 ///
-/// 手动导入默认源已移到「订阅与站点」分组里的导入行（见 settings_page.dart）。
+/// 手动导入默认源已移到设置页最上面的「导入」分组
+/// （见 import_section.dart 的 importTopSection）。
 ///
 /// 放在设置页「订阅配置」分组前面（见 settings_page.dart）。
 /// 开关持久化在 LocalStore.builtinSourceAutoUpdate（默认开）；
