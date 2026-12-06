@@ -821,7 +821,8 @@ class _RowIconButton extends StatelessWidget {
       color: color ?? theme.colorScheme.onSurface.withValues(alpha: 0.70),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      // 图标本身 18px，但点击热区必须 ≥44×44pt（检查单第 1 条）。
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
     );
   }
 }
@@ -915,11 +916,15 @@ class _SiteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
+      // 键盘焦点可见（Windows Tab 导航）；行高至少 44px：
+      // 站点名约 17px + 上下 14px 内边距 = 45px。
+      focusColor: AppleTokens.focusHighlight(brightness),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
             if (selecting) ...[

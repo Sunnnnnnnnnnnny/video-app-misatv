@@ -214,9 +214,12 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
           final empty = app.homeProbeOf(site.key)?.status == 'empty';
           final warn = unsupported || empty;
           return InkWell(
+            // 键盘焦点可见（Windows Tab 导航）；行高至少 44px：
+            // 14pt 文字约 17px + 上下 14px 内边距 = 45px。
+            focusColor: AppleTokens.focusHighlight(brightness),
             onTap: () => _selectSite(app, site),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
+              padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 children: [
                   Container(
@@ -246,7 +249,11 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
                     unsupported ? '暂不支持搜索' : (empty ? '暂无内容' : '可用'),
                     style: TextStyle(
                       fontSize: 12,
-                      color: unsupported ? const Color(0xFFFF9F0A) : secondary,
+                      // 警告文字用深橙（浅色 #A85400，过 4.5:1），
+                      // 圆点保持亮橙（装饰性）；次要文字与强调蓝保持苹果原值。
+                      color: unsupported
+                          ? AppleTokens.warningText(brightness)
+                          : secondary,
                     ),
                   ),
                 ],

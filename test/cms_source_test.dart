@@ -18,7 +18,8 @@ const _cmsSearchJson = '''
 SourceBean _site(String key) => SourceBean(
   key: key,
   name: key,
-  type: 0,
+  // type 1 = CMS JSON（type 0 是 CMS XML，会按 XML 解析 JSON 而得到 0 条）。
+  type: 1,
   api: 'https://example.com/api.php',
 );
 
@@ -33,17 +34,29 @@ void main() {
   group('CmsSource.search', () {
     test('返回「暂不支持搜索」时抛专用异常', () async {
       final cms = CmsSource(
-        AppHttp(client: MockClient((_) async => http.Response('暂不支持搜索', 200))),
+        AppHttp(
+          client: MockClient(
+            (_) async => http.Response(
+              '暂不支持搜索',
+              200,
+              // 注意：http.Response 的 String 体默认按 content-type 的
+              // charset 编码，无 charset 时默认 latin1，中文会抛
+              // "Contains invalid characters"；必须写明 charset=utf-8。
+              headers: {'content-type': 'text/plain; charset=utf-8'},
+            ),
+          ),
+        ),
       );
-      expect(
+      await expectLater(
         () => cms.search(_site('sony'), '测试'),
-        throwsA(isA<SearchUnsupportedException>()),
+        throwsA(
+          isA<SearchUnsupportedException>().having(
+            (e) => e.siteKey,
+            'siteKey',
+            'sony',
+          ),
+        ),
       );
-      try {
-        await cms.search(_site('sony'), '测试');
-      } on SearchUnsupportedException catch (e) {
-        expect(e.siteKey, 'sony');
-      }
     });
 
     test('403 时用浏览器 UA 重试，成功则返回结果', () async {
@@ -79,7 +92,9 @@ void main() {
           }),
         ),
       );
-      expect(
+      // expect(..., throwsA(...)) 不等待 Future：必须用 expectLater 等
+      // 搜索跑完再断言调用次数，否则 calls 还是 0。
+      await expectLater(
         () => cms.search(_site('bad'), '测试'),
         throwsA(isA<SourceException>()),
       );

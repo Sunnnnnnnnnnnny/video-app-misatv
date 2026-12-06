@@ -15,6 +15,20 @@ class AppleTokens {
   /// 成功绿（开关开启态）：#30D158。
   static const Color success = Color(0xFF30D158);
 
+  /// 警告文字：浅色用深橙 #A85400（白底 5.34:1，浅灰底 4.65:1，均过 4.5:1），
+  /// 深色用亮橙 #FF9F0A（深色底 8.27:1）。
+  /// 警告圆点保持亮橙（装饰性，不承载文字信息）。
+  /// 浅色次要文字 #8E8E93 与强调蓝 #007AFF 是苹果系统色本身不到 4.5:1，
+  /// 已记为已知偏差，不擅自加深，保持原值。
+  static Color warningText(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFFFF9F0A)
+      : const Color(0xFFA85400);
+
+  /// 键盘焦点高亮：强调色 18% 透明（Windows Tab 导航的 :focus-visible 等价处理）。
+  static Color focusHighlight(Brightness brightness) =>
+      accent(brightness).withValues(alpha: 0.18);
+
   /// 分组背景：浅色 #F2F2F7，深色纯黑 #000000。
   static const Color groupedBackgroundLight = Color(0xFFF2F2F7);
   static const Color groupedBackgroundDark = Color(0xFF000000);

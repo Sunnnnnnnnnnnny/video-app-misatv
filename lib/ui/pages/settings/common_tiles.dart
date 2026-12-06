@@ -259,7 +259,8 @@ class _ThemeModeTabs extends StatelessWidget {
       (ThemeMode.dark, Icons.dark_mode_rounded, '深色'),
     ];
     return Container(
-      height: 44,
+      // 每段热区 ≥44px：容器 52 高 − 上下 4px 内边距 = 每段 44px。
+      height: 52,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(
@@ -271,50 +272,58 @@ class _ThemeModeTabs extends StatelessWidget {
         children: [
           for (final item in items)
             Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(item.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: value == item.$1
-                        ? theme.colorScheme.primary.withValues(alpha: 0.2)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        item.$2,
-                        size: 15,
-                        color: value == item.$1
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface.withValues(
-                                alpha: 0.6,
-                              ),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          item.$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.fade,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: value == item.$1
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                            color: value == item.$1
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.6,
-                                  ),
+              // 无障碍：不用裸 GestureDetector 当按钮；InkWell 自带按钮语义、
+              // 按压态与键盘焦点，Semantics 暴露选中态。
+              child: Semantics(
+                button: true,
+                selected: value == item.$1,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  focusColor: AppleTokens.focusHighlight(theme.brightness),
+                  onTap: () => onChanged(item.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: value == item.$1
+                          ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          item.$2,
+                          size: 15,
+                          color: value == item.$1
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.6,
+                                ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            item.$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: value == item.$1
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                              color: value == item.$1
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurface.withValues(
+                                      alpha: 0.6,
+                                    ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -337,33 +346,43 @@ class _AccentDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected
-                ? Theme.of(context).colorScheme.onSurface
-                : Colors.transparent,
-            width: 3,
+    // 无障碍：不用裸 GestureDetector 当按钮；InkWell 自带按钮语义、
+    // 按压态与键盘焦点，Semantics 暴露选中态；热区 44×44pt。
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          '强调色 #${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        focusColor: AppleTokens.focusHighlight(Theme.of(context).brightness),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Colors.transparent,
+              width: 3,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.45),
+                      blurRadius: 14,
+                    ),
+                  ]
+                : null,
           ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.45),
-                    blurRadius: 14,
-                  ),
-                ]
+          child: selected
+              ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
               : null,
         ),
-        child: selected
-            ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
-            : null,
       ),
     );
   }

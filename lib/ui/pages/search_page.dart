@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/theme/apple_tokens.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
 import '../../services/matching/title_matching.dart';
@@ -604,6 +605,11 @@ class _SearchPageState extends State<SearchPage> {
         decoration: InputDecoration(
           hintText: '搜索电影、剧集、动漫…；@ 指定站点，year:/type:/area: 过滤，-词 排除',
           prefixIcon: const Icon(Icons.search_rounded),
+          // 搜索栏点击热区 ≥44px：16pt 文字约 20px + 上下 12px 内边距。
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
           suffixIcon: _controller.text.isEmpty
               ? null
               : IconButton(
@@ -680,18 +686,23 @@ class _SearchPageState extends State<SearchPage> {
                           const SizedBox(height: 12),
                           AppleGroup(
                             children: [
-                              AppleGroupRow(
-                                icon: Icons.public_rounded,
-                                title: '搜索全部站',
-                                subtitle: app.searchAllSites
-                                    ? (app.allSitesReady
-                                          ? '搜所有已导入源的站 · ${app.allSearchableSitesCount} 个，慢一些，有进度'
-                                          : '正在汇总全部站点…')
-                                    : '只搜当前源的站，速度快',
-                                trailing: Switch.adaptive(
-                                  value: app.searchAllSites,
-                                  onChanged: (v) =>
-                                      unawaited(app.setSearchAllSites(v)),
+                              // 无障碍：标题文字与开关合并成一个语义节点，
+                              // 读屏报「搜索全部站」+ 开/关状态（Switch.adaptive
+                              // 本身是原生语义开关，暴露 opened/closed）。
+                              MergeSemantics(
+                                child: AppleGroupRow(
+                                  icon: Icons.public_rounded,
+                                  title: '搜索全部站',
+                                  subtitle: app.searchAllSites
+                                      ? (app.allSitesReady
+                                            ? '搜所有已导入源的站 · ${app.allSearchableSitesCount} 个，慢一些，有进度'
+                                            : '正在汇总全部站点…')
+                                      : '只搜当前源的站，速度快',
+                                  trailing: Switch.adaptive(
+                                    value: app.searchAllSites,
+                                    onChanged: (v) =>
+                                        unawaited(app.setSearchAllSites(v)),
+                                  ),
                                 ),
                               ),
                             ],
@@ -767,8 +778,18 @@ class _SearchPageState extends State<SearchPage> {
                                 ),
                               ),
                               const Spacer(),
-                              GestureDetector(
-                                onTap: app.clearSearchHistory,
+                              // 无障碍：不用裸 GestureDetector 包 Text 当按钮，
+                              // TextButton 自带按钮语义、按压态与键盘焦点；
+                              // 最小 44×44pt 热区。
+                              TextButton(
+                                onPressed: app.clearSearchHistory,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                ),
                                 child: Text(
                                   '清空',
                                   style: TextStyle(
@@ -1096,9 +1117,12 @@ class _SourceChip extends StatelessWidget {
     final accent = theme.colorScheme.primary;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
+      // 键盘焦点可见（Windows Tab 导航）；热区 ≥44px：
+      // minHeight 44，字号放大会把 chip 撑高，不裁切。
+      focusColor: AppleTokens.focusHighlight(theme.brightness),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 36),
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
           color: selected

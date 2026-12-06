@@ -316,7 +316,9 @@ void main() {
               return http.Response(
                 '<html><body>没有直链</body></html>',
                 200,
-                headers: {'content-type': 'text/html'},
+                // 同上：中文体必须写明 charset=utf-8，否则 latin1 编码抛错，
+                // 探测会被当成"未知"而放行原地址。
+                headers: {'content-type': 'text/html; charset=utf-8'},
               );
             }
             return http.Response('not found', 404);
