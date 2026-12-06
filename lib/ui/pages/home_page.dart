@@ -599,12 +599,15 @@ class _HomePageState extends State<HomePage> {
     final site = app.activeSite;
     // 网盘配置源不依赖 JVM / 蜘蛛：即使加固壳解包失败也先给出宿主的登录面板。
     if (site != null && isDriveConfigSource(site)) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 720;
+      // 根部不用 LayoutBuilder（见下方主分支注释：SliverFillRemaining
+      // 查询内在高度时它在 debug 下抛异常）；宽度取 MediaQuery，等价。
+      return Builder(
+        builder: (context) {
+          final width = MediaQuery.sizeOf(context).width;
+          final isNarrow = width < 720;
           return Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+              constraints: BoxConstraints(maxWidth: width),
               child: CustomScrollView(
                 controller: _scrollController,
                 slivers: [
@@ -642,11 +645,17 @@ class _HomePageState extends State<HomePage> {
       return _UnsupportedSourceView(site: site);
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    // 注意：这里以前是 LayoutBuilder，但 HomePage 是 SliverFillRemaining
+    // 的直接子级（search_page.dart:864），而 SliverFillRemaining 布局时
+    // 会向子级查询内在高度（getMaxIntrinsicHeight），LayoutBuilder 在
+    // debug 下会因此抛异常（LayoutBuilder does not support returning
+    // intrinsic dimensions），导致所有泵起搜索页的单测失败。HomePage
+    // 始终占满视口宽度，改用 MediaQuery 宽度，等价且不再触发内在高度查询。
+    return Builder(
+      builder: (context) {
         final theme = Theme.of(context);
         final waterfall = app.homeBrowseMode == 1;
-        final width = constraints.maxWidth;
+        final width = MediaQuery.sizeOf(context).width;
         final isNarrow = width < 720;
         final maxContent = width;
         // 每行封面数：0 = 自动（沿用 188px 自适应），4-8 = 按窗口宽度算死列数。

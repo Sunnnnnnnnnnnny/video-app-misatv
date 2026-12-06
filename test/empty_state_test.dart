@@ -6,6 +6,9 @@ import 'package:juju/ui/widgets/empty_state.dart';
 /// 搜索页无数据态溢出）。修在 EmptyState 本身，所有用法一起受益：
 /// 可用高度不足 200px 时自动用紧凑样式，再矮就内部滚动，保证任何高度
 /// 都不溢出；高度够时观感与原来一样。
+/// 实现注意：不能用 LayoutBuilder 测可用高度——EmptyState 常是
+/// SliverFillRemaining 的直接子级，而它布局时会向子级查询内在高度，
+/// LayoutBuilder 在 debug 下会因此抛异常；改成布局后量一次约束高度。
 void main() {
   testWidgets('75px 高的盒子里放完整空状态不溢出，且自动紧凑', (tester) async {
     await tester.pumpWidget(
