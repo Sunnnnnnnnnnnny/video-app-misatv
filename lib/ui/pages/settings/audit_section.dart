@@ -271,6 +271,15 @@ class _AuditSectionState extends State<AuditSection> {
                           ),
                         ),
                         _tagRow(app, health),
+                        // 任务 20：needs-ext 站点的修复操作是两个能直接点的——
+                        // 刷新订阅（重新拉取该源的最新配置，维护者修好了 ext
+                        // 就会带回来）和删除站点。手动填 ext 对普通用户不可
+                        // 行（ext 是蜘蛛的内部配置，只有源的维护者知道该填
+                        // 什么），所以展示文案不能只写「去编辑里补 ext」；
+                        // 编辑填 ext 保留为高级入口（站点行的编辑按钮仍在，
+                        // 编辑页里还能填），但文案上不作为主推。
+                        if (health.needsExt && _siteOf(app, health) != null)
+                          _needsExtActions(context, app, _siteOf(app, health)!),
                       ],
                     ),
                   ),
@@ -310,17 +319,94 @@ class _AuditSectionState extends State<AuditSection> {
     );
   }
 
-  Set<SiteHealthTag> _tagsOf(AppState app, SourceHealth health) {
-    final sites = app.config?.sites;
-    SourceBean? site;
-    if (sites != null) {
-      for (final s in sites) {
-        if (s.key == health.key) {
-          site = s;
-          break;
-        }
-      }
+  /// needs-ext 站的修复操作（任务 20）：刷新订阅 + 删除站点，两个都能
+  /// 直接点；编辑填 ext 只作高级入口（站点行的编辑按钮仍在），不主推。
+  Widget _needsExtActions(BuildContext context, AppState app, SourceBean site) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Wrap(
+        spacing: 4,
+        children: [
+          TextButton.icon(
+            onPressed: () => _refreshSubscription(context, app),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('刷新订阅'),
+          ),
+          TextButton.icon(
+            onPressed: () => _deleteSite(context, app, site),
+            icon: const Icon(Icons.delete_outline_rounded, size: 16),
+            label: const Text('删除站点'),
+            style: TextButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 刷新订阅：重新拉取当前源（审计只探当前源的站，站所属的订阅就是
+  /// 当前激活的订阅）的最新配置，维护者修好了 ext 就会带回来。
+  Future<void> _refreshSubscription(BuildContext context, AppState app) async {
+    final id = app.activeProfileId;
+    if (id == null) return;
+    try {
+      final outcome = await app.refreshProfile(id, activate: true);
+      if (!context.mounted) return;
+      _settingsSnack(
+        context,
+        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+      );
+    } catch (e) {
+      if (context.mounted) _settingsSnack(context, '刷新失败：$e');
     }
+  }
+
+  /// 删除站点：二次确认后从当前配置里移除（订阅刷新后不会自动恢复）。
+  Future<void> _deleteSite(
+    BuildContext context,
+    AppState app,
+    SourceBean site,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('删除站点「${site.displayName}」？'),
+        content: const Text('只从当前配置里移除这个站点，不影响其他内容。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final ok = await app.removeSite(site.key);
+    if (!context.mounted) return;
+    _settingsSnack(
+      context,
+      ok ? '已删除 ${site.displayName}' : '这份配置不是 JSON 订阅，改不了站点',
+    );
+  }
+
+  /// 审计结果对应的站点（当前配置里按 key 找；源已被删时返回 null）。
+  SourceBean? _siteOf(AppState app, SourceHealth health) {
+    final sites = app.config?.sites;
+    if (sites == null) return null;
+    for (final s in sites) {
+      if (s.key == health.key) return s;
+    }
+    return null;
+  }
+
+  Set<SiteHealthTag> _tagsOf(AppState app, SourceHealth health) {
+    final site = _siteOf(app, health);
     if (site == null) {
       // 审计时源已被删：按本次探测结果回退，不挂冷却中。
       return {health.ok ? SiteHealthTag.healthy : SiteHealthTag.abnormal};

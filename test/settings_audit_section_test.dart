@@ -26,7 +26,17 @@ class _FakeHttp extends AppHttp {
     Map<String, String>? headers,
     Duration timeout = const Duration(seconds: 15),
     bool useDoh = false,
-  }) async => throw Exception('no network in audit test: $url');
+  }) async {
+    // 刷新订阅：订阅地址返回同一份配置 JSON，刷新成功。
+    if (url.contains('p1.example')) {
+      return HttpResponseText(
+        url,
+        '{"sites":[{"key":"s1","name":"站一","type":1,"api":"https://s1.example/api"},{"key":"s2","name":"站二","type":1,"api":"https://s2.example/api"},{"key":"s3","name":"站三","type":1,"api":"https://s3.example/api"}]}',
+        200,
+      );
+    }
+    throw Exception('no network in audit test: $url');
+  }
 
   @override
   Future<HttpResponseText?> probeText(
@@ -260,6 +270,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.coolingSources, isEmpty);
     expect(find.text('当前没有冷却中的源'), findsOneWidget);
+  });
+
+  testWidgets('needs-ext 审计结果里有刷新订阅和删除站点', (tester) async {
+    // 任务 20（用户 2026-12-06 16:09「那我也不知道应该填啥啊」）：
+    // 手动填 ext 对普通用户不可行，needs-ext 站的修复操作改成两个能直接
+    // 点的——刷新订阅（重新拉取该源的最新配置，维护者修好了 ext 就会带
+    // 回来）和删除站点；编辑填 ext 只作高级入口，不主推。
+    final app = await appWithAudit();
+    app.auditResults = [
+      const SourceHealth(
+        key: 's1',
+        name: '站一',
+        status: 'ok-content',
+        message: '有内容',
+      ),
+      const SourceHealth(
+        key: 's2',
+        name: '站二',
+        status: 'needs-ext',
+        message: '在站点编辑里补上 ext（通用站点填 {"siteUrl": ...}）',
+      ),
+    ];
+    await pumpAudit(tester, app);
+
+    expect(find.widgetWithText(TextButton, '刷新订阅'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '删除站点'), findsOneWidget);
+
+    // 刷新订阅真的重新拉取并成功。
+    await tester.tap(find.widgetWithText(TextButton, '刷新订阅'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已刷新「源A」'), findsOneWidget);
+
+    // 删除站点：二次确认后真的删掉。
+    await tester.tap(find.widgetWithText(TextButton, '删除站点'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+    expect(app.config!.sites.any((s) => s.key == 's2'), isFalse);
   });
 
   test('复制/导出报告里带上标签', () async {

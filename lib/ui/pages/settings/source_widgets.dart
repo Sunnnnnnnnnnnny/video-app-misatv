@@ -190,6 +190,11 @@ class _SiteListState extends State<_SiteList> {
                     // 熔断器记录），不要各写一套判断；异常原因给 Tooltip 用。
                     tags: app.siteHealthTags(site),
                     healthMessage: app.latestProbeOf(site.key)?.message,
+                    // 任务 20：needs-ext 站的修复操作（刷新订阅 + 删除站点）
+                    // 也做到站点行里（同审计结果行的那两个按钮）；编辑填 ext
+                    // 只作高级入口（行上的编辑按钮仍在），不主推。
+                    needsExt: app.latestProbeOf(site.key)?.needsExt ?? false,
+                    onRefreshProfile: () => _refreshActiveProfile(context),
                     selecting: _selecting,
                     selected: _picked.contains(site.key),
                     onSelect: () => setState(() {
@@ -381,6 +386,24 @@ class _SiteListState extends State<_SiteList> {
           ],
         ),
       );
+
+  /// 站点分组展示的是当前源的站点：刷新订阅就是刷新当前激活的订阅
+  /// （重新拉取最新配置，维护者修好了 needs-ext 站的 ext 就会带回来）。
+  /// 做法与源分组行上的 _refreshProfile 一致（任务 15 已核查生效）。
+  Future<void> _refreshActiveProfile(BuildContext context) async {
+    final id = widget.app.activeProfileId;
+    if (id == null) return;
+    try {
+      final outcome = await widget.app.refreshProfile(id, activate: true);
+      if (!context.mounted) return;
+      _settingsSnack(
+        context,
+        '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+      );
+    } catch (e) {
+      if (context.mounted) _settingsSnack(context, '刷新失败：$e');
+    }
+  }
 
   /// 站点行上的「诊断」：直接跑一次 probeSite（唯一的探测入口），结果写
   /// 共享健康度，行上的标签随之更新；批量体检由统一的源审计分组覆盖，
@@ -1002,6 +1025,8 @@ class _SiteRow extends StatelessWidget {
     this.onTap,
     this.tags = const {},
     this.healthMessage,
+    this.needsExt = false,
+    this.onRefreshProfile,
     this.selecting = false,
     this.selected = false,
     this.onSelect,
@@ -1015,6 +1040,11 @@ class _SiteRow extends StatelessWidget {
 
   /// 最近一次探测的失败原因（异常 chip 的 Tooltip 用；没探过为 null）。
   final String? healthMessage;
+
+  /// 最近一次探测是 needs-ext（任务 20）：行上直接给刷新订阅 +
+  /// 删除站点两个操作；编辑填 ext 只作高级入口（行上的编辑按钮仍在）。
+  final bool needsExt;
+  final VoidCallback? onRefreshProfile;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onDiagnose;
@@ -1132,6 +1162,35 @@ class _SiteRow extends StatelessWidget {
                                     ? healthMessage
                                     : null,
                               ),
+                          ],
+                        ),
+                      ),
+                    // 任务 20：needs-ext 站的修复操作——刷新订阅（重新拉取
+                    // 该源的最新配置，维护者修好了 ext 就会带回来）和删除
+                    // 站点，两个都能直接点；编辑填 ext 只作高级入口（行上
+                    // 的编辑按钮仍在），文案上不主推手填。
+                    if (needsExt)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Wrap(
+                          spacing: 4,
+                          children: [
+                            TextButton.icon(
+                              onPressed: onRefreshProfile,
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('刷新订阅'),
+                            ),
+                            TextButton.icon(
+                              onPressed: onDelete,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('删除站点'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.colorScheme.error,
+                              ),
+                            ),
                           ],
                         ),
                       ),
