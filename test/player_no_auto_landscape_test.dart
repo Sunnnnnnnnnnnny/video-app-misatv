@@ -121,9 +121,14 @@ void main() {
     });
 
     test('copyWith 往返保持其他设置', () {
-      final settings = PlayerSettings.fromJson({}).copyWith(bufferMinSec: 2.5);
+      // 注意：bufferMinSec 不能用来测往返——fromJson 只在 bufferTuned
+      // 为 true 时才采纳存盘的缓冲值（见 user_data.dart:637），
+      // copyWith 改了 bufferMinSec 但没改 bufferTuned 时，toJson→fromJson
+      // 会回到默认值 1.0；这是设计的（没动过缓冲设置时沿用默认值），
+      // 不是 copyWith 丢字段。用 speed 测往返。
+      final settings = PlayerSettings.fromJson({}).copyWith(speed: 2.5);
       final restored = PlayerSettings.fromJson(settings.toJson());
-      expect(restored.bufferMinSec, 2.5);
+      expect(restored.speed, 2.5);
     });
   });
 
@@ -134,16 +139,29 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     // 记录 flutter/platform 通道的所有调用，看进播放器调没调方向锁。
+    // 注意：不用 setMockMethodCallHandler——MaterialApp 初始化时 Title
+    // 会调 SystemChrome.setApplicationSwitcherDescription，那次调用在
+    // 测试 mock 下解码会抛 FormatException（Message corrupted），
+    // 导致 pumpWidget 直接失败；改用原始消息 handler，解码失败的调用
+    // 忽略（不是方向锁调用），方向锁调用是字符串列表，可正常解码。
     final platformCalls = <MethodCall>[];
     const platformChannel = MethodChannel('flutter/platform');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(platformChannel, (call) async {
-          platformCalls.add(call);
-          return null;
+        .setMockMessageHandler(platformChannel.name, (ByteData? data) async {
+          if (data != null) {
+            try {
+              platformCalls.add(
+                const StandardMethodCodec().decodeMethodCall(data),
+              );
+            } catch (_) {
+              // 非方向锁调用，解码失败时忽略（见上）。
+            }
+          }
+          return const StandardMethodCodec().encodeSuccessEnvelope(null);
         });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(platformChannel, null),
+          .setMockMessageHandler(platformChannel.name, null),
     );
     List<MethodCall> orientationCalls() => platformCalls
         .where((c) => c.method == 'SystemChrome.setPreferredOrientations')
