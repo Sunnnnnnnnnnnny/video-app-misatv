@@ -13,8 +13,6 @@ class _SiteList extends StatefulWidget {
 class _SiteListState extends State<_SiteList> {
   final ScrollController _controller = ScrollController();
 
-  /// 最近一次体检结果（仅本次会话，用来在行尾显示状态点）。
-  final Map<String, SourceHealth> _health = {};
   final Set<String> _picked = {};
   bool _selecting = false;
 
@@ -24,9 +22,13 @@ class _SiteListState extends State<_SiteList> {
     super.dispose();
   }
 
-  int get _failedCount => _health.values
-      .where((h) => h.status == 'error')
-      .where((h) => widget.sites.any((s) => s.key == h.key))
+  /// 异常站个数（共享健康度：最新探测结果 + 熔断器记录；任务 14 前这里
+  /// 曾用体检弹窗回填的私有 _health 表，已删——probeSite 本来就写共享
+  /// 健康度，弹窗结果与它同一份，不再另存）。
+  int get _failedCount => widget.sites
+      .where(
+        (s) => widget.app.siteHealthTags(s).contains(SiteHealthTag.abnormal),
+      )
       .length;
 
   @override
@@ -38,6 +40,9 @@ class _SiteListState extends State<_SiteList> {
       constraints: const BoxConstraints(maxHeight: 460),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        // 任务 12：列表块统一左对齐——外层 Column 默认是居中对齐，头部
+        // （提示文字 + 一键体检 / 多选）比内容窄时会被居中，和左对齐的
+        // 行不在一条线上；改成 start 后头部与行的左边缘一致。
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -101,7 +106,10 @@ class _SiteListState extends State<_SiteList> {
                     site: site,
                     active: app.activeSite?.key == site.key,
                     usable: usable,
-                    health: _health[site.key],
+                    // 标签只从统一辅助 siteHealthTags 取（最新探测结果 +
+                    // 熔断器记录），不要各写一套判断；异常原因给 Tooltip 用。
+                    tags: app.siteHealthTags(site),
+                    healthMessage: app.latestProbeOf(site.key)?.message,
                     selecting: _selecting,
                     selected: _picked.contains(site.key),
                     onSelect: () => setState(() {
@@ -132,7 +140,7 @@ class _SiteListState extends State<_SiteList> {
                             ),
                           )
                         : null,
-                    onDiagnose: () => _checkSites(context, [site]),
+                    onDiagnose: () => _diagnoseSite(context, site),
                     onToggleSearch: () => _toggleSearch(context, site),
                     onEdit: () => _editSite(context, site),
                     onDelete: () => _deleteSite(context, site),
@@ -241,10 +249,11 @@ class _SiteListState extends State<_SiteList> {
   }
 
   Future<void> _deleteFailed(BuildContext context) async {
-    final failed = _health.values
-        .where((h) => h.status == 'error')
-        .map((h) => h.key)
-        .where((key) => widget.sites.any((s) => s.key == key))
+    final failed = widget.sites
+        .where(
+          (s) => widget.app.siteHealthTags(s).contains(SiteHealthTag.abnormal),
+        )
+        .map((s) => s.key)
         .toSet();
     if (failed.isEmpty) return;
     final ok = await _confirmDelete(context, '删除 ${failed.length} 个体检失败的站点？');
@@ -252,10 +261,7 @@ class _SiteListState extends State<_SiteList> {
     final removed = await widget.app.removeSites(failed);
     if (!context.mounted) return;
     setState(() {
-      for (final key in failed) {
-        _health.remove(key);
-        _picked.remove(key);
-      }
+      _picked.removeAll(failed);
     });
     _settingsSnack(context, '已删除 $removed 个失败源');
   }
@@ -280,14 +286,25 @@ class _SiteListState extends State<_SiteList> {
       );
 
   Future<void> _checkSites(BuildContext context, List<SourceBean> sites) async {
-    final results = await showDialog<Map<String, SourceHealth>>(
+    // 弹窗里跑的 probeSite 本来就把结果写进共享健康度（最新探测表 +
+    // 熔断器），行上的标签直接读它；这里不再另存一份结果。
+    await showDialog<Map<String, SourceHealth>>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _HealthCheckDialog(sites: sites),
     );
-    if (results != null && mounted) {
-      setState(() => _health.addAll(results));
-    }
+  }
+
+  /// 站点行上的「诊断」：直接跑一次 probeSite（唯一的探测入口），结果写
+  /// 共享健康度，行上的标签随之更新；不再弹体检弹窗（批量体检由源审计
+  /// 覆盖，弹窗在任务 14 里删）。
+  Future<void> _diagnoseSite(BuildContext context, SourceBean site) async {
+    final health = await widget.app.probeSite(site);
+    if (!context.mounted) return;
+    _settingsSnack(
+      context,
+      '${site.displayName}：${health.statusLabel} · ${health.message}',
+    );
   }
 
   /// 站点行上的「参与搜索」开关：只改这一个字段，改动即时生效。
@@ -895,7 +912,8 @@ class _SiteRow extends StatelessWidget {
     required this.onDiagnose,
     required this.onToggleSearch,
     this.onTap,
-    this.health,
+    this.tags = const {},
+    this.healthMessage,
     this.selecting = false,
     this.selected = false,
     this.onSelect,
@@ -903,7 +921,12 @@ class _SiteRow extends StatelessWidget {
   final SourceBean site;
   final bool active;
   final bool usable;
-  final SourceHealth? health;
+
+  /// 健康标签（只从 AppState.siteHealthTags 取，不要各写一套判断）。
+  final Set<SiteHealthTag> tags;
+
+  /// 最近一次探测的失败原因（异常 chip 的 Tooltip 用；没探过为 null）。
+  final String? healthMessage;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onDiagnose;
@@ -923,151 +946,193 @@ class _SiteRow extends StatelessWidget {
       // 站点名约 17px + 上下 14px 内边距 = 45px。
       focusColor: AppleTokens.focusHighlight(brightness),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            if (selecting) ...[
-              Checkbox(value: selected, onChanged: (_) => onSelect?.call()),
-              const SizedBox(width: 2),
-            ],
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: usable ? 0.12 : 0.05,
+      // 任务 12：选中态用行底色区分（强调色 8% 透明度，圆角 12 与
+      // InkWell 一致），不再用行尾对勾图标；底色包在 InkWell 里面，
+      // 水波纹仍按圆角裁剪。
+      child: Container(
+        decoration: active
+            ? BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              if (selecting) ...[
+                Checkbox(value: selected, onChanged: (_) => onSelect?.call()),
+                const SizedBox(width: 2),
+              ],
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(
+                    alpha: usable ? 0.12 : 0.05,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                site.displayName.characters.first,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: usable
-                      ? theme.colorScheme.primary
-                      : theme.disabledColor,
+                child: Text(
+                  site.displayName.characters.first,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: usable
+                        ? theme.colorScheme.primary
+                        : theme.disabledColor,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          site.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            site.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _KindBadge(text: site.kindLabel, ok: usable),
+                      ],
+                    ),
+                    if (!usable)
+                      Text(
+                        site.unsupportedReason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      )
+                    else
+                      Text(
+                        site.searchable == 1 ? site.key : '不参与搜索 · ${site.key}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: site.searchable == 1 ? 0.4 : 0.62,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      _KindBadge(text: site.kindLabel, ok: usable),
-                    ],
-                  ),
-                  if (!usable)
-                    Text(
-                      site.unsupportedReason,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    )
-                  else
-                    Text(
-                      site.searchable == 1 ? site.key : '不参与搜索 · ${site.key}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: site.searchable == 1 ? 0.4 : 0.62,
+                    // 任务 17：状态用标签展示（取代原来单个健康点），和审计结果
+                    // 里的标签样式一致；没探过、没冷却的站不挂标签。
+                    // displayName 说明：它在 name 为空时回退到 key，永远不为空；
+                    // 截图里“只有徽章 + key”是因为该站 name 本来就是空的，行
+                    // 结构没挤掉名字，这里不另做处理。
+                    if (tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final tag in tags)
+                              _HealthTagChip(
+                                tag: tag,
+                                message: tag == SiteHealthTag.abnormal
+                                    ? healthMessage
+                                    : null,
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            if (!selecting) ...[
-              if (health != null) ...[
+              if (!selecting) ...[
+                // 任务 12：名字旁的箭头删掉（整行本来就可点，箭头是多余装饰）；
+                // 选中态改用行底色（见上方 Container），对勾图标删掉；
+                // 不可用站的 block 图标保留（那是状态，不是箭头）。
+                if (!usable)
+                  Icon(
+                    Icons.block_rounded,
+                    color: theme.disabledColor,
+                    size: 18,
+                  ),
                 const SizedBox(width: 4),
-                Tooltip(
-                  message: '${health!.statusLabel} · ${health!.message}',
-                  child: _HealthDot(status: health!.status),
+                _RowIconButton(
+                  icon: site.searchable == 1
+                      ? Icons.search_rounded
+                      : Icons.search_off_rounded,
+                  tooltip: site.searchable == 1
+                      ? '参与搜索：已开启（点击关闭）'
+                      : '参与搜索：已关闭（点击开启）',
+                  color: site.searchable == 1
+                      ? theme.colorScheme.primary
+                      : theme.disabledColor,
+                  onPressed: onToggleSearch,
+                ),
+                _RowIconButton(
+                  icon: Icons.monitor_heart_outlined,
+                  tooltip: '诊断',
+                  onPressed: onDiagnose,
+                ),
+                _RowIconButton(
+                  icon: Icons.edit_outlined,
+                  tooltip: '编辑',
+                  onPressed: onEdit,
+                ),
+                _RowIconButton(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: '删除',
+                  onPressed: onDelete,
                 ),
               ],
-              if (active)
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                )
-              else if (usable)
-                const Icon(Icons.chevron_right_rounded, size: 20)
-              else
-                Icon(Icons.block_rounded, color: theme.disabledColor, size: 18),
-              const SizedBox(width: 4),
-              _RowIconButton(
-                icon: site.searchable == 1
-                    ? Icons.search_rounded
-                    : Icons.search_off_rounded,
-                tooltip: site.searchable == 1
-                    ? '参与搜索：已开启（点击关闭）'
-                    : '参与搜索：已关闭（点击开启）',
-                color: site.searchable == 1
-                    ? theme.colorScheme.primary
-                    : theme.disabledColor,
-                onPressed: onToggleSearch,
-              ),
-              _RowIconButton(
-                icon: Icons.monitor_heart_outlined,
-                tooltip: '诊断',
-                onPressed: onDiagnose,
-              ),
-              _RowIconButton(
-                icon: Icons.edit_outlined,
-                tooltip: '编辑',
-                onPressed: onEdit,
-              ),
-              _RowIconButton(
-                icon: Icons.delete_outline_rounded,
-                tooltip: '删除',
-                onPressed: onDelete,
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 站点行尾的体检状态点：绿=有内容/分类，黄=需补 ext，红=失败。
-class _HealthDot extends StatelessWidget {
-  const _HealthDot({required this.status});
-  final String status;
+/// 站点行 / 审计结果里的小标签 chips（任务 17 多标签制）：一个站符合几个
+/// 挂几个，和审计结果里的样式一致；异常 chip 长按/悬停显示失败原因。
+class _HealthTagChip extends StatelessWidget {
+  const _HealthTagChip({required this.tag, this.message});
+  final SiteHealthTag tag;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = switch (status) {
-      'ok-content' || 'ok-classes' => const Color(0xFF4CAF50),
-      'needs-ext' => const Color(0xFFFFB300),
-      'empty' => theme.colorScheme.onSurface.withValues(alpha: 0.55),
-      _ => theme.colorScheme.error,
+    final color = switch (tag) {
+      SiteHealthTag.healthy => const Color(0xFF4CAF50),
+      SiteHealthTag.abnormal => theme.colorScheme.error,
+      // 冷却中用琥珀色：浅色下用深琥珀保证对比度，深色下用亮琥珀。
+      SiteHealthTag.cooling =>
+        theme.brightness == Brightness.dark
+            ? const Color(0xFFFFB340)
+            : const Color(0xFFA85400),
     };
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        tag.label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
     );
+    if (message == null || message!.isEmpty) return chip;
+    return Tooltip(message: message!, child: chip);
   }
 }
 

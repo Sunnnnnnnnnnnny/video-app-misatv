@@ -1,0 +1,221 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/source_health.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/settings_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeHttp extends AppHttp {
+  @override
+  Future<HttpResponseText> getText(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+    bool useDoh = false,
+  }) async => throw Exception('no network in site-list test: $url');
+
+  @override
+  Future<HttpResponseText?> probeText(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+    int maxBytes = 32 << 10,
+    bool skipBinaryMedia = false,
+    useDoh = false,
+  }) async => null;
+}
+
+Future<AppState> _newApp() async {
+  final tokens = <String, String>{};
+  final source = SourceService(
+    CmsSource(_FakeHttp()),
+    JsSpiderService(driveTokens: () => tokens, localSeed: () => {}),
+    PySpiderService(driveTokens: () => tokens),
+    JarSpiderService(
+      driveTokens: () => tokens,
+      driveSeed: () => {},
+      http: _FakeHttp(),
+    ),
+  );
+  return AppState(
+    store: await LocalStore.create(),
+    http: _FakeHttp(),
+    sourceService: source,
+    searchService: SearchService(source),
+    driveTokens: tokens,
+  );
+}
+
+String _configJson(List<(String, String)> sites) => jsonEncode({
+  'sites': [
+    for (final (key, name) in sites)
+      {'key': key, 'name': name, 'type': 1, 'api': 'https://$key.example/api'},
+  ],
+});
+
+/// 用户 2026-12-06 15:46–15:47 反馈「站点列表优化一下，怎么连左对齐都
+/// 没有，名字旁那个箭头 icon 有啥用啊去掉，选中状态用条目的背景色区分」：
+/// - 列表头（提示文字 + 一键体检 / 多选）与行左对齐（之前外层 Column
+///   默认居中对齐，头部比内容窄时被居中）；
+/// - 删掉名字旁的箭头（整行本来就可点），不可用站的 block 图标保留；
+/// - 选中态改用行底色（强调色 8% 透明度，圆角 12），删掉对勾图标；
+/// - 状态改用多标签 chips（任务 17，取代原来单个健康点）：异常 / 健康 /
+///   冷却中只从 AppState.siteHealthTags 取；删除失败源也按共享健康度。
+/// displayName 核查：它在 name 为空时回退到 key，永远不为空；截图里
+/// “只有徽章 + key”是因为该站 name 本来就是空的，行结构没挤掉名字。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory supportDir;
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    supportDir = await Directory.systemTemp.createTemp('juju-site-list-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (_) async => supportDir.path);
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, null);
+    if (await supportDir.exists()) {
+      await supportDir.delete(recursive: true);
+    }
+  });
+
+  const sites = [('s1', '站一'), ('s2', '站二'), ('s3', '站三')];
+
+  Future<AppState> appWithSites() async {
+    final app = await _newApp();
+    await app.acceptEula();
+    app.profiles = [
+      ConfigProfile(
+        id: 'p1',
+        name: '源A',
+        url: 'https://p1.example/config.json',
+        rawJson: _configJson(sites),
+        importedAt: DateTime(2026),
+        siteCount: 3,
+      ),
+    ];
+    await app.activateProfile('p1');
+    await app.setActiveSite('s1');
+    return app;
+  }
+
+  Future<void> pumpSection(WidgetTester tester, AppState app) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: ThemeData.light(useMaterial3: true),
+          home: Scaffold(
+            body: ListView(
+              children: [
+                Builder(
+                  builder: (context) => subscriptionConfigSection(context, app),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('订阅与站点'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('选中行用底色区分，无对勾；无名字旁箭头', (tester) async {
+    final app = await appWithSites();
+    await pumpSection(tester, app);
+
+    expect(find.text('站一'), findsOneWidget);
+    expect(find.text('站二'), findsOneWidget);
+    expect(find.text('站三'), findsOneWidget);
+    // 对勾与箭头都不应再出现（不可用站的 block 图标保留，本例三个站都可用）。
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    // 选中行（站一）有且仅有一处强调色 8% 的行底色。
+    final primary = ThemeData.light(useMaterial3: true).colorScheme.primary;
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color ==
+                primary.withValues(alpha: 0.08),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('列表头与行左对齐', (tester) async {
+    final app = await appWithSites();
+    await pumpSection(tester, app);
+
+    final hintDx = tester.getTopLeft(find.text('按主页真实返回判定可用性（并发 4）')).dx;
+    // 站点行首字方块里的字（站一的「站」）左边缘应与提示文字一致。
+    final tileDx = tester.getTopLeft(find.text('站').first).dx;
+    expect((hintDx - tileDx).abs(), lessThan(1.0));
+  });
+
+  testWidgets('站点行展示多标签：异常 / 健康 + 冷却中', (tester) async {
+    final app = await appWithSites();
+    final configSites = app.config!.sites;
+    final s2 = configSites.firstWhere((s) => s.key == 's2');
+    final s3 = configSites.firstWhere((s) => s.key == 's3');
+    // s2：最近一次探测失败 → 异常。
+    app.cacheHomeProbe(SourceHealth.failure(s2, '主页请求超时'));
+    // s3：最近一次探测 ok → 健康；再失败两次进冷却 → 健康 + 冷却中。
+    app.cacheHomeProbe(
+      const SourceHealth(
+        key: 's3',
+        name: '站三',
+        status: 'ok-content',
+        message: '有内容',
+      ),
+    );
+    app.searchService.markSiteFailed(s3, 'fail 1');
+    app.searchService.markSiteFailed(s3, 'fail 2');
+    await pumpSection(tester, app);
+
+    expect(find.text('异常'), findsOneWidget);
+    expect(find.text('健康'), findsOneWidget);
+    expect(find.text('冷却中'), findsOneWidget);
+    // 没探过的站一不挂标签：三个 chip 各只出现一次已由上面断言覆盖。
+  });
+
+  testWidgets('删除失败源按共享健康度', (tester) async {
+    final app = await appWithSites();
+    final s2 = app.config!.sites.firstWhere((s) => s.key == 's2');
+    app.cacheHomeProbe(SourceHealth.failure(s2, '主页请求超时'));
+    await pumpSection(tester, app);
+
+    expect(find.text('删除失败源（1）'), findsOneWidget);
+    await tester.tap(find.text('删除失败源（1）'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除').last);
+    await tester.pumpAndSettle();
+    expect(find.text('站二'), findsNothing);
+    expect(find.text('站一'), findsOneWidget);
+    expect(find.text('站三'), findsOneWidget);
+  });
+}

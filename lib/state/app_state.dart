@@ -699,6 +699,9 @@ class AppState extends ChangeNotifier {
       }
     }
     _recordProbe(health);
+    // 单站探测（行诊断、切站审计）也要刷新界面：标签、审计列表、选择器
+    // 都读最新探测表；全量审计本来就每条结果通知一次，这里多通知一次无害。
+    notifyListeners();
     return health;
   }
 
