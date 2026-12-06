@@ -31,6 +31,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Restore google-services.json (Crashlytics)
+        # Firebase 配置不进仓库（.gitignore）：CI 上从 GOOGLE_SERVICES_JSON
+        # secret（文件内容的 base64）恢复；缺 secret 时跳过，Crashlytics
+        # 静默关闭，构建不受影响（android/app/build.gradle.kts 只在文件
+        # 存在时应用 google-services 插件）。
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
+            echo "google-services.json restored from secret"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON secret 未设置，Crashlytics 不启用"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
