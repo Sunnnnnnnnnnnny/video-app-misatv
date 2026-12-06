@@ -41,7 +41,6 @@ Widget importTopSection(BuildContext context, AppState app) {
 /// 的 runImportDefaultSources。
 Widget subscriptionConfigSection(BuildContext context, AppState app) {
   final theme = Theme.of(context);
-  final profile = app.activeProfile;
   final sites = app.config?.sites ?? const <SourceBean>[];
   return _Section(
     title: '订阅与站点',
@@ -105,47 +104,10 @@ Widget subscriptionConfigSection(BuildContext context, AppState app) {
             ],
           ),
           const SizedBox(height: 8),
-          for (final profile in app.standaloneVodProfiles) ...[
-            _ProfileTile(profile: profile, app: app),
-            const SizedBox(height: 8),
-          ],
-          for (final group in app.depotGroups) ...[
-            _DepotGroupTile(group: group, app: app),
-            const SizedBox(height: 8),
-          ],
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text('站点', style: theme.textTheme.titleSmall),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  profile == null ? '' : '（${profile.name}）',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${app.usableSites.length} / ${sites.length} 可用',
-                style: theme.textTheme.labelSmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (sites.isEmpty)
-            const EmptyState(
-              icon: Icons.source_outlined,
-              title: '没有站点',
-              message: '当前订阅没有站点',
-              compact: true,
-            )
-          else
-            _SiteList(sites: sites, app: app),
+          // 订阅列表是两级手风琴（视觉稿 v3.0.2）：一行一个订阅，
+          // 点一下激活该源并展开它的站点，再点收起；一次只展开一个。
+          // 上方的本地导入 / 历史 / 合并导出按钮不动。
+          _SubscriptionAccordion(app: app),
         ],
       ],
     ),

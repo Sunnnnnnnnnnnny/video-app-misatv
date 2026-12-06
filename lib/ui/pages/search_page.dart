@@ -6,13 +6,12 @@ import '../../app.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
 import '../../services/matching/title_matching.dart';
-import '../../core/utils/responsive.dart';
 import '../../state/app_state.dart';
 import '../widgets/apple_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/source_picker.dart';
+import '../widgets/source_site_accordion.dart';
 import '../widgets/source_variants_sheet.dart';
 import 'detail_page.dart';
 import 'folder_page.dart';
@@ -380,7 +379,7 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
     setState(() => _pinnedSiteKey = site?.key);
-    _search(base);
+    unawaited(_search(base));
   }
 
   void _closeAtMode() {
@@ -407,7 +406,7 @@ class _SearchPageState extends State<SearchPage> {
         _keyword.isNotEmpty &&
         _controller.text.trim() == _keyword;
     setState(() => _pinnedSiteKey = null);
-    if (rerun) _search(_keyword);
+    if (rerun) unawaited(_search(_keyword));
   }
 
   /// 回到搜索首页（清空结果与输入，重新看到搜索历史）。
@@ -429,7 +428,7 @@ class _SearchPageState extends State<SearchPage> {
     _focusNode.unfocus();
   }
 
-  void _search(String keyword) {
+  Future<void> _search(String keyword) async {
     final app = AppScope.of(context);
     final sites = _searchableSites(app);
     var query = keyword.trim();
@@ -460,7 +459,8 @@ class _SearchPageState extends State<SearchPage> {
     // 第一次搜索时按需预热 JAR 源（不再启动定时预热）。
     unawaited(app.warmUpJarSitesOnDemand());
 
-    var scope = sites;
+    // 搜索范围：置顶单站 > 全部站（开关开） > 当前源。
+    List<SourceBean> scope;
     final pin = pinKey;
     if (pin != null) {
       final pinned = [
@@ -469,9 +469,28 @@ class _SearchPageState extends State<SearchPage> {
       ];
       if (pinned.isEmpty) {
         pinKey = null;
+        scope = sites;
       } else {
         scope = pinned;
+        if (app.searchService.isSearchUnsupported(pin)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('「${pinned.first.displayName}」暂不支持搜索')),
+          );
+          return;
+        }
       }
+    } else if (app.searchAllSites) {
+      // 开关打开时汇总可能还没完成（刚打开开关就搜）：等它汇总完再搜，
+      // 汇总结果按会话缓存，第二次起直接命中。
+      final all = await app.allUsableSites();
+      if (!mounted) return;
+      final filter = app.contentFilter;
+      final scoped = filter.active
+          ? all.where((s) => !filter.blocksSource(s)).toList()
+          : all;
+      scope = scoped.where((s) => s.searchable == 1).toList();
+    } else {
+      scope = sites;
     }
     if (scope.isEmpty) {
       ScaffoldMessenger.of(context)
@@ -540,7 +559,7 @@ class _SearchPageState extends State<SearchPage> {
         // 详情页发起的外部搜索默认搜全部源，不继承搜索框里手工置顶的源。
         _pinnedSiteKey = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _search(keyword);
+          if (mounted) unawaited(_search(keyword));
         });
       }
     }
@@ -569,7 +588,6 @@ class _SearchPageState extends State<SearchPage> {
         ? progress.aggregatedItems
         : (progress.sourceItems[_filterSourceKey] ?? const <VodItem>[]);
 
-    final wide = Responsive.isWideLayout(context);
     final searchField = CompositedTransformTarget(
       key: _fieldKey,
       link: _fieldLink,
@@ -640,7 +658,11 @@ class _SearchPageState extends State<SearchPage> {
                             if (app.config != null)
                               Text(
                                 pinnedSite == null
-                                    ? '同时搜索 ${searchSites.length} 个站点'
+                                    ? (app.searchAllSites
+                                          ? (app.allSitesReady
+                                                ? '同时搜索全部源 ${app.allSearchableSitesCount} 个站点'
+                                                : '正在汇总全部站点…')
+                                          : '同时搜索 ${searchSites.length} 个站点')
                                     : '仅搜索 ${pinnedSite.displayName}',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.onSurface.withValues(
@@ -651,26 +673,37 @@ class _SearchPageState extends State<SearchPage> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        if (wide)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                        searchField,
+                        // 「搜索全部站」开关：默认关，只搜当前源；打开后搜
+                        // 所有已导入订阅的站（去重、分批、有进度可取消）。
+                        if (app.config != null) ...[
+                          const SizedBox(height: 12),
+                          AppleGroup(
                             children: [
-                              Expanded(child: searchField),
-                              const SizedBox(width: 12),
-                              ApplePill(
-                                label: '源：${app.activeProfile?.name ?? '未选择'}',
-                                onTap: () => showProfilePicker(context),
-                              ),
-                              const SizedBox(width: 8),
-                              ApplePill(
-                                label:
-                                    '站点：${app.activeSite?.displayName ?? '未选择'}',
-                                onTap: () => showSourcePicker(context),
+                              AppleGroupRow(
+                                icon: Icons.public_rounded,
+                                title: '搜索全部站',
+                                subtitle: app.searchAllSites
+                                    ? (app.allSitesReady
+                                          ? '搜所有已导入源的站 · ${app.allSearchableSitesCount} 个，慢一些，有进度'
+                                          : '正在汇总全部站点…')
+                                    : '只搜当前源的站，速度快',
+                                trailing: Switch.adaptive(
+                                  value: app.searchAllSites,
+                                  onChanged: (v) =>
+                                      unawaited(app.setSearchAllSites(v)),
+                                ),
                               ),
                             ],
-                          )
-                        else
-                          searchField,
+                          ),
+                        ],
+                        // 「源 / 站点」两级手风琴选择器（视觉稿 v3.0.2）：
+                        // 原来两张卡片合成一行，点开展开，先选源再选站，
+                        // 点站名选定并收起；搜索全部站打开时置灰不可点。
+                        if (app.config != null) ...[
+                          const SizedBox(height: 12),
+                          const SourceSiteAccordion(),
+                        ],
                         // 类型快捷筛选：往搜索框里写 `type:电影` 前缀，
                         // 用户再输片名回车；只在浏览态显示。
                         if (progress == null) ...[
@@ -762,7 +795,7 @@ class _SearchPageState extends State<SearchPage> {
                                     fontWeight: FontWeight.w600,
                                     color: theme.colorScheme.primary,
                                   ),
-                                  onPressed: () => _search(keyword),
+                                  onPressed: () => unawaited(_search(keyword)),
                                 ),
                             ],
                           ),

@@ -1,5 +1,18 @@
 # 更新日志
 
+## [3.0.2] — 2026-12-06
+
+搜索页加「搜索全部站」开关（默认关）、播放地址先校验再交给播放器、CMS 搜索与请求的小修；源 / 站点选择器与设置页订阅列表统一改成两级手风琴（视觉稿 v3.0.2 已确认）。
+
+- **搜索页「源 / 站点」合成一个两级手风琴选择器**：原来搜索栏右边的「源」「站点」两个胶囊、以及片库顶部的「源」「站点」两张卡片，合成搜索页顶部的一行（当前源 · 当前站点 + 副标题「源：X（N 个订阅）/ 站点：Y · M 个可用」）。点一行在原地展开：先选源（独立订阅与多仓子仓，当前源默认展开），再选这个源下面的站，点站名选定并收起；一次只展开一个源；展开时箭头旋转 90°。点一个源先激活它（懒加载子仓此时拉取，失败弹提示且不展开），再展开它的站点；站点行带状态点（可用绿 / 暂无内容或暂不支持搜索橙）。搜索全部站打开时整行置灰、不可点，标题变成「全部源 · 全部站点」。新组件 `lib/ui/widgets/source_site_accordion.dart` 与设置页共用 `lib/ui/widgets/accordion_row.dart`；搜索范围、N 个站点提示、类型快捷筛选、最近搜索、@ 置顶、自动跳有内容站都不变。
+- **设置页订阅列表也改成两级手风琴**：订阅不再平铺成大卡片。`subscriptionConfigSection` 里只剩一行行紧凑的订阅：名字（14px 粗体）+ 站点数与状态（10px，刷新时间单独换一行），前面没有选中圆圈；点一下激活该源并展开它的站点列表（原来底部的「站点」分组直接并进展开区域，体检 / 多选 / 删除 / 切换站点都在），再点收起；一次只展开一个。点多仓展开它的子仓，再点子仓展开它的站点。刷新 / 编辑 / 删除还在行尾（与旧卡片同款逻辑）。顶部的本地导入 / 历史 / 合并导出按钮和顶部的「导入」组不动。新组件 `_SubscriptionAccordion`（`lib/ui/pages/settings/source_widgets.dart`），旧的 `_ProfileTile` / `_DepotGroupTile` 已删除。
+- **「搜索全部站」开关（搜索栏下面，默认关闭）**：关着只搜当前源，和以前完全一样；打开后搜所有已导入订阅的可用且 searchable==1 的站点。同一站点出现在多个源里只搜一次（按 api 去重）；已确认「暂不支持搜索」的站跳过；沿用现有并发上限（Android CMS 8 / 蜘蛛 10）分批跑，进度条与取消按钮和以前一样，全量约 700 个站，慢是正常的。开关状态持久化（`juju.searchAllSites`），下次打开搜索页还记得。打开开关即在后台汇总全部站点（逐条解析各订阅 rawJson，未加载的多仓子仓不计入；同一会话内缓存，订阅增删 / 刷新后自动重新汇总）；刚打开就搜会等汇总完再开始，标题栏会显示「正在汇总全部站点…」再变成「同时搜索全部源 N 个站点」。源/站点选择器在开关打开时置灰不可点（随两级手风琴选择器一并实现）。
+- **播放地址先校验再交给播放器（用户 2026-12-06 11:05 遇到的「播放器打开失败：invalid or unsupported media」）**：新增 `AppHttp.probeMedia`（`lib/core/net/app_http.dart`），Range 只取 1KB 就断开，按状态码与内容类型把地址分成可播 / 已失效（404/403/410）/ 是网页 / 未知四种；403 时改用浏览器 UA 重试一次（部分资源站只拦 okhttp UA）；超时、网络异常、本机中继地址一律判「未知」原样放行，不把本来能播的地址拦掉。`SourceService._resolvePlayInner`（`lib/services/source_service.dart`）对直链先探测：已失效或返回 HTML 页面的直接失败并提示「请换线路或换源」，播放页会触发原有的自动换线路；云播播放页（/play/、/share/ 等）跳过探测，交给后续 `unwrapPlayPage`。`PlayPageUnwrap.unwrap`（`lib/services/play_page_unwrap.dart`）也改成先探测：404/403 直接失败；页面里取不出直链时不再把 HTML 页面交给播放器，而是明确失败并提示换线路/换源；失败原因按地址记在本会话备忘里。正常播放只多一次轻量探测。
+- **CMS 搜索跳过「暂不支持搜索」的站**：有的 CMS 站配置写 searchable=1，实际接口回「暂不支持搜索」（索尼 / 无印 / 天涯等 5 个站）。`CmsSource.search` 识别到这句就抛专用异常 `SearchUnsupportedException`（`lib/models/vod.dart`）；`SearchService` 捕获后记入本会话备忘，后续搜索直接跳过该站，不计入熔断，本轮记一条带「暂不支持搜索」原因的空结果。@ 置顶到这种站时直接提示「暂不支持搜索」不再空跑。
+- **CMS 请求也走 UA 阶梯**：`CmsSource._fetch`（`lib/services/cms_source.dart`）在 403 时用浏览器 UA 重试一次（极速资源对 okhttp UA 回 403、浏览器 UA 回 200），和订阅拉取同款阶梯；浏览器 UA 集中到 `AppHttp.browserUserAgent`。
+- **导入默认源的初始进度不再写死 0/17**：`runImportDefaultSources`（`lib/ui/widgets/import_defaults_action.dart`）开始前先读清单算真实总数（新增 `BuiltinSources.importableCount`），13 条源显示「正在导入默认源 0/13」。
+- **测试**：新增 `test/app_http_probe_media_test.dart`（本机 HTTP 服务：m3u8 / mp4 / HTML 页 / 404 / 403+浏览器 UA 重试 / 超时）；`test/play_page_unwrap_test.dart` 追加解不出直链与 404 的明确失败；新增 `test/cms_source_test.dart`（「暂不支持搜索」抛专用异常、403 走浏览器 UA 重试）；`test/search_service_test.dart` 追加备忘：不支持搜索的站第二次搜索不再请求。
+
 ## [3.0.1] — 2026-12-06
 
 安全区修复：v3.0.0 实机反馈，Android 手机上根 Tab 页大标题被画到状态栏下面（「搜索」顶部被裁、与通知图标重叠），原因是三个根 Tab 页都没有留状态栏安全区。
