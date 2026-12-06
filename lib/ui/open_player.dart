@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/platform/player_window.dart';
-import '../models/site_config.dart';
 import '../services/player/player_window_session.dart';
 import '../state/app_state.dart';
 import 'default_external_player.dart';

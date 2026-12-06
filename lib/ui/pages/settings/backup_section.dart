@@ -12,7 +12,6 @@ Widget dataBackupSection(
   AppState app,
   SettingsPageState state,
 ) {
-  final theme = Theme.of(context);
   return _Section(
     title: '数据',
     icon: Icons.storage_rounded,
