@@ -294,6 +294,12 @@ void main() {
     expect(calls['https://example.com/站点/0'], 2);
     expect(calls['https://example.com/站点/1'], 2);
     // 刷新完行还展开着，标签仍在；全程没有「审计」字样。
+    // 刷新收尾会重新展开该源行（点行内按钮也可能顺带触发行切换），
+    // 检测是真时间异步跑的：先等一会让收尾的 setState 落下，再断言。
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('站点0'), findsOneWidget);
     expect(find.textContaining('审计'), findsNothing);
   });

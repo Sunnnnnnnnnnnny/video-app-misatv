@@ -147,6 +147,15 @@ void main() {
         rawJson: _configJson(sites),
         importedAt: DateTime(2026),
         siteCount: 3,
+        // 真实导入的订阅自带导入报告（3 个站都可用）；直接构造档案时
+        // 也带上，否则源行副标题会显示「3 站点 · 0 可用」。
+        report: const ImportReport(
+          total: 3,
+          ok: 3,
+          skipped: 0,
+          degraded: 0,
+          items: [],
+        ),
       ),
     ];
     await app.activateProfile('p1');

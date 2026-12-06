@@ -758,6 +758,9 @@ class AppState extends ChangeNotifier {
   void cacheHomeProbe(SourceHealth health) {
     _homeProbeCache[health.key] = health;
     _recordProbe(health);
+    // 探测表是界面直接读的状态（站点行标签、needs-ext 操作都读它），
+    // 写进来就要通知重建，否则片库/测试里注入的状态界面看不到。
+    notifyListeners();
   }
 
   /// 从 [afterKey] 之后按健康站点顺序串行探测，直到找到有内容的站点。

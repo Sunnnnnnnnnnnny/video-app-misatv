@@ -163,8 +163,9 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // 手动刷新站点状态（用户 2026-12-06 22:56）：立即重新检测该源
-          // 全部站点，不受两小时节流限制。图标比管理按钮更小、更淡，
-          // 不抢眼；检测时变成小转圈。不要「审计」字样。
+          // 全部站点，不受两小时节流限制。图标用 sync（与管理按钮的
+          // refresh_rounded 区分开，两个刷新放一起不至于认错），比管理
+          // 按钮更小、更淡，不抢眼；检测时变成小转圈。不要「审计」字样。
           if (_checkingProfileId == profile.id)
             const SizedBox(
               width: 16,
@@ -177,7 +178,7 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
               onPressed: _busyProfileId == profile.id
                   ? null
                   : () => _refreshSource(profile),
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: const Icon(Icons.sync_rounded, size: 16),
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
@@ -268,7 +269,14 @@ class _SourceSiteAccordionState extends State<SourceSiteAccordion> {
     }
     setState(() => _checkingProfileId = profile.id);
     await app.recheckCurrentSource();
-    if (mounted) setState(() => _checkingProfileId = null);
+    if (mounted) {
+      // 刷新是冲着这个源的站点来的：行保持展开，标签更新后用户直接看到。
+      // 刷新按钮在行内，点它也可能顺带触发行切换，这里收尾时重新展开兜底。
+      setState(() {
+        _checkingProfileId = null;
+        _expandedProfileId = profile.id;
+      });
+    }
   }
 
   /// 选源：激活（懒加载源先拉取）→ 展开站点列表 → 后台自动检测该源全部站点。
