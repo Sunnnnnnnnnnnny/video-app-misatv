@@ -948,15 +948,6 @@ class SettingsPageState extends State<SettingsPage> {
                                 contentPadding: EdgeInsets.zero,
                               ),
                               SwitchListTile.adaptive(
-                                value: app.playerSettings.autoLandscape,
-                                onChanged: (v) => app.setPlayerSettings(
-                                  app.playerSettings.copyWith(autoLandscape: v),
-                                ),
-                                title: const Text('播放时自动横屏'),
-                                subtitle: const Text('移动端进入播放器自动横屏并隐藏系统栏'),
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              SwitchListTile.adaptive(
                                 value: app.playerSettings.autoSwitchLine,
                                 onChanged: (v) => app.setPlayerSettings(
                                   app.playerSettings.copyWith(

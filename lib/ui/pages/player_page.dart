@@ -234,7 +234,6 @@ class _PlayerPageState extends State<PlayerPage>
     'com.juju.player/sleep_inhibitor',
   );
   bool _portraitFullscreen = false;
-  bool _manualOrientationLocked = false;
   String? _verticalDragMode;
   double? _androidBrightness;
   bool _brightnessOverridden = false;
@@ -461,12 +460,9 @@ class _PlayerPageState extends State<PlayerPage>
     if (apply != null) {
       unawaited(apply(size.width, size.height));
     }
-    if (_isAndroid &&
-        !_manualOrientationLocked &&
-        _app.playerSettings.autoLandscape) {
-      final isPortraitVideo = size.height > size.width * 1.05;
-      unawaited(_applyAndroidOrientation(portrait: isPortraitVideo));
-    }
+    // 不按视频比例锁方向：竖屏视频竖着播、横屏视频横着播，由画面比例
+    // 决定，不由方向锁决定；手机物理旋转仍可转（方向不锁 = 跟随传感器）。
+    // 想固定横 / 竖屏用播放器里的方向按钮手动切。
   }
 
   void _syncAudioTracks(VideoPlayerController controller) {
@@ -575,21 +571,9 @@ class _PlayerPageState extends State<PlayerPage>
     }
     _lastAppliedBufferMin = _app.playerSettings.bufferMinSec;
     _lastAppliedBufferMax = _app.playerSettings.bufferMaxSec;
-    // 移动端播放时自动横屏：进入播放器即请求横屏，并隐藏系统栏
-    // 避免系统状态栏/导航栏的白色条盖住播放器按键；退出时（dispose）恢复。
-    if (_isMobile && _app.playerSettings.autoLandscape) {
-      unawaited(
-        SystemChrome.setPreferredOrientations(<DeviceOrientation>[
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      );
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
-      _landscapeUiApplied = true;
-      _portraitFullscreen = false;
-    }
+    // 不自动横屏：进播放器保持手机当前方向，不锁方向也不强制沉浸；
+    // 想横屏用播放器里的全屏按钮（_toggleFullscreen）或方向按钮
+    // （_applyAndroidOrientation）手动切。
     if (_isAndroid) {
       unawaited(_syncAndroidDeviceState());
     }
@@ -2229,14 +2213,11 @@ class _PlayerPageState extends State<PlayerPage>
     } catch (_) {}
   }
 
-  Future<void> _applyAndroidOrientation({
-    required bool portrait,
-    bool manual = false,
-  }) async {
+  /// 手动切方向（播放器里的方向按钮）：锁到横屏或竖屏，并隐藏系统栏。
+  ///
+  /// 只由用户点按钮触发；进播放器与视频加载都不调这里。
+  Future<void> _applyAndroidOrientation({required bool portrait}) async {
     if (!_isAndroid) return;
-    if (manual) {
-      _manualOrientationLocked = true;
-    }
     if (mounted) {
       setState(() {
         _portraitFullscreen = portrait;
@@ -2601,17 +2582,17 @@ class _PlayerPageState extends State<PlayerPage>
             defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.macOS);
     // 离开播放器时恢复系统栏与方向：全屏过的桌面窗口退出全屏，
-    // 移动端全屏 / 自动横屏隐藏的系统栏恢复为 edgeToEdge，
-    // 自动横屏锁定的方向解除，交还系统。
+    // 移动端全屏 / 手动切方向隐藏的系统栏恢复为 edgeToEdge，
+    // 锁定的方向解除，交还系统。
     if (_fullscreen && isDesktop) {
       setWindowFullscreen(false);
     } else if (_fullscreen && !isDesktop) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     } else if (_landscapeUiApplied && !isDesktop) {
-      // 自动横屏隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
+      // 手动切方向隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
-    // 移动端自动横屏：离开播放器时恢复方向，解除锁定，交还系统。
+    // 移动端：离开播放器时恢复方向（手动切过方向也解除锁定），交还系统。
     if (_opened && _isMobile) {
       unawaited(
         SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
@@ -4010,7 +3991,6 @@ class _PlayerPageState extends State<PlayerPage>
                             unawaited(
                               _applyAndroidOrientation(
                                 portrait: !_portraitFullscreen,
-                                manual: true,
                               ),
                             );
                           },

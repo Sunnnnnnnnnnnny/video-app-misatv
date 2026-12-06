@@ -19,25 +19,26 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: 28,
-          vertical: compact ? 20 : 48,
-        ),
-        child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxH = constraints.maxHeight;
+        // 完整内容约 183px 高；可用高度不足 200px 时自动用紧凑样式
+        //（小图标、小 padding），让内容更可能一次放得下。
+        final tight = maxH.isFinite && maxH < 200;
+        final useCompact = compact || tight;
+        final content = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: compact ? 46 : 64,
-              height: compact ? 46 : 64,
+              width: useCompact ? 46 : 64,
+              height: useCompact ? 46 : 64,
               decoration: BoxDecoration(
                 color: theme.colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Icon(
                 icon,
-                size: compact ? 24 : 30,
+                size: useCompact ? 24 : 30,
                 color: theme.colorScheme.primary,
               ),
             ),
@@ -60,8 +61,23 @@ class EmptyState extends StatelessWidget {
             ],
             if (action != null) ...[const SizedBox(height: 18), action!],
           ],
-        ),
-      ),
+        );
+        // 再矮也包一层内部滚动，保证任何高度都不溢出：
+        // 高度够时 SingleChildScrollView 按内容自适应，观感与原来一样；
+        // 横屏矮屏（剩余约 75px）时在框内滚动，而不是报溢出。
+        // 外层 padding 也放进滚动区，避免固定 padding 把可用高度吃成负数。
+        return Center(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 28,
+                vertical: useCompact ? 12 : 48,
+              ),
+              child: content,
+            ),
+          ),
+        );
+      },
     );
   }
 }
