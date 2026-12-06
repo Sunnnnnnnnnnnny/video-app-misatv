@@ -83,7 +83,11 @@ void main() {
     }
   });
 
-  Future<void> pumpPhoneShell(WidgetTester tester, AppState app) async {
+  Future<void> pumpPhoneShell(
+    WidgetTester tester,
+    AppState app, {
+    bool disableAnimations = false,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -91,12 +95,16 @@ void main() {
         state: app,
         child: MaterialApp(
           theme: ThemeData.light(useMaterial3: true),
-          home: const MediaQuery(
+          home: MediaQuery(
+            // 注意：这里显式给了 MediaQueryData（模拟刘海屏的 padding），
+            // 它会盖住 WidgetsApp 从平台读到的那份；减弱动效也要从这里传，
+            // 否则 AppShell 里的 MediaQuery.disableAnimationsOf 读不到。
             data: MediaQueryData(
-              size: Size(390, 844),
-              padding: EdgeInsets.only(top: 47, bottom: 34),
+              size: const Size(390, 844),
+              padding: const EdgeInsets.only(top: 47, bottom: 34),
+              disableAnimations: disableAnimations,
             ),
-            child: AppShell(),
+            child: const AppShell(),
           ),
         ),
       ),
@@ -125,7 +133,13 @@ void main() {
     expect(row, findsOneWidget);
     expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
 
-    final semantics = tester.getSemantics(row);
+    // 注意：不能用 getSemantics(find.byType(AccordionRow))——AccordionRow
+    // 外层包了 Opacity（没有语义节点），find 会一路走到祖先节点。
+    // 直接找 AccordionRow 自己的 Semantics 控件（button: true 的那个）。
+    Finder accordionSemantics() => find.byWidgetPredicate(
+      (w) => w is Semantics && (w.properties.button ?? false),
+    );
+    final semantics = tester.getSemantics(accordionSemantics());
     expect(semantics.flagsCollection.isButton, isTrue);
     expect(semantics.flagsCollection.isExpanded.toBoolOrNull(), isFalse);
 
@@ -133,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .getSemantics(find.byType(AccordionRow))
+          .getSemantics(accordionSemantics())
           .flagsCollection
           .isExpanded
           .toBoolOrNull(),
@@ -185,12 +199,7 @@ void main() {
   testWidgets('减弱动效开着时底栏去掉毛玻璃模糊，变实色', (tester) async {
     final app = await _newApp();
     await app.acceptEula();
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(
-      () => tester.platformDispatcher.clearAccessibilityFeaturesTestValue(),
-    );
-    await pumpPhoneShell(tester, app);
+    await pumpPhoneShell(tester, app, disableAnimations: true);
 
     // Flutter 不暴露系统的减弱透明度开关，用同一组减弱视觉效果信号兜底。
     expect(find.byType(BackdropFilter), findsNothing);
