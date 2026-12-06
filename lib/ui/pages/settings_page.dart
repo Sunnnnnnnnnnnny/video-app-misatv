@@ -40,16 +40,15 @@ import '../../services/player/external_players.dart';
 import '../../services/py_runtime_service.dart';
 import '../../services/relay/local_relay.dart';
 import '../../state/app_state.dart';
+import '../widgets/apple_widgets.dart';
 import '../widgets/drive_cookie_dialog.dart';
 import '../widgets/drive_web_login_dialog.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/apple_widgets.dart';
-import '../widgets/accordion_row.dart';
 import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
 import '../widgets/name_input_dialog.dart';
 import '../widgets/page_title_bar.dart';
-import '../widgets/repo_picker.dart';
+import '../widgets/source_site_accordion.dart';
 import '../widgets/uc_tv_login_dialog.dart';
 import '../widgets/update_dialog.dart';
 import '../widgets/xunlei_login_dialog.dart';
@@ -60,15 +59,13 @@ import 'settings/builtin_source_tiles.dart';
 import 'sync_page.dart';
 import 'video_downloads_page.dart';
 
-part 'settings/audit_section.dart';
 part 'settings/backup_section.dart';
 part 'settings/common_tiles.dart';
 part 'settings/dialogs.dart';
 part 'settings/font_packs_dialog.dart';
 part 'settings/import_section.dart';
 part 'settings/runtime_tiles.dart';
-part 'settings/site_section.dart';
-part 'settings/source_section.dart';
+part 'settings/subscription_section.dart';
 part 'settings/source_widgets.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -257,9 +254,7 @@ class SettingsPageState extends State<SettingsPage> {
                           summary: const Text('每 6 小时自动更新；可发现新源'),
                           child: BuiltinSourceTiles(app: app),
                         ),
-                        sourceSection(context, app),
-                        const SizedBox(height: 16),
-                        siteSection(context, app),
+                        subscriptionSection(context, app),
                         const SizedBox(height: 16),
                         _Section(
                           title: 'Kazumi 规则',
@@ -359,10 +354,6 @@ class SettingsPageState extends State<SettingsPage> {
                             ],
                           ),
                         ),
-                      ],
-                      if (_pageIndex == _contentPage) ...[
-                        const SizedBox(height: 16),
-                        AuditSection(app: app),
                       ],
                       if (_pageIndex == _playPage) ...[
                         _Section(

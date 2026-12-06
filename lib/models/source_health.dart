@@ -11,7 +11,7 @@ import 'vod.dart';
 /// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
 /// 没探过、也没冷却的站不挂标签。
 /// 标签由 [AppState.siteHealthTags] 统一算（最新探测结果 + 熔断器记录），
-/// 审计列表、设置页站点行、搜索页选择器都用它，不要各写一套。
+/// 自动检测、设置页站点行、搜索页选择器都用它，不要各写一套。
 enum SiteHealthTag {
   healthy('健康'),
   abnormal('异常'),
@@ -122,7 +122,7 @@ class SourceHealth {
 
   factory SourceHealth.failure(SourceBean site, Object error) {
     final raw = error is SourceException ? error.message : '$error';
-    // 审计报告会导出给用户 / 贴到反馈里：先把 URL 里的凭据遮掉。
+    // 失败原因会显示在站点行（异常标签的 Tooltip）上：先把 URL 里的凭据遮掉。
     final message = redactQueryValues(raw.replaceAll('\n', ' ').trim());
     return SourceHealth(
       key: site.key,

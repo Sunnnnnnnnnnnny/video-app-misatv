@@ -18,14 +18,25 @@ import 'package:juju/state/app_state.dart';
 import 'package:juju/ui/widgets/source_site_accordion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeHttp extends AppHttp {
+/// 按 URL 返回写死的 CMS 首页体；不在表里的 URL 直接抛错（模拟请求失败）。
+class _ProbeFakeHttp extends AppHttp {
+  _ProbeFakeHttp(this.bodies, this.calls);
+
+  final Map<String, String> bodies;
+  final Map<String, int> calls;
+
   @override
   Future<HttpResponseText> getText(
     String url, {
     Map<String, String>? headers,
     Duration timeout = const Duration(seconds: 15),
     bool useDoh = false,
-  }) async => throw Exception('no network in accordion test: $url');
+  }) async {
+    calls[url] = (calls[url] ?? 0) + 1;
+    final body = bodies[url];
+    if (body == null) throw Exception('probe fake: no body for $url');
+    return HttpResponseText(url, body, 200);
+  }
 
   @override
   Future<HttpResponseText?> probeText(
@@ -34,25 +45,37 @@ class _FakeHttp extends AppHttp {
     Duration timeout = const Duration(seconds: 15),
     int maxBytes = 32 << 10,
     bool skipBinaryMedia = false,
-    useDoh = false,
+    bool useDoh = false,
   }) async => null;
 }
 
-Future<AppState> _newApp() async {
+String _cmsBody(List<String> names) => jsonEncode({
+  'list': [
+    for (var i = 0; i < names.length; i++)
+      {'vod_id': '$i', 'vod_name': names[i], 'vod_pic': ''},
+  ],
+  'class': [],
+});
+
+Future<AppState> _newApp(
+  Map<String, String> bodies,
+  Map<String, int> calls,
+) async {
   final tokens = <String, String>{};
+  final http = _ProbeFakeHttp(bodies, calls);
   final source = SourceService(
-    CmsSource(_FakeHttp()),
+    CmsSource(http),
     JsSpiderService(driveTokens: () => tokens, localSeed: () => {}),
     PySpiderService(driveTokens: () => tokens),
     JarSpiderService(
       driveTokens: () => tokens,
       driveSeed: () => {},
-      http: _FakeHttp(),
+      http: http,
     ),
   );
   return AppState(
     store: await LocalStore.create(),
-    http: _FakeHttp(),
+    http: http,
     sourceService: source,
     searchService: SearchService(source),
     driveTokens: tokens,
@@ -87,19 +110,18 @@ ConfigProfile _profile({
   siteCount: sites.length,
 );
 
-/// 任务 16（用户 2026-12-06 16:01）：首页片库不再展示源的切换，只做当前源
-/// 下健康站点的切换。
+/// v3.0.5（用户 2026-12-06 22:18–22:19 重新设计）：源和站点用一个联级
+/// 手风琴选择——源行展开后下面就是它的站点；设置页与搜索页共用同一个组件。
 ///
-/// - 选择器只切站点：去掉源切换那一级，不再能从这里换源（源的切换只在
-///   设置页的「源」分组里做，任务 15）。
-/// - 选择器只列当前源下的健康站点（健康口径与任务 15 一致：可用且未冷却、
-///   未被标记失败；没审计过、无失败记录的站按健康算）。
-/// - 选择器头部仍显示当前源（只作标识，不可点切换）+ 当前站点；副标题写
-///   该源的站点数（健康 / 可用）。
-/// - 设置页的「站点」分组不受这条限制：那里是管理列表，展示该源的全部
-///   站点并带健康标签（见 settings_site_list_test）。
+/// - 顶部一行当前选择（源名 · 站点名），点开展开源列表；点一个源行激活它
+///   并展开它的站点（只展开一个源）。
+/// - 选源即触发后台自动检测：该源全部站点被探，标签（健康 / 异常 / 冷却中）
+///   陆续出现在站点行上；用户只看到「选中源 → 加载 → 站点带标签」，
+///   没有「审计」字样、没有检测进度 UI。
+/// - 站点列表列全部可用站点（带标签），不只健康站；片库只展示健康站的
+///   口径不变（见 library_healthy_only_test）。
+/// - 选中行高亮（底色 + 对勾）与展开自动定位（任务 5）保留。
 /// - 「搜索全部站」开关、类型 chips、搜索行为都不动。
-/// - 选中行高亮（底色 + 对勾）与展开自动定位（任务 5）保留，仍对健康列表生效。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -152,10 +174,30 @@ void main() {
     );
   }
 
+  /// 后台自动检测是 fire-and-forget：等到指定站点的探测记录出现
+  /// （真时间轮询，compute 隔离线程与异步探测都跑在真时间里）。
+  Future<void> waitForProbe(
+    WidgetTester tester,
+    AppState app,
+    String key,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (app.latestProbeOf(key) == null) {
+      if (DateTime.now().isAfter(deadline)) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+    }
+  }
+
   testWidgets('展开当前源自动滚到选中站，选中行高亮', (tester) async {
-    final app = await _newApp();
-    await app.acceptEula();
     final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
+    final calls = <String, int>{};
+    final app = await _newApp({
+      for (final s in sites) s.api: _cmsBody(['影片']),
+    }, calls);
+    await app.acceptEula();
     app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
     await app.activateProfile('laoliubei');
     await app.setActiveSite('站点-150');
@@ -164,23 +206,32 @@ void main() {
     // 展开前深处站点还没建出来。
     expect(find.text('樱花'), findsNothing);
 
-    // 点选择器头，展开当前源。
+    // 点选择器头开出源列表，再点当前源行展开它的站点。
     await tester.tap(headerButton('老刘备 · 樱花'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('老刘备'));
     await tester.pumpAndSettle();
 
     // 选中行已滚进视口、居中可见。
     expect(find.text('樱花'), findsOneWidget);
     final listRect = tester.getRect(find.byType(ListView).first);
     expect(listRect.contains(tester.getCenter(find.text('樱花'))), isTrue);
-    // 选中行高亮：底色 + 行尾对勾，只此一行。
-    expect(highlightBox(), findsOneWidget);
+    // 选中行高亮：底色 + 行尾对勾，只此一行（限定在站点列表内；当前源行
+    // 本身也带底色高亮，不计在内）。
+    expect(
+      find.descendant(of: find.byType(ListView), matching: highlightBox()),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.check), findsOneWidget);
     // 已滚走：首行不在视口里。
     expect(find.text('站点0'), findsNothing);
   });
 
-  testWidgets('只列健康站点，不健康的站不出现', (tester) async {
-    final app = await _newApp();
+  testWidgets('列全部可用站点并打标签，不只健康站', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://ok1.example/api': _cmsBody(['影片1']),
+    }, calls);
     await app.acceptEula();
     final sites = [
       const SourceBean(
@@ -219,16 +270,27 @@ void main() {
 
     await tester.tap(headerButton('源A · 好站'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('源A'));
+    // 等后台自动检测跑完（好站 ok、坏站与冷却站请求失败）。
+    await waitForProbe(tester, app, 'cool');
+    await tester.pumpAndSettle();
 
+    // 三个站都在列表里（不只健康站），标签陆续打上。
     expect(find.text('好站'), findsOneWidget);
-    expect(find.text('坏站'), findsNothing);
-    expect(find.text('冷却站'), findsNothing);
+    expect(find.text('坏站'), findsOneWidget);
+    expect(find.text('冷却站'), findsOneWidget);
+    expect(find.text('健康'), findsWidgets);
+    expect(find.text('异常'), findsWidgets);
+    expect(find.text('冷却中'), findsWidgets);
     // 副标题：健康 / 可用。
     expect(find.textContaining('1 / 3 个健康'), findsOneWidget);
+    // 全程没有「审计」字样。
+    expect(find.textContaining('审计'), findsNothing);
   });
 
-  testWidgets('没有源切换：展开后只有站点行', (tester) async {
-    final app = await _newApp();
+  testWidgets('联级选择：点别的源切换源并展开它的站点', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({}, calls);
     await app.acceptEula();
     final sitesA = _sites('站点', 5);
     final sitesB = _sites('乙站', 5);
@@ -243,30 +305,71 @@ void main() {
     await tester.tap(headerButton('老刘备 · 站点0'));
     await tester.pumpAndSettle();
 
-    // 别的源的名字不出现（没有源切换那一级）。
-    expect(find.text('小马'), findsNothing);
-    // 只有当前源的站点。
-    expect(find.text('站点0'), findsOneWidget);
-    expect(find.text('站点4'), findsOneWidget);
+    // 源列表里两个源都在。
+    expect(find.text('老刘备'), findsOneWidget);
+    expect(find.text('小马'), findsOneWidget);
+    // 还没展开任何源：站点行没出现。
+    expect(find.text('站点0'), findsNothing);
     expect(find.text('乙站0'), findsNothing);
+
+    // 点小马：激活它并展开它的站点。
+    await tester.tap(find.text('小马'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfileId, 'xiaoma');
+    expect(find.text('乙站0'), findsOneWidget);
+    expect(find.text('乙站4'), findsOneWidget);
+    expect(find.text('站点0'), findsNothing);
   });
 
-  testWidgets('选中站不在健康列表里时不滚动，列表保持在顶部', (tester) async {
-    final app = await _newApp();
+  testWidgets('重复点已选中的源不重复检测', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://example.com/站点/0': _cmsBody(['影片']),
+      'https://example.com/站点/1': _cmsBody(['影片']),
+    }, calls);
     await app.acceptEula();
-    final sites = _sites('站点', 197, specialIndex: 150, specialName: '樱花');
-    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
-    await app.activateProfile('laoliubei');
-    // 当前站被标失败 → 不健康，不在健康列表里；标题仍显示它。
-    final badSite = app.config!.sites.firstWhere((s) => s.key == '站点-150');
-    app.searchService.markSiteFailed(badSite, 'fail 1');
-    await app.setActiveSite('站点-150');
+    final sites = _sites('站点', 2);
+    app.profiles = [_profile(id: 'p1', name: '源A', sites: sites)];
+    await app.activateProfile('p1');
+    await app.setActiveSite('站点-0');
     await pumpAccordion(tester, app);
 
-    await tester.tap(headerButton('老刘备 · 樱花'));
+    await tester.tap(headerButton('源A · 站点0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('源A'));
+    await waitForProbe(tester, app, '站点-1');
+    expect(calls['https://example.com/站点/0'], 1);
+    expect(calls['https://example.com/站点/1'], 1);
+
+    // 再点两次（收起、再展开）：会话标记去重，不再发请求。
+    await tester.tap(find.text('源A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('源A'));
+    await tester.pumpAndSettle();
+    expect(calls['https://example.com/站点/0'], 1);
+    expect(calls['https://example.com/站点/1'], 1);
+  });
+
+  testWidgets('点站点切换站点并收起选择器', (tester) async {
+    final calls = <String, int>{};
+    final app = await _newApp({}, calls);
+    await app.acceptEula();
+    final sites = _sites('站点', 5);
+    app.profiles = [_profile(id: 'laoliubei', name: '老刘备', sites: sites)];
+    await app.activateProfile('laoliubei');
+    await app.setActiveSite('站点-0');
+    await pumpAccordion(tester, app);
+
+    await tester.tap(headerButton('老刘备 · 站点0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('老刘备'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('站点-2'));
     await tester.pumpAndSettle();
 
-    expect(find.text('站点0'), findsOneWidget);
-    expect(find.text('樱花'), findsNothing);
+    expect(app.activeSite?.key, '站点-2');
+    // 选择器已收起，头部显示新选择。
+    expect(find.text('老刘备 · 站点-2'), findsOneWidget);
+    expect(find.text('站点-4'), findsNothing);
   });
 }

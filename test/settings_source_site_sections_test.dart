@@ -34,7 +34,7 @@ class _FakeHttp extends AppHttp {
     Duration timeout = const Duration(seconds: 15),
     int maxBytes = 32 << 10,
     bool skipBinaryMedia = false,
-    useDoh = false,
+    bool useDoh = false,
   }) async => null;
 }
 
@@ -64,7 +64,7 @@ class _RefreshFakeHttp extends AppHttp {
     Duration timeout = const Duration(seconds: 15),
     int maxBytes = 32 << 10,
     bool skipBinaryMedia = false,
-    useDoh = false,
+    bool useDoh = false,
   }) async => null;
 }
 
@@ -97,20 +97,19 @@ String _configJson(List<(String, String)> sites) => jsonEncode({
   ],
 });
 
-/// 任务 15（用户 2026-12-06 15:59）：设置页大改，把「订阅与站点」拆成
-/// 「源」和「站点」两个分组 + 审计分类 + 片库只展示健康源。
+/// v3.0.5（用户 2026-12-06 22:18–22:19 重新设计）：设置页的「源」和
+/// 「站点」两个独立分组（任务 15）合回一个「订阅与站点」分组，源和站点
+/// 用一个联级手风琴选择（源行展开后下面就是它的站点），与搜索页的选择器
+/// 是同一个组件（SourceSiteAccordion）。
 ///
-/// - 源分组只列源，点一个源就是选中它（只选源，不在行内展开站点）；
-///   站点分组在源分组下面，展示当前选中源的站点（平铺列表）。
+/// - 一个分组里联级选择：点源行激活它并展开它的站点（只展开一个源）；
+///   切源后站点列表跟着变。
 /// - 任务 10 已反转：源行保留刷新、重命名、删除，并核查它们真的生效。
-/// - 任务 9 的本地操作按钮放进源分组（列表上方），做法不变。
-/// - 任务 11 的「N / N 可用」放到站点分组展开内容顶部。
-/// - 任务 13 的摘要随拆分调整：源分组只写当前源，站点分组只写当前站点，
-///   都不要「点击展开管理」。
-/// - 任务 5 的自动定位改成：切源后站点分组自动展示该源的站点，当前站点行
-///   底色高亮并自动滚动到可见位置。
-/// - 审计分类按任务 17 的多标签制（健康 / 异常 / 冷却中），已在统一的
-///   源审计分组里落（任务 14），这里不再重复测。
+/// - 任务 9 的本地操作按钮放进本分组（列表上方），做法不变。
+/// - 摘要只写当前源 · 当前站点，不要「点击展开管理」。
+/// - 当前站点行自动滚动到可见位置（任务 5，站点列表挂在展开的源行下面）。
+/// - 「源审计」模块已删：本分组里没有任何「审计」字样（见
+///   auto_check_on_source_select_test 的自动检测覆盖）。
 /// 刷新/删除后界面重建要等 _purgeUnusedJars() 的 compute 隔离线程跑完
 /// 才 notifyListeners；隔离线程的结果是真异步事件，pumpAndSettle 等不
 /// 到它。交替等：每轮先 runAsync 等 500ms 真时间（让隔离线程跑完），再
@@ -176,7 +175,7 @@ void main() {
     return app;
   }
 
-  Future<void> pumpSourceSection(
+  Future<void> pumpSubscriptionSection(
     WidgetTester tester,
     AppState app, {
     bool expand = true,
@@ -198,7 +197,7 @@ void main() {
                     // 的 build 会调 AppScope.of，所以整页会重建）；这里显
                     // 式订阅一次，让 harness 跟真实页行为一致。
                     AppScope.of(context);
-                    return sourceSection(context, app);
+                    return subscriptionSection(context, app);
                   },
                 ),
               ],
@@ -209,80 +208,58 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (expand) {
-      await tester.tap(find.text('源'));
+      await tester.tap(find.text('订阅与站点'));
       await tester.pumpAndSettle();
     }
   }
 
-  Future<void> pumpSiteSection(
-    WidgetTester tester,
-    AppState app, {
-    bool expand = true,
-  }) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      AppScope(
-        state: app,
-        child: MaterialApp(
-          theme: ThemeData.light(useMaterial3: true),
-          home: Scaffold(
-            body: ListView(
-              children: [
-                Builder(
-                  builder: (context) {
-                    // 同上：让被泵的子树订阅 AppState，改名 / 切源等
-                    // notifyListeners 后界面跟着重建（真实设置页同理）。
-                    AppScope.of(context);
-                    return siteSection(context, app);
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  /// 选中行高亮底色：强调色 8% 透明的圆角容器。
+  Finder highlightBox() {
+    final primary = ThemeData.light(useMaterial3: true).colorScheme.primary;
+    return find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color ==
+              primary.withValues(alpha: 0.08),
     );
-    await tester.pumpAndSettle();
-    if (expand) {
-      await tester.tap(find.text('站点'));
-      await tester.pumpAndSettle();
-    }
   }
 
-  testWidgets('源分组只选源，不在行内展开站点', (tester) async {
+  testWidgets('一个分组里联级选择：点源行展开它的站点', (tester) async {
     final app = await appWithTwoSources();
-    await pumpSourceSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
     expect(find.text('源A'), findsOneWidget);
     expect(find.text('源B'), findsOneWidget);
-    // 行内没有站点列表。
+    // 本地操作按钮仍在列表上方。
+    expect(find.text('本地配置目录'), findsOneWidget);
+    expect(find.text('合并导出'), findsOneWidget);
+    // 还没展开任何源：行内没有站点列表。
     expect(find.text('站一'), findsNothing);
     expect(find.text('乙站一'), findsNothing);
 
-    await tester.tap(find.text('源B'));
+    // 点当前源行：展开它的站点。
+    await tester.tap(find.text('源A'));
     await tester.pumpAndSettle();
-    expect(app.activeProfileId, 'p2');
-    // 选中后还是没有站点列表（站点在下面的「站点」分组里）。
-    expect(find.text('站一'), findsNothing);
+    expect(find.text('站一'), findsOneWidget);
+    expect(find.text('站二'), findsOneWidget);
+    expect(find.text('站三'), findsOneWidget);
     expect(find.text('乙站一'), findsNothing);
-    // 当前源行有底色高亮（强调色 8%），且仅有一处。
-    final primary = ThemeData.light(useMaterial3: true).colorScheme.primary;
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color ==
-                primary.withValues(alpha: 0.08),
-      ),
-      findsOneWidget,
-    );
+
+    // 点另一个源：激活它并展开它的站点，旧源的站点收掉。
+    await tester.tap(find.text('源B'));
+    await _waitForUi(tester, () => find.text('乙站一').evaluate().isNotEmpty);
+    expect(app.activeProfileId, 'p2');
+    expect(find.text('乙站一'), findsOneWidget);
+    expect(find.text('乙站二'), findsOneWidget);
+    expect(find.text('站一'), findsNothing);
+    // 当前源行有底色高亮。
+    expect(highlightBox(), findsWidgets);
   });
 
   testWidgets('重命名真的改名并持久化', (tester) async {
     final app = await appWithTwoSources();
-    await pumpSourceSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
     await tester.pumpAndSettle();
@@ -300,7 +277,7 @@ void main() {
 
   testWidgets('删除真的删掉并二次确认', (tester) async {
     final app = await appWithTwoSources();
-    await pumpSourceSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
     // 先点取消：还在。
     await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
@@ -325,7 +302,7 @@ void main() {
   testWidgets('刷新真的重新拉取并更新「上次刷新」', (tester) async {
     final body = _configJson(sitesA);
     final app = await appWithTwoSources(http: _RefreshFakeHttp(body));
-    await pumpSourceSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
     expect(app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt, isNull);
     await tester.tap(find.byIcon(Icons.refresh_rounded).first);
@@ -347,19 +324,13 @@ void main() {
     expect(find.textContaining('已刷新「源A」'), findsOneWidget);
   });
 
-  testWidgets('站点分组展示选中源的站点；切源后跟着变', (tester) async {
+  testWidgets('没有「源审计」字样', (tester) async {
     final app = await appWithTwoSources();
-    await pumpSiteSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
-    expect(find.text('站一'), findsOneWidget);
-    expect(find.text('站二'), findsOneWidget);
-    expect(find.text('乙站一'), findsNothing);
-
-    await app.activateProfile('p2');
-    await tester.pumpAndSettle();
-    expect(find.text('站一'), findsNothing);
-    expect(find.text('乙站一'), findsOneWidget);
-    expect(find.text('乙站二'), findsOneWidget);
+    expect(find.text('订阅与站点'), findsOneWidget);
+    expect(find.textContaining('审计'), findsNothing);
+    expect(find.text('源审计'), findsNothing);
   });
 
   testWidgets('切源后当前站点行自动滚动到可见位置', (tester) async {
@@ -378,21 +349,15 @@ void main() {
     ];
     await app.activateProfile('p1');
     await app.setActiveSite('m25');
-    await pumpSiteSection(tester, app);
+    await pumpSubscriptionSection(tester, app);
 
+    // 点当前源行展开站点列表。
+    await tester.tap(find.text('源A'));
     // 30 个站、列表高 460：不滚动时第 25 行根本不会被建成；
-    // 自动定位后它在可视区里（居中），且带底色高亮。
+    // 自动定位后它在可视区里（居中）。
+    await _waitForUi(tester, () => find.text('站点-25').evaluate().isNotEmpty);
     expect(find.text('站点-25'), findsOneWidget);
-    final primary = ThemeData.light(useMaterial3: true).colorScheme.primary;
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color ==
-                primary.withValues(alpha: 0.08),
-      ),
-      findsOneWidget,
-    );
+    // 高亮有两处：当前源行 + 当前站点行（同一口径的底色）。
+    expect(highlightBox(), findsNWidgets(2));
   });
 }

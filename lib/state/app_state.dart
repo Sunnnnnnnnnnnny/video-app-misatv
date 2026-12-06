@@ -531,7 +531,7 @@ class AppState extends ChangeNotifier {
   /// 片库只展示健康站（任务 15）：该站不健康的原因，健康返回 null。
   ///
   /// 口径：可用（isSiteUsable）且未冷却、未被标记失败（breaker 正常）；
-  /// 没审计过、无失败记录的站按健康算。只改片库浏览，不管搜索
+  /// 没检测过、无失败记录的站按健康算。只改片库浏览，不管搜索
   /// （搜索仍按选择器和搜索全部站开关走）。
   String? libraryUnhealthyReason(SourceBean site) {
     if (!isSiteUsable(site)) return '当前不可用';
@@ -699,15 +699,16 @@ class AppState extends ChangeNotifier {
       }
     }
     _recordProbe(health);
-    // 单站探测（行诊断、切站审计）也要刷新界面：标签、审计列表、选择器
-    // 都读最新探测表；全量审计本来就每条结果通知一次，这里多通知一次无害。
+    // 单站探测（行诊断、选源后的自动检测）也要刷新界面：标签、站点行、
+    // 选择器都读最新探测表；自动检测本来就每条结果通知一次，这里多通知
+    // 一次无害。
     notifyListeners();
     return health;
   }
 
   /// 各站点最近一次探测结果（probeSite / 片库探测缓存的最新一条）。
   ///
-  /// 标签（[siteHealthTags]）的唯一事实来源：审计、站点行、选择器都读它，
+  /// 标签（[siteHealthTags]）的唯一事实来源：自动检测、站点行、选择器都读它，
   /// 不要各处再拼一份「最近一次探测」。
   final Map<String, SourceHealth> _latestProbe = {};
 
@@ -740,27 +741,6 @@ class AppState extends ChangeNotifier {
       tags.add(SiteHealthTag.cooling);
     }
     return tags;
-  }
-
-  /// 用户主动切站后对新站点做一次单站审计（任务 16）。
-  ///
-  /// 只给用户主动切换的入口调（搜索页选择器、设置页站点分组），不要放在
-  /// setActiveSite 里——自动跳转、首次加载、恢复选中这些程序切换不要重复
-  /// 触发（自动跳转本身就是探测，会死循环/重复请求）。
-  /// 只探新选中的那一个站，异步不阻塞切换；结果进同一份健康度
-  /// （probeSite 本来就写 markSiteHealthy / markSiteFailed）与标签。
-  /// 探出来不健康时按片库规则跳到下一个健康站，返回 (health, jumpedTo)
-  /// 供界面明确提示，不要悄悄跳；没有健康站可跳时留在原站。
-  Future<({SourceHealth health, SourceBean? jumpedTo})>
-  probeSiteAfterUserSwitch(SourceBean site) async {
-    final health = await probeSite(site);
-    if (health.ok) return (health: health, jumpedTo: null);
-    if (activeSite?.key != site.key) return (health: health, jumpedTo: null);
-    final next = await findNextContentfulSite(afterKey: site.key);
-    if (next == null) return (health: health, jumpedTo: null);
-    if (activeSite?.key != site.key) return (health: health, jumpedTo: null);
-    await setActiveSite(next.key);
-    return (health: health, jumpedTo: next);
   }
 
   /// 片库自动跳转的会话级探测缓存：site.key -> 最近一次主页探测结果。
@@ -885,75 +865,73 @@ class AppState extends ChangeNotifier {
   Future<void> resetSourceHealthOf(SourceBean site) =>
       resetSourceHealth(SearchService.healthKeyOf(site));
 
-  /// 批量源审计：并发 4 个 `probeSite`，结果按站点顺序流式回填。
+  /// 选源后后台自动检测（v3.0.5，用户 2026-12-06 22:18–22:19 重新设计）：
+  /// 探当前源全部可用站点，结果写共享健康度（最新探测表 + 熔断器），
+  /// 站点行上的标签直接读它。用户不感知这一步：不显示「审计」字样、
+  /// 不显示进度，只在后台跑；结果随 probeSite 的 notifyListeners
+  /// 逐条刷新，标签陆续出现。调用方（源/站点手风琴选源时）fire-and-forget，
+  /// 不等它跑完。
   ///
-  /// 与单源「体检」共用同一条调用链，所以成功 / 失败也会同步到健康度。
-  bool auditingSources = false;
-  int auditDone = 0;
-  int auditTotal = 0;
-  List<SourceHealth> auditResults = const [];
+  /// JAR 蜘蛛站不主动探测（原来点「源审计」闪退的根因，2026-12-06 22:10
+  /// 用户反馈）：安卓上 JAR 蜘蛛跑在进程内 ART 里（DexClassLoader 直接
+  /// 加载 DEX + System.load 壳内 .so），加固壳原生崩溃（SIGSEGV）会直接
+  /// 杀掉整个应用进程，Dart try/catch 拦不住。批量检测把订阅里所有没浏
+  /// 览过的 JAR 站都跑一遍，撞上坏壳的概率远高于平时只看当前站；串行探
+  /// 也防不住，单个坏壳自己就能把进程拖崩。所以 JAR 站不发探测、不记结
+  /// 果，没探过的不挂标签；浏览该站时仍会正常探测（单站、用户主动）。
+  /// CMS / JS / PY / Kazumi 站照常探测。
+  ///
+  /// 每个源每会话最多自动检测一次（订阅刷新后清掉标记，下次选源再检测）；
+  /// 检测进行中又选了别的源时，记下最新的待检测快照，当前这轮跑完再跑它
+  /// （单飞，不叠加并发）。「已检测」标记在该源的快照真正跑完后才打：
+  /// 排队中的快照若被更新的快照顶掉，该源不算检测过，下次选它时重新检测。
+  bool _autoChecking = false;
+  ({String profileId, List<SourceBean> sites})? _pendingAutoCheck;
+  final Set<String> _autoCheckedProfileIds = {};
 
-  Future<void> auditSources() async {
-    if (auditingSources) return;
-    final sites = usableSites;
-    if (sites.isEmpty) return;
-    auditingSources = true;
-    auditDone = 0;
-    auditTotal = sites.length;
-    auditResults = const [];
-    notifyListeners();
-    final results = List<SourceHealth?>.filled(sites.length, null);
+  Future<void> autoCheckCurrentSource() async {
+    final profileId = activeProfileId;
+    if (profileId == null) return;
+    if (_autoCheckedProfileIds.contains(profileId)) return;
+    final sites = usableSites.where((s) => !s.isJarSpider).toList();
+    if (sites.isEmpty) {
+      _autoCheckedProfileIds.add(profileId);
+      return;
+    }
+    if (_autoChecking) {
+      _pendingAutoCheck = (profileId: profileId, sites: sites);
+      return;
+    }
+    _autoChecking = true;
+    try {
+      var current = (profileId: profileId, sites: sites);
+      while (true) {
+        await _probeSitesConcurrently(current.sites);
+        _autoCheckedProfileIds.add(current.profileId);
+        if (_pendingAutoCheck == null) break;
+        current = _pendingAutoCheck!;
+        _pendingAutoCheck = null;
+      }
+    } finally {
+      _autoChecking = false;
+    }
+  }
+
+  /// 4 并发探一批站点（与旧的手动审计同一条 probeSite 链，结果写同一份
+  /// 共享健康度；只是不再向界面回填结果列表、不记进度）。
+  Future<void> _probeSitesConcurrently(List<SourceBean> sites) async {
     var next = 0;
     Future<void> worker() async {
       while (true) {
         final index = next++;
         if (index >= sites.length) return;
-        results[index] = await probeSite(sites[index]);
-        auditDone++;
-        auditResults = [for (final item in results) ?item];
-        notifyListeners();
+        await probeSite(sites[index]);
       }
     }
 
     await Future.wait([
       for (var i = 0; i < 4 && i < sites.length; i++) worker(),
     ]);
-    auditResults = [for (final item in results) ?item];
-    auditingSources = false;
-    notifyListeners();
-  }
-
-  String auditReportText() {
-    final buffer = StringBuffer()
-      ..writeln('聚剧 源审计')
-      ..writeln(DateTime.now().toIso8601String())
-      ..writeln('共 ${auditResults.length} 个源');
-    for (final health in auditResults) {
-      // 报告里带上标签（任务 14/17）：按 key 在当前配置里找站，用统一
-      // 辅助 siteHealthTags 算；源已被删、找不到站时按本次探测结果回退
-      // （ok → 健康，否则异常），不挂冷却中。
-      SourceBean? site;
-      final sites = config?.sites;
-      if (sites != null) {
-        for (final s in sites) {
-          if (s.key == health.key) {
-            site = s;
-            break;
-          }
-        }
-      }
-      final tags = site == null
-          ? {health.ok ? SiteHealthTag.healthy : SiteHealthTag.abnormal}
-          : siteHealthTags(site);
-      final tagText = tags.isEmpty
-          ? ''
-          : ' · 标签：${tags.map((t) => t.label).join(' / ')}';
-      buffer.writeln(
-        '${health.ok ? 'OK' : 'FAIL'}\t${health.name}\t${health.statusLabel}\t'
-        '${health.elapsedMs}ms\t${health.message}$tagText',
-      );
-    }
-    return buffer.toString();
   }
 
   /// JVM 安装状态变化后重算各配置的导入诊断（JAR 源不再固定降级）。
@@ -1722,6 +1700,8 @@ class AppState extends ChangeNotifier {
         'import',
         '刷新订阅完成 name=${profile.name} ${sw.elapsedMilliseconds}ms',
       );
+      // 订阅内容变了：上次自动检测的结果作废，下次选这个源时重新检测。
+      _autoCheckedProfileIds.remove(id);
       return outcome;
     } catch (e, s) {
       AppLog.e(
@@ -2410,6 +2390,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeProfile(String id) async {
     profiles = profiles.where((p) => p.id != id).toList();
+    _autoCheckedProfileIds.remove(id);
     if (activeProfileId == id) {
       final vod = vodProfiles;
       activeProfileId = vod.isNotEmpty ? vod.first.id : null;
