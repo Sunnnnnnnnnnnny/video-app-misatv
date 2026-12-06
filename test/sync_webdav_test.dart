@@ -64,7 +64,9 @@ void main() {
       ..add('/dav');
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
-      final path = req.uri.path;
+      // 真实 WebDAV 服务器收到 %E8%81%9A 这类编码路径会先解码再落盘；
+      // 这里同样解码，否则中文目录永远对不上测试期望的 '/dav/聚剧/...'。
+      final path = Uri.decodeFull(req.uri.path);
       if (req.method == 'MKCOL') {
         final dir = path.replaceAll(RegExp(r'/+$'), '');
         req.response.statusCode = dirs.add(dir) ? 201 : 405;

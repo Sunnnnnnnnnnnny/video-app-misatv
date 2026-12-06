@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/core/net/app_http.dart';
 import 'package:juju/core/net/url_utils.dart';
@@ -16,6 +17,7 @@ import 'package:juju/services/py_spider_service.dart';
 import 'package:juju/services/search_service.dart';
 import 'package:juju/services/source_service.dart';
 import 'package:juju/state/app_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeHttp extends AppHttp {
   _FakeHttp(this.responses);
@@ -142,6 +144,29 @@ ConfigProfile _profile({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // LocalStore.create() 要读 SharedPreferences：测试里用内存桩，
+  // 否则 MissingPluginException（channel plugins.flutter.io/
+  // shared_preferences 在 flutter test 下没有实现）。
+  // 导入 / 删档案流程还会读应用支持目录（path_provider），同样用桩
+  // 指向临时目录，否则导入全部报 MissingPluginException 而失败。
+  late Directory supportDir;
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    supportDir = await Directory.systemTemp.createTemp('juju-builtin-test-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (_) async => supportDir.path);
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, null);
+    if (await supportDir.exists()) {
+      await supportDir.delete(recursive: true);
+    }
+  });
 
   group('builtin-sources.json v2.0.0', () {
     test('清单是 VOD-only 的唯一事实来源：17 条、无直播字段', () {

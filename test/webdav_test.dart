@@ -193,9 +193,12 @@ void main() {
       String? auth;
       final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       upstream.listen((req) async {
-        log.add('${req.method} ${req.uri.path}');
+        // 真实服务器收到编码路径会先解码再落盘；日志与文件 key 都用解码后
+        // 的路径，否则中文目录永远对不上期望的 '/dav/聚剧/...'。
+        final decodedPath = Uri.decodeFull(req.uri.path);
+        log.add('${req.method} $decodedPath');
         auth = req.headers.value(HttpHeaders.authorizationHeader) ?? auth;
-        final path = req.uri.path;
+        final path = decodedPath;
         if (req.method == 'MKCOL') {
           // 真实服务器把带/不带尾斜杠视为同一集合，这里同样归一。
           final dir = path.replaceAll(RegExp(r'/+$'), '');
