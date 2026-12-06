@@ -118,7 +118,11 @@ void main() {
     return app;
   }
 
-  Future<void> pumpSection(WidgetTester tester, AppState app) async {
+  Future<void> pumpSection(
+    WidgetTester tester,
+    AppState app, {
+    bool expand = true,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -139,8 +143,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('订阅与站点'));
-    await tester.pumpAndSettle();
+    if (expand) {
+      await tester.tap(find.text('订阅与站点'));
+      await tester.pumpAndSettle();
+    }
   }
 
   testWidgets('选中行用底色区分，无对勾；无名字旁箭头', (tester) async {
@@ -217,5 +223,17 @@ void main() {
     expect(find.text('站二'), findsNothing);
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('站三'), findsOneWidget);
+  });
+
+  testWidgets('收起的摘要里不再有「点击展开管理」', (tester) async {
+    // 用户 2026-12-06 15:47 截图红圈：缩小状态下圈的地方去掉。
+    // 摘要只留「当前 订阅名 · 站点名」。
+    final app = await appWithSites();
+    await pumpSection(tester, app, expand: false);
+
+    expect(find.text('当前'), findsOneWidget);
+    expect(find.text('源A'), findsOneWidget);
+    expect(find.text('站一'), findsOneWidget);
+    expect(find.text('点击展开管理'), findsNothing);
   });
 }

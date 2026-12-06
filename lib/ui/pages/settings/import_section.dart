@@ -212,8 +212,6 @@ class _SubscriptionSiteSummary extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Text('点击展开管理', style: hint),
       ],
     );
   }
