@@ -1,0 +1,295 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/shell/app_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeHttp extends AppHttp {
+  @override
+  Future<HttpResponseText> getText(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+    bool useDoh = false,
+  }) async => throw Exception('no network in jar test: $url');
+
+  @override
+  Future<HttpResponseText?> probeText(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 15),
+    int maxBytes = 32 << 10,
+    bool skipBinaryMedia = false,
+    bool useDoh = false,
+  }) async => null;
+}
+
+/// 可控的 JAR 服务：转换状态与首页结果都由测试定，不跑真 JVM / 真转换。
+class _FakeJarSpiderService extends JarSpiderService {
+  _FakeJarSpiderService({
+    this.converted = false,
+    this.converting = false,
+    this.homeImpl,
+  });
+
+  final bool converted;
+  final bool converting;
+  Future<CmsResult> Function(SourceBean site)? homeImpl;
+
+  @override
+  Future<bool> isJarConverted(SourceBean site) async => converted;
+
+  @override
+  bool isJarConverting(SourceBean site) => converting;
+
+  @override
+  Future<bool> warmUpSite(
+    SourceBean site, {
+    required bool runtimeReady,
+    Duration? timeout,
+  }) async => false;
+
+  @override
+  Future<CmsResult> home(SourceBean site) async {
+    final impl = homeImpl;
+    if (impl != null) return impl(site);
+    return const CmsResult();
+  }
+}
+
+Future<AppState> _newApp({JarSpiderService? jar}) async {
+  final tokens = <String, String>{};
+  final source = SourceService(
+    CmsSource(_FakeHttp()),
+    JsSpiderService(driveTokens: () => tokens, localSeed: () => {}),
+    PySpiderService(driveTokens: () => tokens),
+    jar ?? _FakeJarSpiderService(),
+  );
+  final app = AppState(
+    store: await LocalStore.create(),
+    http: _FakeHttp(),
+    sourceService: source,
+    searchService: SearchService(source),
+    driveTokens: tokens,
+  );
+  // JAR 站只有 jarReady 时才可用（isSiteUsable），否则首页直接显示
+  // 「当前站点暂不支持」，到不了 _loadHome。
+  app.jarReady = true;
+  return app;
+}
+
+List<SourceBean> _jarSites() => const [
+  SourceBean(
+    key: 'jar-a',
+    name: 'JAR甲',
+    type: 3,
+    api: 'csp_TestA',
+    jar: 'https://example.com/a.jar',
+  ),
+  SourceBean(
+    key: 'jar-b',
+    name: 'JAR乙',
+    type: 3,
+    api: 'csp_TestB',
+    jar: 'https://example.com/b.jar',
+  ),
+];
+
+Future<void> _setJarProfile(AppState app) async {
+  app.profiles = [
+    ConfigProfile(
+      id: 'p1',
+      name: '测试源',
+      url: '',
+      rawJson: jsonEncode(SiteConfig(sites: _jarSites()).toJson()),
+      importedAt: DateTime.now(),
+      siteCount: 2,
+    ),
+  ];
+  await app.activateProfile('p1');
+}
+
+/// 用户 2026-12-06 15:33 反馈：「首次使用该 JAR……」每次都有。
+/// 根因：文案按站点静态属性 `isJarSpider` 显示，加载超 6 秒就出；且首页
+/// 没有缓存，冷进程每次重拉。改成：文案按真·首次显示（产物不存在 / 正在
+/// 转换才显示「首次使用……」，已转换过只显示通用慢提示）；首页按站点 key
+/// 缓存上次结果，切回先渲染旧内容、后台刷新。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory supportDir;
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    supportDir = await Directory.systemTemp.createTemp('juju-jar-first-use-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (_) async => supportDir.path);
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, null);
+    if (await supportDir.exists()) {
+      await supportDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> pumpPhoneShell(WidgetTester tester, AppState app) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: ThemeData.light(useMaterial3: true),
+          home: const MediaQuery(
+            data: MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 47, bottom: 34),
+            ),
+            child: AppShell(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('isJarConverted（真服务 + 落盘产物）', () {
+    const md5 = '0123456789abcdef0123456789abcdef';
+    const site = SourceBean(
+      key: 'jar-a',
+      name: 'JAR甲',
+      type: 3,
+      api: 'csp_TestA',
+      jar: 'https://example.com/spider.jar;md5;$md5',
+    );
+
+    Future<File> artifactFile() async {
+      final dir = Directory('${supportDir.path}/jvm_cache/converted')
+        ..createSync(recursive: true);
+      return File('${dir.path}/$md5.v1.jar');
+    }
+
+    test('产物不存在时 false，存在且 >1KB 时 true，<=1KB 不算', () async {
+      final service = JarSpiderService();
+      expect(await service.isJarConverted(site), isFalse);
+      expect(service.isJarConverting(site), isFalse);
+
+      final file = await artifactFile();
+      await file.writeAsBytes(List.filled(512, 0));
+      expect(await service.isJarConverted(site), isFalse);
+
+      await file.writeAsBytes(List.filled(2048, 0));
+      expect(await service.isJarConverted(site), isTrue);
+    });
+  });
+
+  group('首页慢提示文案', () {
+    Future<AppState> pumpJarHome(
+      WidgetTester tester, {
+      bool converted = false,
+      bool converting = false,
+    }) async {
+      final app = await _newApp(
+        jar: _FakeJarSpiderService(
+          converted: converted,
+          converting: converting,
+          // 首页 10 分钟不回来：模拟冷进程下 JAR 加载很慢。
+          homeImpl: (_) => Future<CmsResult>.delayed(
+            const Duration(minutes: 10),
+            () => const CmsResult(),
+          ),
+        ),
+      );
+      await app.acceptEula();
+      await _setJarProfile(app);
+      await app.setActiveSite('jar-a');
+      await pumpPhoneShell(tester, app);
+      // 6 秒慢提示已触发（再 pump 一帧，把 _refreshJarConverted 的写回刷出来）。
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump();
+      return app;
+    }
+
+    testWidgets('未转换的 JAR 站超 6 秒显示「首次使用……」', (tester) async {
+      await pumpJarHome(tester, converted: false);
+      expect(find.textContaining('首次使用该 JAR'), findsOneWidget);
+      expect(find.textContaining('网络较慢'), findsNothing);
+    });
+
+    testWidgets('已转换的 JAR 站超 6 秒显示通用慢提示', (tester) async {
+      await pumpJarHome(tester, converted: true);
+      expect(find.textContaining('首次使用该 JAR'), findsNothing);
+      expect(find.textContaining('网络较慢'), findsOneWidget);
+    });
+
+    testWidgets('正在转换的 JAR 站超 6 秒显示「首次使用……」', (tester) async {
+      await pumpJarHome(tester, converted: false, converting: true);
+      expect(find.textContaining('首次使用该 JAR'), findsOneWidget);
+      expect(find.textContaining('网络较慢'), findsNothing);
+    });
+  });
+
+  group('首页内容缓存（stale-while-revalidate）', () {
+    testWidgets('切回已加载过的站点先显示旧内容、不出加载横幅', (tester) async {
+      final calls = <String, int>{};
+      final app = await _newApp(
+        jar: _FakeJarSpiderService(
+          homeImpl: (site) {
+            calls[site.key] = (calls[site.key] ?? 0) + 1;
+            if (site.key == 'jar-a' && calls[site.key]! > 1) {
+              // 切回时后台刷新还没回来：挂 10 分钟。
+              return Future<CmsResult>.delayed(
+                const Duration(minutes: 10),
+                () => const CmsResult(),
+              );
+            }
+            return Future.value(
+              CmsResult(
+                items: [
+                  VodItem(
+                    id: '${site.key}-1',
+                    name: site.key == 'jar-a' ? '影片A1' : '影片B1',
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+      await app.acceptEula();
+      await _setJarProfile(app);
+      await app.setActiveSite('jar-a');
+      await pumpPhoneShell(tester, app);
+      expect(find.text('影片A1'), findsOneWidget);
+
+      await app.setActiveSite('jar-b');
+      await tester.pumpAndSettle();
+      expect(find.text('影片B1'), findsOneWidget);
+
+      await app.setActiveSite('jar-a');
+      await tester.pumpAndSettle();
+      // 旧内容先出来，后台刷新挂起也不出加载横幅。
+      expect(find.text('影片A1'), findsOneWidget);
+      expect(find.textContaining('正在加载'), findsNothing);
+      expect(calls['jar-a'], 2);
+    });
+  });
+}

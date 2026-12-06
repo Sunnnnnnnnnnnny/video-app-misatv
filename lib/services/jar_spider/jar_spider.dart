@@ -443,6 +443,45 @@ class JarSpiderService {
   bool isWarmed(SourceBean site) =>
       _warmed.contains('${site.key}\u0000${site.jar}\u0000${site.api}');
 
+  /// 该站点的 JAR 转换产物是否已存在。
+  ///
+  /// 首页慢加载提示用它区分真·首次转换与「已转换过、只是加载慢」：产物在
+  /// 落盘目录（`converted/<key>.v<rev>.jar`，>1KB）或本进程内已完成转换
+  /// 时返回 true；否则（正在下载 / 转换中、或转换尚未开始）返回 false。
+  /// key 与 [_rawJar]/[_prepare] 共用同一推导（声明 md5 或 jar URL 的 md5）。
+  Future<bool> isJarConverted(SourceBean site) async {
+    final key = _jarCacheKey(site);
+    if (key.isEmpty) return false;
+    if (_converted.containsKey(key)) return true;
+    try {
+      final dir = Directory(p.join((await _cacheDir()).path, 'converted'));
+      final target = File(p.join(dir.path, '$key.v$_convertedRev.jar'));
+      return target.existsSync() && target.lengthSync() > 1024;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 该站点的 JAR 是否正在转换（本进程内有在途的转换任务）。
+  ///
+  /// 与 [isJarConverted] 互补：转换中时产物尚不存在，但确实是首次使用；
+  /// 首页慢提示在转换中时也显示「首次使用……」。失效产物重转的极端情况
+  /// 下（产物仍在、又起了新转换）以正在转换为准。
+  bool isJarConverting(SourceBean site) {
+    final key = _jarCacheKey(site);
+    if (key.isEmpty) return false;
+    return _converting.containsKey(key);
+  }
+
+  /// [_rawJar] 的缓存 key（同步部分）：声明 md5，否则 jar URL 的 md5。
+  String _jarCacheKey(SourceBean site) {
+    final url = normalizeHostUrl(_jarUrlOf(site));
+    if (url.isEmpty) return '';
+    final expectMd5 = _jarMd5Of(site);
+    if (expectMd5.isNotEmpty) return expectMd5;
+    return crypto.md5.convert(utf8.encode(url)).toString();
+  }
+
   /// 配置级的全局 spider jar（`SiteConfig.spider`），站点自带 `jar` 时优先站点。
   String globalJar = '';
 

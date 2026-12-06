@@ -63,6 +63,15 @@ class _HomePageState extends State<HomePage> {
   Timer? _slowTimer;
   bool _slowLoading = false;
 
+  /// 按站点 key 缓存的上次首页结果（stale-while-revalidate）：切回已加载过的
+  /// 站点先渲染旧内容、后台刷新，刷新完成前不清空、不出加载横幅。
+  final Map<String, ({CmsResult data, int hidden})> _homeCache = {};
+
+  /// 当前 JAR 站的转换产物是否已存在（_loadHome 开始时异步查一次，慢提示
+  /// 出现时再查一次）：true = 已转换过、只是加载慢；false = 真·首次；
+  /// null = 未知（查到之前按通用慢提示，避免误报「首次」）。
+  bool? _jarConverted;
+
   /// 站点 / 分类切换后，旧请求的结果直接丢弃。
   int _loadSeq = 0;
 
@@ -161,7 +170,38 @@ class _HomePageState extends State<HomePage> {
     _slowLoading = false;
     _slowTimer = Timer(const Duration(seconds: 6), () {
       if (mounted && _loading) setState(() => _slowLoading = true);
+      // 慢提示出现时再查一次转换状态：6 秒里转换可能已经完成，
+      // 此时再显示「首次使用……」就是误报。
+      unawaited(_refreshJarConverted());
     });
+  }
+
+  /// 查当前站点的 JAR 转换产物状态（供慢提示用）。
+  ///
+  /// 只在当前加载仍在进行时才写回，避免旧请求的结果覆盖新站点。
+  Future<void> _refreshJarConverted() async {
+    final app = AppScope.of(context);
+    final site = app.activeSite;
+    if (site == null || !site.isJarSpider) return;
+    final seq = _loadSeq;
+    final converted = await app.sourceService.jar.isJarConverted(site);
+    if (!mounted || seq != _loadSeq) return;
+    if (_jarConverted != converted) setState(() => _jarConverted = converted);
+  }
+
+  /// 当前 JAR 站的慢提示是否用「首次使用……」文案。
+  ///
+  /// 正在转换 → 首次；已转换过 → 通用；查过、未转换 → 首次（转换还在后面，
+  /// 如下原始 JAR 下载、JVM 启动）；未知 → 通用（避免误报）。
+  bool _jarFirstUse(SourceBean site) {
+    if (!site.isJarSpider) return false;
+    if (AppScope.of(context).sourceService.jar.isJarConverting(site)) {
+      return true;
+    }
+    final converted = _jarConverted;
+    if (converted == true) return false;
+    if (converted == false) return true;
+    return false;
   }
 
   void _stopSlowHint() {
@@ -244,22 +284,48 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final seq = ++_loadSeq;
-    _loadedSiteKey =
+    final key =
         '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
-    setState(() {
-      _loading = true;
-      _loadingMore = false;
-      _slowLoading = false;
-      _error = null;
-      _tid = null;
-      _filters = {};
-      _pg = 1;
-      _hasMore = false;
-      _pageInput.text = '1';
-      _items.clear();
-      _hidden = 0;
-    });
-    _startSlowHint();
+    _loadedSiteKey = key;
+    // 已加载过的站点：先渲染旧内容、后台刷新（stale-while-revalidate），
+    // 刷新完成前不清空、不出加载横幅；否则还是首次加载，老样子。
+    final cached = _homeCache[key];
+    if (site.isJarSpider) unawaited(_refreshJarConverted());
+    if (cached != null) {
+      setState(() {
+        _data = cached.data;
+        _items
+          ..clear()
+          ..addAll(cached.data.items);
+        _hidden = cached.hidden;
+        _loading = false;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = null;
+        _tid = null;
+        _filters = {};
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+        _jarConverted = null;
+      });
+    } else {
+      setState(() {
+        _loading = true;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = null;
+        _tid = null;
+        _filters = {};
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+        _items.clear();
+        _hidden = 0;
+        _jarConverted = null;
+      });
+      _startSlowHint();
+    }
     try {
       final result = await app.sourceService
           .home(site)
@@ -268,22 +334,25 @@ class _HomePageState extends State<HomePage> {
       _stopSlowHint();
       final visible = _visibleItems(app, result.items);
       final classes = _visibleClasses(app, result.classes);
+      final data = CmsResult(
+        classes: classes,
+        items: visible,
+        page: result.page,
+        pagecount: result.pagecount,
+        total: result.total,
+        homeFallback: result.homeFallback,
+      );
+      final hidden = result.items.length - visible.length;
       setState(() {
-        _data = CmsResult(
-          classes: classes,
-          items: visible,
-          page: result.page,
-          pagecount: result.pagecount,
-          total: result.total,
-          homeFallback: result.homeFallback,
-        );
+        _data = data;
         _items
           ..clear()
           ..addAll(visible);
-        _hidden = result.items.length - visible.length;
+        _hidden = hidden;
         _loading = false;
         _slowLoading = false;
       });
+      _homeCache[key] = (data: data, hidden: hidden);
       // 主页与分类都空：当前站点无内容，串行试下一个站点。
       if (visible.isEmpty && classes.isEmpty) _maybeAutoJump(site);
     } on TimeoutException {
@@ -730,6 +799,7 @@ class _HomePageState extends State<HomePage> {
                           child: _LoadingBanner(
                             siteName: site.displayName,
                             jarSource: site.isJarSpider,
+                            jarFirstUse: _jarFirstUse(site),
                             slow: _slowLoading,
                           ),
                         ),
@@ -934,9 +1004,8 @@ class _HomePageState extends State<HomePage> {
       if (site != null) {
         unawaited(showDriveConfigActionSheet(context, app, item, site));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('这是网盘配置项，不打开详情')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('这是网盘配置项，不打开详情')));
       }
       return;
     }
@@ -1551,11 +1620,16 @@ class _LoadingBanner extends StatelessWidget {
   const _LoadingBanner({
     required this.siteName,
     required this.jarSource,
+    required this.jarFirstUse,
     required this.slow,
   });
 
   final String siteName;
   final bool jarSource;
+
+  /// JAR 站是否真·首次使用（产物不存在 / 正在转换）：true 时慢提示显示
+  /// 「首次使用……」，false 时显示通用慢提示。
+  final bool jarFirstUse;
   final bool slow;
 
   @override
@@ -1590,7 +1664,7 @@ class _LoadingBanner extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      jarSource
+                      jarSource && jarFirstUse
                           ? '首次使用该 JAR / 加固壳源会自动转换和解包，可能需要几分钟；也可以先切换其他站点。'
                           : '网络较慢或站点无响应，请稍候，或从上方选择器切换站点。',
                       style: hint,
