@@ -96,6 +96,13 @@ class BuiltinSources {
         )
         .toList();
   }
+
+  /// 可导入的默认源总数（导入进度初始文案用，与 [importDefaultSources]
+  /// 里的 total 同源，避免写死数字后清单一改就对不上）。
+  static Future<int> importableCount() async {
+    final entries = await load();
+    return importableTvbox(entries).length;
+  }
 }
 
 /// 手动导入默认源的结果：导入 / 跳过（已存在）/ 失败的逐条统计。

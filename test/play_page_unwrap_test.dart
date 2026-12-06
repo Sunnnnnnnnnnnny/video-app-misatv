@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/vod.dart';
 import 'package:juju/services/play_page_unwrap.dart';
 
 void main() {
@@ -262,6 +266,85 @@ void main() {
           reason: '不该把 $url 判成网盘直链',
         );
       }
+    });
+  });
+
+  group('PlayPageUnwrap.unwrap 明确失败（v3.0.2）', () {
+    PlayPageUnwrap unwrapFor(
+      Map<String, http.Response Function(http.Request)> routes,
+    ) => PlayPageUnwrap(
+      AppHttp(
+        client: MockClient((request) async {
+          final route = routes[request.url.path];
+          if (route == null) return http.Response('not found', 404);
+          return route(request);
+        }),
+      ),
+    );
+
+    test('页面里取不出直链：明确失败，不再把网页交给播放器', () async {
+      final unwrap = unwrapFor({
+        '/play/abc': (_) => http.Response(
+          '<html><head><title>播放页</title></head><body>没有直链</body></html>',
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        ),
+      });
+      final result = await unwrap.unwrap(
+        const PlayResult(url: 'https://example.com/play/abc'),
+      );
+      expect(result.url, isEmpty);
+      expect(result.message, contains('未能取出可播直链'));
+    });
+
+    test('播放地址 404：明确失败「已失效」', () async {
+      final unwrap = unwrapFor({});
+      final result = await unwrap.unwrap(
+        const PlayResult(url: 'https://example.com/play/xyz'),
+      );
+      expect(result.url, isEmpty);
+      expect(result.message, contains('已失效'));
+    });
+
+    test('失败结果按地址备忘，第二次不再重复抓', () async {
+      var calls = 0;
+      final unwrap = PlayPageUnwrap(
+        AppHttp(
+          client: MockClient((request) async {
+            calls++;
+            if (request.url.path == '/play/abc') {
+              return http.Response(
+                '<html><body>没有直链</body></html>',
+                200,
+                headers: {'content-type': 'text/html'},
+              );
+            }
+            return http.Response('not found', 404);
+          }),
+        ),
+      );
+      const play = PlayResult(url: 'https://example.com/play/abc');
+      final first = await unwrap.unwrap(play);
+      expect(first.url, isEmpty);
+      final callsAfterFirst = calls;
+      final second = await unwrap.unwrap(play);
+      expect(second.url, isEmpty);
+      expect(second.message, first.message);
+      expect(calls, callsAfterFirst);
+    });
+
+    test('页面本身就是媒体：原地址放行', () async {
+      final unwrap = unwrapFor({
+        '/play/abc': (_) => http.Response(
+          '#EXTM3U\n#EXTINF:10,\nhttp://x/1.ts\n',
+          200,
+          headers: {'content-type': 'application/vnd.apple.mpegurl'},
+        ),
+      });
+      final result = await unwrap.unwrap(
+        const PlayResult(url: 'https://example.com/play/abc'),
+      );
+      expect(result.url, 'https://example.com/play/abc');
     });
   });
 }

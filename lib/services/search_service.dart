@@ -60,6 +60,18 @@ class SearchService {
   /// 同源同关键词的短期结果缓存：搜索页来回切关键词时不必重复打源站。
   final Map<String, _SearchCacheEntry> _cache = {};
 
+  /// 本会话内已确认「暂不支持搜索」的站点 key：后续搜索直接跳过，
+  /// 不再浪费请求；不持久化，重启后重新探测。
+  final Set<String> _searchUnsupported = {};
+
+  /// 本会话内已确认不支持搜索的站点（key 集合，供选择器打标记）。
+  Set<String> get searchUnsupportedSites =>
+      Set.unmodifiable(_searchUnsupported);
+
+  /// 该站点是否已确认不支持搜索。
+  bool isSearchUnsupported(String siteKey) =>
+      _searchUnsupported.contains(siteKey);
+
   /// 搜索代际号：`search()` 每调用一次自增，旧代际的结果一律丢弃。
   int _generation = 0;
 
@@ -82,7 +94,10 @@ class SearchService {
     // 单源收窄不在这里做 —— 搜索页的 `@源名` 已经收窄了 scope。
     final parsed = parseSearchQuery(keyword);
     final query = parsed.keyword;
-    final usable = sites.where((s) => s.searchable == 1).toList();
+    // 本会话已确认「暂不支持搜索」的站点直接跳过，不再浪费请求。
+    final usable = sites
+        .where((s) => s.searchable == 1 && !_searchUnsupported.contains(s.key))
+        .toList();
     final siteByKey = <String, SourceBean>{
       for (final site in usable) site.key: site,
     };
@@ -278,20 +293,27 @@ class SearchService {
               zoneValues: {searchRoundZoneKey: generation},
             ).timeout(Duration(seconds: timeoutSeconds));
           } catch (e) {
-            if (e is TimeoutException && site.isJarSpider && !stale()) {
-              // 超时后底下的蜘蛛调用还会继续跑几分钟：直接杀掉该站点的
-              // serve host 立刻释放（其它站点不受影响）。
-              AppLog.w('search', '源 ${site.key} 搜索超时，取消该源的蜘蛛调用');
-              unawaited(sourceService.cancelSiteSearch(site.key));
+            if (e is SearchUnsupportedException) {
+              // CMS 站点明确不支持搜索：不是故障，不计熔断；记入本会话
+              // 备忘，后续搜索直接跳过，本轮记一条空结果。
+              _searchUnsupported.add(site.key);
+              rawItems = const <VodItem>[];
+            } else {
+              if (e is TimeoutException && site.isJarSpider && !stale()) {
+                // 超时后底下的蜘蛛调用还会继续跑几分钟：直接杀掉该站点的
+                // serve host 立刻释放（其它站点不受影响）。
+                AppLog.w('search', '源 ${site.key} 搜索超时，取消该源的蜘蛛调用');
+                unawaited(sourceService.cancelSiteSearch(site.key));
+              }
+              // 只有真正打到源站失败才计入健康度；本地处理异常不背这个锅。
+              // 已过期 / 被取消的搜索也不能写健康度：它可能属于上一轮用户已放弃
+              // 的关键词，污染熔断器会让该源在后续正常搜索里被误判为冷却中。
+              if (e is! SearchCancelledException && !stale()) {
+                breaker.recordFailure(healthKey, e);
+                onHealthChanged?.call();
+              }
+              rethrow;
             }
-            // 只有真正打到源站失败才计入健康度；本地处理异常不背这个锅。
-            // 已过期 / 被取消的搜索也不能写健康度：它可能属于上一轮用户已放弃
-            // 的关键词，污染熔断器会让该源在后续正常搜索里被误判为冷却中。
-            if (e is! SearchCancelledException && !stale()) {
-              breaker.recordFailure(healthKey, e);
-              onHealthChanged?.call();
-            }
-            rethrow;
           }
           breaker.recordSuccess(healthKey);
           onHealthChanged?.call();
@@ -337,6 +359,7 @@ class SearchService {
             name: site.displayName,
             status: items.isEmpty ? 'empty' : 'ok',
             count: items.length,
+            error: _searchUnsupported.contains(site.key) ? '暂不支持搜索' : '',
             ms: ms,
           ),
         );

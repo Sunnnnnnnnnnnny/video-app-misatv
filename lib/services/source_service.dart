@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/logging/app_log.dart';
 import '../core/logging/log_redact.dart';
+import '../core/net/app_http.dart';
 import '../core/utils/text_utils.dart';
 import '../models/site_config.dart';
 import '../models/vod.dart';
@@ -9,6 +10,7 @@ import 'cms_source.dart';
 import 'jar_spider_service.dart';
 import 'js_spider_service.dart';
 import 'kazumi/kazumi_source.dart';
+import 'play_page_unwrap.dart';
 import 'py_spider_service.dart';
 import 'search_round.dart';
 import 'source/source_adapter.dart';
@@ -299,6 +301,27 @@ class SourceService {
     }
     if (RegExp(r'^https?://', caseSensitive: false).hasMatch(target)) {
       final headers = splitUrlHeaders(target);
+      // 直链先轻量探测：404/403 或返回 HTML 页面的地址直接失败并提示
+      // 换线路/换源，不再交给播放器报 invalid media（用户 2026-12-06
+      // 遇到的报错）。云播播放页（/play/、/share/ 等）跳过探测，交给
+      // 后续 unwrapPlayPage 提取直链；探测超时/网络异常原样放行。
+      if (!PlayPageUnwrap.needsUnwrap(target)) {
+        final probe = await cms.http.probeMedia(target, headers: headers);
+        if (probe.status == MediaProbeStatus.notFound) {
+          return PlayResult(
+            url: '',
+            flag: flag,
+            message: '播放地址已失效（HTTP ${probe.statusCode ?? ''}），请换线路或换源',
+          );
+        }
+        if (probe.status == MediaProbeStatus.htmlPage) {
+          return PlayResult(
+            url: '',
+            flag: flag,
+            message: '播放地址返回的是网页，不是可播媒体，请换线路或换源',
+          );
+        }
+      }
       return PlayResult(url: target, flag: flag, headers: headers, message: '');
     }
     if (RegExp(r'^(rtmp|rtsp|mms)', caseSensitive: false).hasMatch(target)) {
