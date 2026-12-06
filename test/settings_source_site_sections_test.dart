@@ -306,8 +306,9 @@ void main() {
 
     expect(app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt, isNull);
     // 源行上有两个刷新：管理按钮「刷新订阅」（refresh_rounded）和站点状态
-    // 刷新（sync_rounded）。按 tooltip 精确定位，别用图标 .first。
-    await tester.tap(find.byTooltip('刷新订阅'));
+    // 刷新（sync_rounded）。按 tooltip 精确定位；有两个源（p1、p2），
+    // .first 取源A 的那一个（与删除测试的写法一致）。
+    await tester.tap(find.byTooltip('刷新订阅').first);
     // 刷新要过 ConfigParser.parseAsync（compute 隔离线程），之后还要过
     // _purgeUnusedJars() 的第二次解析才 notifyListeners；隔离线程的结
     // 果是真异步事件，pumpAndSettle 等不到它。交替等：每轮 runAsync 等
