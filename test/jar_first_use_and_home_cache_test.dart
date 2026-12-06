@@ -255,8 +255,16 @@ void main() {
     /// 挂起的首页结果，否则 widget 树 dispose 后框架会报
     /// "A Timer is still pending"。断言已做完，后面的状态变化不影响
     /// 用例（超时先出错误态，10 分钟时首页回来又盖回内容，不触发跳转）。
+    /// 注意：11 分钟 pump 是先推时间再 pump 一帧，首页结果在最后一帧
+    /// 才渲染出来；那一帧里海报卡片会启动封面查询（全局单例
+    /// CoverImages.instance，CoverResolver 间隔 120ms），新建的
+    /// 120ms 定时器在 11 分钟处挂起、还没跑完。再推 1 秒让它跑完
+    /// （查询走豆瓣兜底，测试里 HTTP 返回 400，失败即 null，不会再挂
+    /// 新定时器），最后 pump 一帧渲染，dispose 才干净。
     Future<void> drainPendingLoad(WidgetTester tester) async {
       await tester.pump(const Duration(minutes: 11));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       await tester.pump();
     }
 

@@ -213,12 +213,22 @@ void main() {
 
     await tester.tap(find.text('乙站'));
     // 设置页行点按先弹「已切换到 乙站」，跳走的提示是第二条 snackbar，
-    // 排在第一条后面。第一条的 4 秒定时器要等它被渲染后才启动：先 pump
-    // 一帧渲染第一条（启动定时器），再推 5 秒让它走完，最后 pump 一帧
-    // 渲染第二条。
-    await tester.pump();
+    // 排在第一条后面。第一条的 4 秒定时器要等它被渲染后才启动，而行点
+    // 按先要走异步的 setActiveSite，一帧未必够它渲染出来：先轮询 pump
+    // 直到第一条真的出现（这期间不推假时间，定时器不会提前走），再推
+    // 5 秒让第一条走完，最后轮询等第二条「已切换到「好站」」显示出来。
+    for (var i = 0; i < 20; i++) {
+      await tester.pump();
+      if (find.text('已切换到 乙站').evaluate().isNotEmpty) break;
+    }
+    expect(find.text('已切换到 乙站'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      if (find.textContaining('已切换到「好站」').evaluate().isNotEmpty) {
+        break;
+      }
+    }
 
     expect(http.requestedUrls.where((u) => u.contains('b.example')).length, 1);
     expect(app.activeSite?.key, 'good');

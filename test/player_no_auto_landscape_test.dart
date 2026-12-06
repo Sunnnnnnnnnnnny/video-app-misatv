@@ -203,13 +203,33 @@ void main() {
     );
 
     // 手动切方向仍可用：默认是「竖屏全屏」按钮，点一下锁竖屏。
-    // 方向按钮在底部栏一条横向可滚动的操作行里（右对齐），390 宽的测
-    // 试屏上行内项目太多，按钮被滚到可视区外，直接 tap 点不到；先
-    // ensureVisible 把行滚到按钮可见再点。
+    // 方向按钮不在横向滚动行里（它贴在底栏 Row 最右端，始终可见），
+    // 之前「滚出可视区」的判断是错的；ensureVisible 只是保险。
+    // onPressed 里 _applyAndroidOrientation 是异步链（先调
+    // setEnabledSystemUIMode 再调 setPreferredOrientations），平台调用
+    // 要等 mock handler 的微任务跑完；只 pump 一帧未必够。轮询等：
+    // tooltip 翻成「横屏全屏」说明按钮真的被点到了（setState 在第一
+    // 个 await 之前同步跑），再等平台调用记下来。万一首屏控制栏已收
+    // 起（IgnorePointer 挡住按钮），第一下只会唤出控制栏：这时
+    // tooltip 没翻，再点一下。
     expect(find.byTooltip('竖屏全屏'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('竖屏全屏'));
     await tester.tap(find.byTooltip('竖屏全屏'));
-    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      if (find.byTooltip('横屏全屏').evaluate().isNotEmpty) break;
+    }
+    if (find.byTooltip('横屏全屏').evaluate().isEmpty) {
+      await tester.tap(find.byTooltip('竖屏全屏'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+        if (find.byTooltip('横屏全屏').evaluate().isNotEmpty) break;
+      }
+    }
+    expect(find.byTooltip('横屏全屏'), findsOneWidget);
+    for (var i = 0; i < 10 && orientationCalls().isEmpty; i++) {
+      await tester.pump();
+    }
     expect(orientationCalls(), isNotEmpty, reason: '点方向按钮应锁方向');
     expect(
       orientationsOf(orientationCalls().last),
@@ -223,7 +243,19 @@ void main() {
     expect(find.byTooltip('横屏全屏'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('横屏全屏'));
     await tester.tap(find.byTooltip('横屏全屏'));
-    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      if (find.byTooltip('竖屏全屏').evaluate().isNotEmpty) break;
+    }
+    expect(find.byTooltip('竖屏全屏'), findsOneWidget);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      if (orientationCalls().isNotEmpty &&
+          orientationsOf(orientationCalls().last)
+              .contains('DeviceOrientation.landscapeLeft')) {
+        break;
+      }
+    }
     expect(
       orientationsOf(orientationCalls().last),
       containsAll([
