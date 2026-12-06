@@ -97,6 +97,49 @@ class VodItem {
   );
 }
 
+/// 云盘蜘蛛站首页里混着返回的配置操作项（登入 / 清除 / 排序 / 授权 …），不是影片。
+///
+/// 点进详情会把配置伪 id 送进进程内原生蜘蛛调 `detailContent`，加固壳
+/// payload 能让 JVM 原生崩溃（SIGSEGV，Dart try/catch 拦不住），所以必须
+/// 在条目级拦截，根本不调。
+///
+/// 判定（词表与 `drive_config_sheet.dart` 里 `_isClear` / `_targetProvider`
+/// 一致）：名字/id 含操作词（清除/登入/登录/授权/排序/Token/Cookie）且
+/// 含网盘名（阿里/夸克/UC/百度/115/哔哩）。两个条件都要满足，普通影片名
+/// 几乎不可能同时命中。
+bool isDriveConfigItemText(String text) {
+  final lower = text.toLowerCase();
+  const actions = [
+    '清除',
+    'clear',
+    '登入',
+    '登录',
+    '授权',
+    '排序',
+    'token',
+    'cookie',
+  ];
+  const drives = [
+    '阿里',
+    '夸克',
+    '夸父',
+    'quark',
+    '优汐',
+    '优视',
+    'uc',
+    '百度',
+    'baidu',
+    '115',
+    '哔哩',
+    'bili',
+  ];
+  return actions.any(lower.contains) && drives.any(lower.contains);
+}
+
+/// 见 [isDriveConfigItemText]：按条目的名字 + id 判定。
+bool isDriveConfigItem(VodItem item) =>
+    isDriveConfigItemText('${item.name} ${item.id}');
+
 class Episode {
   const Episode({required this.name, required this.url});
   final String name;

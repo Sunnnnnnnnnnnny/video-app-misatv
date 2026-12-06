@@ -780,6 +780,17 @@ class _HomePageState extends State<HomePage> {
                             index,
                           ) {
                             final item = _items[index];
+                            // 云盘配置操作项不用海报卡片：蜘蛛给的 vod_pic 是图床
+                            // URL，缺参数/签名时图床回一张 HTTP 200 的错误图
+                            // （白底裂图 + 「参数错误」四字），Flutter 认为加载
+                            // 成功，errorBuilder 永远不触发。只画图标 + 名字，
+                            // 点按走网盘配置面板（_openDetail 里拦截）。
+                            if (isDriveConfigItem(item)) {
+                              return _DriveConfigTile(
+                                item: item,
+                                onTap: () => _openDetail(context, item),
+                              );
+                            }
                             return PosterCard(
                               item: item,
                               badge: item.isFolder ? '分类' : '',
@@ -912,11 +923,27 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openDetail(BuildContext context, VodItem item) {
+    final app = AppScope.of(context);
+    // 云盘蜘蛛站（玩偶哥哥 csp_WoGG）首页里混着返回配置操作项（清除阿里
+    // Token / 清除夸克 Cookie …）：不是影片，点进详情会把配置伪 id 送进
+    // 原生蜘蛛调 detailContent，加固壳 payload 能让 JVM 原生崩溃
+    // （SIGSEGV，Dart try/catch 拦不住）。在 isFolder 判断之前先拦截，
+    // 直接走网盘配置面板；用当前站点即可，不必要求它是配置源。
+    if (isDriveConfigItem(item)) {
+      final site = app.activeSite ?? _driveConfigSite(app, item);
+      if (site != null) {
+        unawaited(showDriveConfigActionSheet(context, app, item, site));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('这是网盘配置项，不打开详情')),
+        );
+      }
+      return;
+    }
     if (item.isFolder) {
       _enterFolder(item);
       return;
     }
-    final app = AppScope.of(context);
     // 云盘配置源返回的是「登入 / 清除 / 排序 / 授权」这类操作项，没有影片详情；
     // 直接换成宿主的网盘登录面板，否则点进去只有一段说明。
     final configSite = _driveConfigSite(app, item);
@@ -1462,6 +1489,58 @@ class _FilterSheetState extends State<_FilterSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 云盘配置操作项在网格里的占位卡：不加载海报，只画图标 + 名字。
+///
+/// 版式与 PosterCard 的格子一致（海报区 + 下面两行标题），点按走
+/// `_openDetail` 里的拦截，进网盘配置面板。
+class _DriveConfigTile extends StatelessWidget {
+  const _DriveConfigTile({required this.item, required this.onTap});
+
+  final VodItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.45,
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.cloud_sync_rounded,
+                  size: 44,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+        ],
       ),
     );
   }
