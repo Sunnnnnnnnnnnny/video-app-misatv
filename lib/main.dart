@@ -8,7 +8,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
-import 'ui/detail_full.dart';
 import 'ui/flow_receiver.dart';
 import 'core/logging/app_log.dart';
 import 'core/net/app_http.dart';
@@ -101,32 +100,9 @@ void main(List<String> args) {
   });
 }
 
-/// 备用启动入口（历史：曾由 TV 风味入口 `main_tv.dart` 调用；TV 风味已在
-/// v2.0.0 移除，`main_tv.dart` 已删除，目前无调用方，保留以备后续需要）。
-///
-/// [rootBuilder] 决定根界面。
-void runJuJuLite(
-  List<String> args,
-  Widget Function() rootBuilder, {
-  void Function()? installDetailOpener,
-}) {
-  runZonedGuarded(
-    () => _bootstrap(
-      args,
-      rootBuilder: rootBuilder,
-      installDetailOpener: installDetailOpener,
-    ),
-    (error, stack) {
-      AppLog.e('zone', '未捕获异常', error, stack);
-      _reportCrash(error, stack, reason: 'zone');
-    },
-  );
-}
-
 Future<void> _bootstrap(
   List<String> args, {
   Widget Function()? rootBuilder,
-  void Function()? installDetailOpener,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   // 必须在任何 HttpClient 创建之前安装：之后 Dart / package:http 的网络请求
@@ -256,12 +232,6 @@ Future<void> _bootstrap(
   } catch (e) {
     AppLog.w('builtin', '启动清理旧直播订阅失败（忽略）', e);
   }
-  // 沉浸界面点海报时跳哪个详情页：全功能版用完整的 DetailPage，
-  // TV 版让入口传入 installTvDetailOpener（见 ui/detail_tv.dart）。
-  //
-  // 注意这里**不能**无条件调用 installFullDetailOpener：那会让 detail_full.dart
-  // 进 TV 构建的依赖闭包，把 4152 行的常规详情页又拖回来。
-  (installDetailOpener ?? installFullDetailOpener)();
   // 设备流转接收端：别的设备推过来时用它打开播放器。
   // 没有 context，靠全局 navigatorKey；未初始化时回调里会拒收并给出提示。
   //
@@ -272,8 +242,8 @@ Future<void> _bootstrap(
   // **不广播**。这样即使本机从没点过流转，别的设备也能在列表里找到它；
   // 反过来，本机点流转前不会有任何外发流量。
   //
-  // 开关持久化在 `juju.flowReceiveEnabled`（默认关闭，用户在功能页
-  // 显式开启后长期生效）；关闭状态下不占用 9979/9981。
+  // 开关持久化在 `juju.flowReceiveEnabled`（默认关闭；功能页已随 v2.0.1
+  // 精简移除，开关暂无界面入口，已开启的仍按存档生效）；关闭状态下不占用 9979/9981。
   //
   // 失败（端口被占用等）只记日志：流转不可用不该影响正常启动。
   if (state.flowReceiveWanted) {

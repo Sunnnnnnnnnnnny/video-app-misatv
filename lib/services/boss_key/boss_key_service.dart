@@ -123,14 +123,13 @@ class BossKeyService {
     return '聚剧 · 老板键 ${bossKeyLabel(value)}';
   }
 
-  /// 热键回调：沉浸观影模式直接忽略，按住不放产生的重复事件只认第一次。
+  /// 热键回调：按住不放产生的重复事件只认第一次。
   void _onPressed() {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastPressMs < 600) return;
     _lastPressMs = now;
     final app = _app;
     if (app == null) return;
-    if (app.playerSettings.immersiveMode) return;
     unawaited(toggle());
   }
 

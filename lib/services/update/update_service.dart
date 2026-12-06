@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../../core/app_variant.dart';
 import '../../core/app_version.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/net/app_http.dart';
@@ -209,7 +208,7 @@ class UpdateService {
     final target = platform ?? defaultTargetPlatform;
     switch (target) {
       case TargetPlatform.android:
-        return _pickAndroidAsset(usable, tv: isTv ?? kJuJuLite);
+        return _pickAndroidAsset(usable, tv: isTv ?? false);
       case TargetPlatform.windows:
         return _pickWindowsAsset(usable);
       case TargetPlatform.macOS:

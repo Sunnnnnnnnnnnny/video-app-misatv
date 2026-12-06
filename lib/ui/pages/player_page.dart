@@ -11,7 +11,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../app.dart';
-import '../../core/app_variant.dart';
 import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import 'player/chrome_auto_hide.dart';
@@ -230,8 +229,6 @@ class _PlayerPageState extends State<PlayerPage>
   DateTime? _lastSecondaryTapAt;
   double _lastSecondaryTapDx = 0;
 
-  /// 沉浸观影下窗口本来就全屏，离开播放器时不能把外层沉浸全屏退掉。
-  bool _immersiveMode = false;
   bool _landscapeUiApplied = false;
   static const MethodChannel _androidDeviceChannel = MethodChannel(
     'com.juju.player/sleep_inhibitor',
@@ -578,14 +575,9 @@ class _PlayerPageState extends State<PlayerPage>
     }
     _lastAppliedBufferMin = _app.playerSettings.bufferMinSec;
     _lastAppliedBufferMax = _app.playerSettings.bufferMaxSec;
-    _immersiveMode = _app.playerSettings.immersiveMode;
-    // 移动端播放时自动横屏：进入播放器即请求横屏，并隐藏系统栏（沉浸模式）
+    // 移动端播放时自动横屏：进入播放器即请求横屏，并隐藏系统栏
     // 避免系统状态栏/导航栏的白色条盖住播放器按键；退出时（dispose）恢复。
-    //
-    // TV 版**无条件**横屏，不看 autoLandscape 设置：那个包只有横屏形态，
-    // 让它受一个「普通 App 竖屏播放」的开关控制没有任何意义，关掉就会
-    // 在播放器里竖过来。
-    if (_isMobile && (kJuJuLite || _app.playerSettings.autoLandscape)) {
+    if (_isMobile && _app.playerSettings.autoLandscape) {
       unawaited(
         SystemChrome.setPreferredOrientations(<DeviceOrientation>[
           DeviceOrientation.landscapeLeft,
@@ -2608,48 +2600,22 @@ class _PlayerPageState extends State<PlayerPage>
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.macOS);
-    // 沉浸观影 / TV 版回到外壳仍要保持全屏，不能把系统栏放出来。
-    // TV 包整个 UI 只有沉浸形态，它不读 immersiveMode 设置，所以这里也要认 kJuJuLite。
-    final keepImmersive =
-        (_immersiveMode || kJuJuLite) &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android;
-    if (_fullscreen && isDesktop && !_immersiveMode) {
+    // 离开播放器时恢复系统栏与方向：全屏过的桌面窗口退出全屏，
+    // 移动端全屏 / 自动横屏隐藏的系统栏恢复为 edgeToEdge，
+    // 自动横屏锁定的方向解除，交还系统。
+    if (_fullscreen && isDesktop) {
       setWindowFullscreen(false);
     } else if (_fullscreen && !isDesktop) {
-      SystemChrome.setEnabledSystemUIMode(
-        keepImmersive ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      );
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     } else if (_landscapeUiApplied && !isDesktop) {
       // 自动横屏隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
-      SystemChrome.setEnabledSystemUIMode(
-        keepImmersive ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      );
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
-    // 移动端自动横屏：离开播放器时恢复方向。
-    //
-    // 三条分支必须分清，否则会出现在大屏外壳里被竖屏卡住（TV 版尤其明显）：
-    //   · TV 版：**强制横屏**。电视外壳本身就是横屏布局，解除锁定会让
-    //     设备默认竖屏的状态漏进来，返回后整页旋转；真实的电视机虽然不会是
-    //     竖屏，但调试机 / 手机跑 TV 包时会。
-    //   · 沉浸观影：保持横屏，否则回到大屏外壳会立刻竖屏闪一下。
-    //   · 其它（普通竖屏 App 形态）：解除锁定，交还系统。
+    // 移动端自动横屏：离开播放器时恢复方向，解除锁定，交还系统。
     if (_opened && _isMobile) {
-      final forceLandscape = kJuJuLite || _immersiveMode;
-      if (forceLandscape &&
-          !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android) {
-        unawaited(
-          SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-            DeviceOrientation.landscapeLeft,
-            DeviceOrientation.landscapeRight,
-          ]),
-        );
-      } else {
-        unawaited(
-          SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
-        );
-      }
+      unawaited(
+        SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
+      );
     }
     if (_isDesktop) {
       windowFullScreen.removeListener(_onNativeFullScreenChanged);
@@ -3523,7 +3489,6 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                   ),
                 if (!mini &&
-                    !kJuJuLite &&
                     defaultTargetPlatform == TargetPlatform.android)
                   IconButton(
                     tooltip: _sleepTimer.active
@@ -4016,11 +3981,7 @@ class _PlayerPageState extends State<PlayerPage>
                                         ),
                                 ),
                                 // 设备流转：把这一集推给局域网内另一台 聚剧。
-                                //
-                                // TV 版**只保留接收**、不提供推送：电视通常是被推的
-                                // 那一端（手机/电脑上选片更方便），而且推送逻辑会把
-                                // flow_client 与整个发现流程拉进编译单元。
-                                if (!_live && !kJuJuLite)
+                                if (!_live)
                                   TextButton.icon(
                                     onPressed: _flowToDevice,
                                     icon: const Icon(
@@ -4043,8 +4004,7 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                         ),
                       ),
-                      // TV 版强制横屏，不需要手动切换（电视机没有竖屏形态）。
-                      if (_isAndroid && !kJuJuLite)
+                      if (_isAndroid)
                         IconButton(
                           tooltip: _portraitFullscreen ? '横屏全屏' : '竖屏全屏',
                           onPressed: () {
