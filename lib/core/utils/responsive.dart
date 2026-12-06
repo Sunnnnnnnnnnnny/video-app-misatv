@@ -24,7 +24,15 @@ class Responsive {
   static double homePosterMaxExtent({required bool tablet}) =>
       tablet ? 148.0 : 188.0;
 
-  /// 设置页居中内容的最大宽度：手机 1000dp，平板放宽到 1160dp。
-  static double settingsMaxWidth({required bool tablet}) =>
-      tablet ? 1160.0 : 1000.0;
+  /// 设置页居中内容的最大宽度：v3.0.0 视觉稿定为 660dp（PC 居中列），
+  /// 手机 / 平板同样收窄，分组列表在这个宽度下最像 iOS 设置。
+  static double settingsMaxWidth({required bool tablet}) => 660.0;
+
+  /// 宽屏断点：达到即用左侧栏导航（Windows / 大平板横屏），
+  /// 否则用底部毛玻璃 Tab 栏。v3.0.0 视觉稿的 PC 布局。
+  static const double wideLayoutWidth = 900;
+
+  /// 按 BuildContext 判断是否宽屏布局。
+  static bool isWideLayout(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= wideLayoutWidth;
 }

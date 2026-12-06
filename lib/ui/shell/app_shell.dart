@@ -1,20 +1,20 @@
-import 'dart:async';
+import 'dart:ui';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
-import '../../core/app_variant.dart';
-import '../../core/platform/window_service.dart';
+import '../../core/theme/apple_tokens.dart';
 import '../../core/theme/app_theme.dart';
-import '../pages/features_page.dart';
-import '../pages/home_page.dart';
+import '../../core/utils/responsive.dart';
 import '../pages/library_page.dart';
 import '../pages/search_page.dart';
 import '../pages/settings_page.dart';
-import '../immersive/immersive_shell.dart';
-import '../widgets/glass.dart';
 
+/// v3.0.0 Apple 视觉外壳：3 个 Tab（搜索 / 追片 / 设置）。
+///
+/// 窄屏：底部毛玻璃 Tab 栏（半透明 + 模糊 + 细顶线），常驻不自动隐藏。
+/// 宽屏（>= 900dp，Windows / 大平板横屏）：左侧栏导航 + 右侧内容区，
+/// 同一套 token，不另起一套 Windows 设计；窗口按钮保持系统样式。
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -22,38 +22,15 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
+class _AppShellState extends State<AppShell> {
   int _index = 0;
   bool _eulaScheduled = false;
-  bool _wasImmersive = false;
   int _handledSearchSeq = 0;
   final GlobalKey<SettingsPageState> _settingsKey =
       GlobalKey<SettingsPageState>();
-  late final AnimationController _indicator = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-    lowerBound: 0,
-    upperBound: (_items.length - 1).toDouble(),
-  );
 
-  /// 自动隐藏模式下横条的滑入/滑出（1 = 完全展开，0 = 完全收起）。
-  late final AnimationController _navSlide = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-    value: 1,
-  );
-  Timer? _navHideTimer;
-  static const _navHideDelay = Duration(milliseconds: 380);
-
-  /// 上一次的自动隐藏设置；null 表示还没同步过（首次构建）。
-  bool? _lastNavAutoHide;
-
+  // 底部导航：搜索（含片库浏览）、追片、设置。
   static const _items = [
-    _NavItem(
-      icon: Icons.home_rounded,
-      outline: Icons.home_outlined,
-      label: '首页',
-    ),
     _NavItem(
       icon: Icons.search_rounded,
       outline: Icons.search_rounded,
@@ -62,16 +39,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     // 历史与收藏合并成「追片」一个 Tab：两者是同一件事的两面
     // （看过的 / 想看的），拆成两个 Tab 只是让底部横条多一格。
     _NavItem(
-      icon: Icons.video_library_rounded,
-      outline: Icons.video_library_outlined,
+      icon: Icons.bookmark_rounded,
+      outline: Icons.bookmark_outline_rounded,
       label: '追片',
-    ),
-    // 功能：一次设置、长期生效的开关（如内容过滤），从设置页的深层折叠里
-    // 提出来，让状态一眼可见。
-    _NavItem(
-      icon: Icons.widgets_rounded,
-      outline: Icons.widgets_outlined,
-      label: '功能',
     ),
     _NavItem(
       icon: Icons.settings_rounded,
@@ -80,75 +50,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     ),
   ];
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncNavAutoHide(AppScope.of(context).navBarAutoHide);
-  }
-
-  @override
-  void dispose() {
-    _navHideTimer?.cancel();
-    _navSlide.dispose();
-    _indicator.dispose();
-    super.dispose();
-  }
-
-  void _syncNavAutoHide(bool autoHide) {
-    if (_lastNavAutoHide == autoHide) return;
-    final first = _lastNavAutoHide == null;
-    _lastNavAutoHide = autoHide;
-    _navHideTimer?.cancel();
-    if (!autoHide) {
-      _navSlide.value = 1;
-    } else if (first) {
-      // 启动时就处于自动隐藏：直接保持收起，避免闪一下。
-      _navSlide.value = 0;
-    } else {
-      // 刚切换到自动隐藏：先展示一会儿再收起，方便用户确认横条还在。
-      _navSlide.value = 1;
-      _scheduleNavHide(const Duration(milliseconds: 1600));
-    }
-  }
-
-  void _showNav() {
-    _navHideTimer?.cancel();
-    if (_navSlide.value >= 1) return;
-    _navSlide.animateTo(1, curve: Curves.easeOutCubic);
-  }
-
-  void _scheduleNavHide([Duration delay = _navHideDelay]) {
-    if (_navSlide.value <= 0) return;
-    // 鼠标持续移动时，已有默认回收计划就不必重建 Timer；
-    // 但切换设置时留下的长延时计划要允许被更短的默认计划替换。
-    if ((_navHideTimer?.isActive ?? false) && delay == _navHideDelay) {
-      return;
-    }
-    _navHideTimer?.cancel();
-    _navHideTimer = Timer(delay, () {
-      if (!mounted || _navSlide.value <= 0) return;
-      _navSlide.animateTo(0, curve: Curves.easeInCubic);
-    });
-  }
-
-  /// 自动隐藏模式下：鼠标靠近窗口底部就滑出，离开后延时收回。
-  void _handleNavHover(
-    PointerHoverEvent event,
-    double viewportHeight,
-    double revealZone,
-  ) {
-    final fromBottom = viewportHeight - event.localPosition.dy;
-    if (fromBottom <= revealZone) {
-      _showNav();
-    } else {
-      _scheduleNavHide();
-    }
-  }
-
   void _select(int index) {
     if (index == _index) return;
     setState(() => _index = index);
-    _indicator.animateTo(index.toDouble(), curve: Curves.easeOutCubic);
     // 收藏更新检查已下移到 LibraryPage.initState：合并后收藏是追片页的
     // 第二个分页，点开 Tab 不等于打开收藏分页。
   }
@@ -156,15 +60,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    // 兜底：无论从设置开关、返回键还是别处改动 immersiveMode，
-    // 退出沉浸布局时都确保窗口已退出全屏并还原尺寸。
-    final immersive = app.playerSettings.immersiveMode;
-    if (_wasImmersive && !immersive) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(exitImmersiveFullscreen());
-      });
-    }
-    _wasImmersive = immersive;
     // 详情页点演员 / 推荐条目 → 切到搜索页并执行一次全源搜索。
     if (app.pendingSearchSeq != _handledSearchSeq) {
       _handledSearchSeq = app.pendingSearchSeq;
@@ -173,7 +68,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         // 详情页 / 播放页压在上面时，搜索已经在后台跑起来了，
         // 但用户看到的仍是旧页面；先退回根路由，搜索页才真正可见。
         appNavigatorKey.currentState?.popUntil((route) => route.isFirst);
-        _select(1);
+        _select(0);
       });
     }
     if (!app.eulaAccepted && !_eulaScheduled) {
@@ -196,177 +91,39 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       });
     }
 
-    final theme = Theme.of(context);
-    // 沉浸观影模式：整套导航与页面换成大屏 TV 布局。
-    //
-    // TV 精简版**始终**走这条路：那个包不带常规页面，只发沉浸界面。
-    // 用户设置里的 immersiveMode 在 TV 版不再生效（也不改它，切回全功能版
-    // 时设置仍是原样）。
-    if (kJuJuLite || app.playerSettings.immersiveMode) {
-      return const ImmersiveShell();
-    }
-    // 外观设置里的底部横条尺寸：0 紧凑 / 1 标准 / 2 较大 / 3 超大。
-    final navSize = app.navBarSize;
-    final barHeight = switch (navSize) {
-      0 => 50.0,
-      2 => 66.0,
-      3 => 78.0,
-      _ => 58.0,
-    };
-    final iconSize = switch (navSize) {
-      0 => 19.0,
-      2 => 23.5,
-      3 => 27.0,
-      _ => 21.0,
-    };
-    // 中文小字号在 Windows 的分数缩放下极易糊成一团，最低也保持在 11 左右。
-    final labelSize = switch (navSize) {
-      0 => 11.0,
-      2 => 13.0,
-      3 => 14.0,
-      _ => 12.0,
-    };
-    final barMaxWidth = switch (navSize) {
-      0 => 560.0,
-      2 => 720.0,
-      3 => 820.0,
-      _ => 640.0,
-    };
-    final navRadius = navSize >= 3 ? 26.0 : 22.0;
-    final itemRadius = navSize >= 3 ? 20.0 : 17.0;
-
     final pages = IndexedStack(
       index: _index,
       children: [
-        const HomePage(),
         const SearchPage(),
         const LibraryPage(),
-        const FeaturesPage(),
         SettingsPage(key: _settingsKey),
       ],
     );
 
-    // clamp 防止个别 ROM 返回异常大的 bottom 值把横条抬得过高。
-    final gestureInset = MediaQuery.of(context).viewPadding.bottom
-        .clamp(0.0, 48.0);
-    final navBar = Padding(
-      padding: EdgeInsets.fromLTRB(12, 4, 12, 10 + gestureInset),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: barMaxWidth),
-          child: GlassPanel(
-            padding: const EdgeInsets.all(5),
-            borderRadius: navRadius,
-            child: SizedBox(
-              height: barHeight,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final slot = constraints.maxWidth / _items.length;
-                  return Stack(
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 2,
-                        width: slot - 4,
-                        height: barHeight - 4,
-                        child: IgnorePointer(
-                          child: AnimatedBuilder(
-                            animation: _indicator,
-                            builder: (context, child) {
-                              return Transform.translate(
-                                offset: Offset(slot * _indicator.value + 2, 0),
-                                child: child,
-                              );
-                            },
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.17,
-                                ),
-                                borderRadius: BorderRadius.circular(itemRadius),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < _items.length; i++)
-                            Expanded(
-                              child: _NavButton(
-                                item: _items[i],
-                                selected: _index == i,
-                                iconSize: iconSize,
-                                labelSize: labelSize,
-                                borderRadius: itemRadius,
-                                onTap: () => _select(i),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // 横条连同外边距的总高度（4 + 5 + barHeight + 5 + 10）。
-    final navTotalHeight = barHeight + 24 + gestureInset;
-    // 鼠标进入窗口底部这个区域时把横条拉出。
-    final revealZone = navTotalHeight + 20;
-    final autoHide = app.navBarAutoHide;
-
+    final brightness = Theme.of(context).brightness;
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        bottom: false,
-        child: autoHide
-            ? LayoutBuilder(
-                builder: (context, constraints) {
-                  return MouseRegion(
-                    onHover: (event) => _handleNavHover(
-                      event,
-                      constraints.maxHeight,
-                      revealZone,
-                    ),
-                    onExit: (_) => _scheduleNavHide(),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: pages),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: AnimatedBuilder(
-                            animation: _navSlide,
-                            builder: (context, child) => IgnorePointer(
-                              ignoring: _navSlide.value <= 0.02,
-                              child: Transform.translate(
-                                offset: Offset(
-                                  0,
-                                  (1 - _navSlide.value) * (navTotalHeight + 12),
-                                ),
-                                child: child,
-                              ),
-                            ),
-                            child: navBar,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              )
-            : Column(
-                children: [
-                  Expanded(child: pages),
-                  navBar,
-                ],
-              ),
+      backgroundColor: AppleTokens.groupedBackground(brightness),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= Responsive.wideLayoutWidth) {
+            return Row(
+              children: [
+                _Sidebar(index: _index, onSelect: _select),
+                Container(
+                  width: AppleTokens.hairline,
+                  color: AppleTokens.separator(brightness),
+                ),
+                Expanded(child: pages),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              Expanded(child: pages),
+              _AppleTabBar(index: _index, onSelect: _select),
+            ],
+          );
+        },
       ),
     );
   }
@@ -383,21 +140,171 @@ class _NavItem {
   final String label;
 }
 
+/// 宽屏左侧栏：Logo + 3 个导航项 + 底部当前源 / 站点。
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return Container(
+      width: 208,
+      color: AppleTokens.sidebar(brightness),
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(10, 2, 10, 18),
+            child: Text(
+              '聚剧',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (var i = 0; i < _AppShellState._items.length; i++)
+            _SidebarItem(
+              item: _AppShellState._items[i],
+              selected: index == i,
+              onTap: () => onSelect(i),
+            ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              '源：${app.activeProfile?.name ?? '未选择'}\n'
+              '站点：${app.activeSite?.displayName ?? '未选择'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppleTokens.captionSize,
+                height: 1.7,
+                color: AppleTokens.secondaryText(brightness),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppleTokens.sidebarSelected(brightness)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected ? item.icon : item.outline,
+                size: 18,
+                color: theme.colorScheme.onSurface,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 窄屏底部毛玻璃 Tab 栏：半透明底 + 20 模糊 + 0.5px 顶线。
+class _AppleTabBar extends StatelessWidget {
+  const _AppleTabBar({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppleTokens.navBar(brightness),
+        border: Border(
+          top: BorderSide(
+            color: AppleTokens.separator(brightness),
+            width: AppleTokens.hairline,
+          ),
+        ),
+      ),
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: AppleTokens.blurRadius,
+            sigmaY: AppleTokens.blurRadius,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Row(
+                children: [
+                  for (var i = 0; i < _AppShellState._items.length; i++)
+                    Expanded(
+                      child: _NavButton(
+                        item: _AppShellState._items[i],
+                        selected: index == i,
+                        onTap: () => onSelect(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
     required this.selected,
     required this.onTap,
-    this.iconSize = 21,
-    this.labelSize = 10.5,
-    this.borderRadius = 17,
   });
   final _NavItem item;
   final bool selected;
   final VoidCallback onTap;
-  final double iconSize;
-  final double labelSize;
-  final double borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -406,32 +313,27 @@ class _NavButton extends StatelessWidget {
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurface.withValues(alpha: 0.72);
     return InkWell(
-      borderRadius: BorderRadius.circular(borderRadius),
+      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AnimatedScale(
-            scale: selected ? 1.08 : 1,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutBack,
-            child: Icon(
-              selected ? item.icon : item.outline,
-              size: iconSize,
-              color: color,
-            ),
+          Icon(
+            selected ? item.icon : item.outline,
+            size: 24,
+            color: color,
           ),
-          const SizedBox(height: 2),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 180),
+          const SizedBox(height: 3),
+          Text(
+            item.label,
             style: TextStyle(
               fontFamily: AppTheme.bodyFontFamily,
               fontFamilyFallback: AppTheme.bodyFontFamilyFallback,
-              fontSize: labelSize,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: color,
             ),
-            child: Text(item.label),
           ),
         ],
       ),

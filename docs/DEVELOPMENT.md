@@ -56,9 +56,9 @@ AppState ──> SourceService ──> CmsSource        (type 0 / 1 / 4，MovieP
 ## 独立播放器窗口
 
 设置 → 播放 → 「内置播放器独立窗口」打开后，点播不在主界面里压路由，而是用
-`desktop_multi_window` 另起一个窗口播放，主界面保持原样可见。**沉浸观影模式下强制不生效**：
-判定只看 `PlayerSettings.effectivePopOutPlayer`（`popOutPlayer && !immersiveMode`），
-设置本身保留，退出沉浸后自动恢复。
+`desktop_multi_window` 另起一个窗口播放，主界面保持原样可见。
+判定只看 `PlayerSettings.effectivePopOutPlayer`（v3.0.0 起就是 `popOutPlayer`
+本身；沉浸观影模式已随沉浸版一起删除）。
 
 | 环节 | 实现 |
 | --- | --- |
@@ -199,38 +199,26 @@ jar 系蜘蛛**不读 `ext` 里的网盘凭据**，必须由应用主动落盘�
 3. **`115` 与 `quark` / `uc` / `baidu` 一样是硬门槛**：确认访客态后要从 `driveTokens` 里过滤掉，
    否则蜘蛛拿半个会话去取流只回空数据。
 
-## 底部导航与「功能」页
+## 底部导航与追片分页
 
-常规外壳（`AppShell`）与沉浸外壳（`ImmersiveShell`）共用同一组
-底部 / 顶部 Tab，**两处必须同步改**：
-
-```
-首页 / 搜索 / 追片 / 功能 / 设置
-```
+v3.0.0 起底部只剩 3 个 Tab（搜索 / 追片 / 设置）：搜索与片库合为一个 Tab，
+「功能」页整体删除（一起看 / 接收设备流转 / 内容过滤的入口随之删除），
+沉浸外壳（`ImmersiveShell`）也已删除，只剩常规外壳 `AppShell`。
+宽屏（≥ 900dp）改用左侧栏导航，同一套 Tab。
 
 | Tab | 说明 |
 | --- | --- |
+| 搜索 | 搜索框在上，片库浏览内容在下；源与站点两行分组行可切换 |
 | 追片 | 由原来的「历史」与「收藏」两个 Tab 合并而成，页内用 `LibraryTab` 分两页（见下） |
-| 功能 | 一次设置、长期生效、**状态需要一眼看到**的开关。目前是：一起看（Syncplay）、接收设备流转、内容过滤 |
 
-### 为什么要有「功能」页
-
-设置页收纳的是**配置**（订阅、外观、网盘、快捷键），入口深、默认折叠；而内容过滤、
-一起看这类功能是日常会用到、且「到底开没开」必须一眼确认的。放进设置第三层折叠里
-既不好找，也无法确认状态。所以单独一页，卡片式平铺。
-
-新增同类功能直接往 `FeaturesPage` 的 `ListView` 里加 `_FeatureCard` 即可。
-
-### 追片（历史 + 收藏）
+### 追片（在追 + 收藏）
 
 两者本来就是同一件事的两面（看过的 / 想看的），拆成两个 Tab 只是让底部横条多一格。
 合并后：
 
-- `lib/ui/widgets/library_tabs.dart` 的 `LibraryTab` 枚举统一两个分页的顺序与文案，
-  **两套外壳不要各写一份下标映射**，否则迟早失调；
-- 常规版 `LibraryPage` 用自绘分段条 `LibrarySegmentedTabs`（带数量）；
-- 沉浸 / TV 版 `ImmersiveLibraryPage` 用可聚焦胶囊，遥控器方向键 + 确定键切页；
-- 四个原页面（常规 / 沉浸的 history 与 favorites）都有 `embedded` 参数：作为分页
+- `lib/ui/widgets/library_tabs.dart` 的 `LibraryTab` 枚举统一两个分页的顺序与文案；
+- `LibraryPage` 用 iOS 分段控件 `LibrarySegmentedTabs`（带数量），分页为「在追 / 收藏」；
+- 两个分页（history 与 favorites）都有 `embedded` 参数：作为分页
   嵌入时**不再画自己的大标题**，也**不再加自己的 gutter / contentTop** —— 外层已经
   加过一次，重复会把窄屏内容挤出边界（实测 390px 宽溢出 8~9px）；
 - 窄屏（< 720）标题与胶囊分两行，胶囊区可横向滚动；宽屏同一行且胶囊区用
@@ -354,7 +342,6 @@ macOS 选 `JuJu-macos-v<版本>-arm64.zip`；没有匹配资产就打开发布�
 
 - Windows 使用自绘无边框标题栏，提供最小化、最大化/还原和关闭；详情页与播放器的最小化按钮只在 Windows 常规模式显示，全屏播放器不显示。
 - macOS 保留系统标题栏，不绘制 Flutter 的最小化/最大化/关闭按钮；窗口关闭仍由 `window_manager` 拦截并走统一退出清理。
-- 沉浸观影使用独占全屏，退出时还原窗口尺寸与位置。
 - 播放器睡眠定时只在 Android 显示，Windows、macOS 均无入口。
 
 ## Windows 渲染与内存
@@ -368,22 +355,12 @@ Flutter 3.47 在 Windows 默认走 Impeller OpenGLESSDF 后端，本项目的圆
 详情背景 960、收藏封面 200 / 128。首页背景只用一层对角渐变，用 `CustomPainter`
 （`AppBackdropPainter`）画在内容之下的同一绘制层，不用溢出视口的 `Stack`。
 
-## 精简变体（JUJU_LITE）
+## 精简变体（JUJU_LITE）——已删除
 
-TV 风味（Gradle `tv` flavor + `main_tv.dart` 入口 + TV 精简包）已在 v2.0.0
-重构时随直播功能一起移除，只剩一个编译期开关
-`lib/core/app_variant.dart`：`kJuJuLite = bool.fromEnvironment('JUJU_LITE')`。
-
-用 `--dart-define` 而不是 productFlavors 的原因：Dart 侧能直接
-`if (kJuJuLite)` 把整块 UI 摇掉（tree-shaking 生效），只改 Gradle 的话
-不用的页面仍会被 AOT 编译进去，省不到体积，还要维护两套 main。
-
-精简版保留沉浸观影界面、Python / JS / jar 蜘蛛、网盘、WebDAV、弹幕、流转；
-移除常规 UI 页面、一起看、外部播放器管理、JVM 运行时资源、aria2c、多余字体。
-
-```bash
-flutter build apk --release --target-platform android-arm64 --dart-define=JUJU_LITE=true
-```
+TV 风味（Gradle `tv` flavor + `main_tv.dart` 入口 + TV 精简包）在 v2.0.0
+重构时随直播功能一起移除；剩下的编译期开关 `lib/core/app_variant.dart`
+（`kJuJuLite = bool.fromEnvironment('JUJU_LITE')`）与沉浸观影界面在
+v3.0.0 第二次重构时一并删除。只剩一个常规版，不再有精简变体。
 
 ## Android APK 体积
 
@@ -426,7 +403,7 @@ versionCode，并校验 ABI、SHA-256 与签名。
 
 GitHub 资产统一走 `https://gh-proxy.com/`（`ghProxyUrl` / `ghProxyCandidates`），
 直连只作最后兜底；非 GitHub 镜像（华为云 / 清华 / PyPI / Maven）保持原样。
-覆盖 MPV 整合包、沉浸标题字体、GitHub API 更新检查与更新包下载。
+覆盖 MPV 整合包、标题字体、GitHub API 更新检查与更新包下载。
 Windows 发布包的 JRE / dex2jar / Maven 宿主库 / Python 依赖 / Node / unidbg 均由
 `tool/prepare_windows_runtimes.ps1` 在构建期放入 `runtime/`。安装目录可写时应用
 直连 `runtime/`（shims / runner / 依赖也写在那里），准备完成后清理 userdata 旧副本；
@@ -629,221 +606,15 @@ JAR 源的**首次**调用要复制随包 JRE、做 jar→dex 转换、起 JVM�
 错误处理。完整原文仍写入日志。判定顺序有意义——「下载运行时超时」会同时命中
 运行时与网络两组关键词，必须先判运行时，否则用户会去查网络。
 
-## 沉浸模式的大屏操作（D-pad / 焦点）
+## 沉浸模式的大屏操作（D-pad / 焦点）——已删除
 
-`lib/ui/immersive/focus_memory.dart` + `ImmersiveCard.focusNode`。
+沉浸观影界面（`lib/ui/immersive/`，含焦点记忆 `focus_memory.dart` 与
+`ImmersiveCard`）在 v3.0.0 第二次重构时随沉浸版一起删除；常规版没有
+遥控器 / D-pad 导航需求，本节原内容不再适用。
 
-沉浸观影是给大屏 / TV 用的，但原来整套布局只有 `MouseRegion` + `GestureDetector`，
-**没有键盘焦点**，遥控器和方向键完全用不了。现在的做法：
-
-- `ImmersiveCard` 接受 `focusNode` / `onFocus`；不传时仍是纯鼠标卡片
-  （沉浸模式里大部分卡片不需要遥控器导航）；
-- 卡片被聚焦时复用鼠标悬停的高亮（`_active = _hover || _focused`），
-  鼠标与遥控器手感一致；
-- `FocusMemory` 记住「上次聚焦的卡片」，从详情页返回时恢复位置，
-  而不是跳回第一张。
-
-三个容易踩错的点：
-
-1. **列表刷新要同步 key 集合**（`_syncFocusKeys`）。加载更多 / 换源后卡片数量变化，
-   已消失卡片的 `FocusNode` 必须 `dispose`，否则焦点落到一个已移除的节点上，
-   方向键会失灵。
-2. **恢复焦点要等一帧**。卡片要先进入 widget 树，`requestFocus` 才有效；
-   在 `setState` 里直接调用会静默失败。
-3. **`restoreTarget` 可能返回 null**，这表示「不要抢焦点」。硬塞焦点到某个
-   可能已失效的节点，比不设置更糟。
-
-方向键在货架间的移动交给 Flutter 的焦点树遍历（按几何顺序），而不是自己算网格：
-沉浸首页是「横向滚动货架 × 多个分架」的混合布局，手算网格在换行处会跳错。
-`GridNavigator` 只用于列数固定的纯网格场景（如分类页），并且明确「行首按左不换行」，
-避免遥控器上「按一下左键跳到上一行末尾」这种困惑手感。
-
-## 睡眠定时器（仅 Android）
-
-`lib/services/player/sleep_timer.dart` + `lib/ui/widgets/sleep_timer_sheet.dart`。
-
-播放器只在 Android 显示睡眠定时入口；Windows、macOS 均不显示。
-两种模式：
-
-| 模式 | 用途 |
-| --- | --- |
-| 固定时长（15 分 ~ 2 小时） | 睡前「再看 30 分钟」 |
-| 播完当前视频 | 不想被打断，也不想自动连播 |
-
-几个实现要点：
-
-1. **内核不持有播放器**。`SleepTimer` 只在到期时回调 `onExpire`，暂停动作由播放器
-   执行；这样它可以被单测，也不会在播放器销毁后留下悬挂引用。
-2. **生命周期跟着这一集走**。定时器放在 `_PlayerPageState` 而不是全局 `AppState`：
-   关掉播放器就 `dispose()`，避免退出后还在后台倒计时。
-3. **`handleVideoEnded()` 必须排在自动连播之前**。否则「播完当前视频后暂停」会被
-   自动连播抢走——那正是用户明确不想发生的事。
-4. **`checkExpired()` 用于补上休眠期间的到期**。真实 `Timer` 在系统休眠时不走，
-   唤醒后可能已远超截止时间；窗口重新获得焦点时调一次即可立即暂停。
-
-## 搜索结果：不做相关性过滤
-
-**不要加「按关键词相关性丢弃结果」的逻辑。** 这一条踩过两次坑，代价都是
-「很多源根本搜不到东西」：
-
-1. 第一次用 `searchTitleScore == 0` 过滤 —— 它是**排序**评分器，为排序准确
-   刻意严厉（别名 / 译名 / 简写一律 0 分）。实测搜「火影忍者」时 49 个源返回了
-   条目、界面却是空。
-2. 第二次改成「宽松判定」（短标签丢弃 + 字符重合度）—— 仍然误杀太多。任何
-   基于字符串的相关性判定都无法区分「译名」与「噪音」：`NARUTO` 与「火影忍者」
-   在字符串层面毫无关系，`ULTRAMAN` 与「奥特曼」同理。
-
-**现行策略**：所有源返回的条目全部保留，相关度只用于**排序**
-（`snapshot()` 里按 `searchTitleScore` 降序，让完全命中的排前面）。
-用户看到的永远是「源站返回了什么」，而不是「软件替你猜了什么」。
-
-真正会被丢弃的只有两类**用户显式表达**的意图：
-
-| 过滤 | 触发条件 |
-| --- | --- |
-| 结构化语法 | 用户在搜索框写了 `year:` / `type:` / `area:` / `-排除词` |
-| 内容过滤 | 用户在「功能」页开启的 R18 屏蔽 |
-
-如果以后确实需要「相关性过滤」，正确做法是**做成默认关闭的开关**，让用户自己
-决定承担误杀风险，而不是替用户决定。
-
-## 加固壳 payload 缓存（`payloads/<key>/index.json`）
-
-一个 jar key（订阅声明的 md5，否则 jar URL 的 md5）下通常缓存**多个聚合包**，
-每只壳只装在其中一个里。实测 D 盘的数据：
-
-```
-payloads/c3bb107b/
-  index.json:  { "*": "b66f….r2.jar",
-                 "…WexNewHuYaGuard": "80dbe….r2.jar", …共 30 个 Wex 壳 }
-  b66f….r2.jar  ←  589 个 class，**一个 Wex 都没有**
-  80dbe….r2.jar ← 1340 个 class，30 个 Wex 壳都在这里
-```
-
-**`*` 绝不能无条件当候选**。它只是「历史上某个壳用过的包」，往往不含当前壳的类。
-踩过的坑：无条件塞进候选会占掉一个候选位并可能被优先试跑，表现为
-「以前能用的壳突然 ClassNotFound / 原生解密失败」，而且会**存进 index**
-变成持久故障 —— 这正是「每修好一个壳，别的壳就坏了」的来源。
-
-三条规则（`payload_selection.dart` 的 `judgePayloadEntry`，有单测）：
-
-| 记录 | 规则 |
-| --- | --- |
-| `index[className]` 精确记录 | 文件存在即收（它代表本类验证成功过，不被启发式否掉） |
-| `index['*']` 默认记录 | **必须**含目标类才收，否则跳过并记日志 |
-| 目标类未知（预热） | 只能放行 |
-
-另外 `_dropStaleIndexEntries` 会在读取索引时校验每条精确记录，**包中不含目标类的
-记录直接删除并落盘**。有了它，被旧版本污染过的用户不必手动清缓存 ——
-下次调用会自动纠正。
-
-## 搜索并发与延迟（性能关键）
-
-`SearchService` 里两组 worker，**都按源数量放开**：
-
-| 池 | 并发 | 说明 |
-| --- | --- | --- |
-| CMS | 16 | 只是一次 HTTP GET，瓶颈在源站不在本地 |
-| 蜘蛛 | 源数量（上限 32） | JS / PY / JAR 混合池 |
-
-**核心判断：蜘蛛源慢是在等源站响应（网络 I/O），不是吃本地 CPU。**
-限并发只会让慢源排队，总耗时按 `ceil(N/并发)` 成倍拉长。实测 24 个源、每源
-400ms 时：并发 6 需要 1600ms，并发 24 只需 443ms。
-
-真正需要限流的是「每个 JAR 源起几只 JVM」，那一层由
-`JarSpiderService._servePoolMax = 3` 独立兜住，多出的请求会自动排队；
-JS / PY 也各有自己的执行器池。**不要把这两个层次混为一谈**——早期把它们
-当成同一个限制，结果蜘蛛池被卡在 3，整轮搜索被拉长数倍。
-
-另外两条容易踩的坑：
-
-1. **不要给蜘蛛池加「延迟启动」**。曾经有 `_spiderStartDelay = 1200ms`，
-   理由是「JVM 冷启动抢 CPU」。但那是早期 3 worker 时代的权衡；现在 CMS 16 worker、
-   蜘蛛不设限，这 1.2 秒只是让整轮搜索无条件晚 1.2 秒，用户感受就是「点了没反应」。
-2. **蜘蛛超时用 `(timeout + 15).clamp(20, 45)`**。以前是 `timeout + 35`（默认 50s），
-   一个卡死源能把整轮搜索拖到 50 秒以上。实测日志里最慢一次 32.5s，45s 上限足够。
-
-### 搜索轮次预算与 JAR 排队
-
-搜索有 **35 秒整轮预算**（`SearchService.roundBudget`，默认值）。到点先收起界面并保留已返回
-结果，同时把本轮标记为 `timedOut`，不再等剩下的慢源。原因是 serve host 是单线程
-顺序执行的：100 个源一起派发时，UI 超时后排在后面的 JAR 调用仍会继续跑几分钟，
-把 JVM、磁盘和缓存目录占满，下一次搜索 / 播放也会跟着慢。
-
-取消不能只靠 UI 的布尔位：
-
-- 每个搜索调用通过 `runZoned` 在 Zone 里带一个轮次号（`search_round.dart`）；
-- `JarSpiderService` 在起进程 / 发 RPC 前比对当前轮次，过期直接抛
-  `SearchCancelledException`，不启动新的 JVM；日志层也不把它记成源站失败；
-- 搜索 JAR 调用的单次等待上限按 45 秒收口（`_effectiveTimeout`），避免一个
-  native/加固壳调用把 serve host 占住 120 秒以上；
-- 一次性 JVM 有全局 4 只的闸门（`_oneShotMax`），失效源回退一次性进程时不再
-  同时起几十只 JVM。
-
-打开详情 / 播放时，UI 会调用 `SearchService.cancelActiveRound()`：结束本轮搜索，
-并杀掉仍被搜索占用的 serve host（播放 pin 住的 host 不动），把 JVM 让给交互操作。
-否则用户点开结果后，详情 / 取链仍排在上百个搜索源后面，表现为「播放加载慢」。
-
-取消只影响搜索 Zone 内的调用：首页、详情、播放仍使用原来的长超时。
-
-## 结构化搜索语法
-
-搜索框支持在关键词后追加过滤条件（`lib/services/matching/search_query.dart`）：
-
-```text
-流浪地球 year:2019 type:电影 -解说
-剧集 year:2020-2024 area:大陆
-```
-
-| 写法 | 含义 |
-| --- | --- |
-| `year:2024` / `year:2020-2024` / `year:2020..` | 精确年份 / 区间 / 半开区间（`..` `~` `至` `到` 等价） |
-| `type:电影` / `type:电影,电视剧` | 类型包含，多个之间是「或」 |
-| `area:大陆` | 地区包含 |
-| `-解说` | 排除含该词的结果 |
-
-中英文冒号与字段名（`年份` / `类型` / `地区`）都认，大小写不敏感。
-
-三个必须知道的约束：
-
-1. **条件不能下推给源站**。CMS 接口只有 `ac` / `wd` / `t` / `pg` / `f`，蜘蛛源同理，
-   所以 `year` / `type` / `area` 是「取回之后就地过滤」。不要指望它减少请求量。
-2. **缺失元数据一律放行**。很多源不带年份与类型，严格口径会让用户以为「这个片搜不到」。
-   只有明确不匹配的条目才被淘汰。
-3. **没有 `site:`**。单源搜索用搜索框的 `@源名`（UI 层收窄 scope，见 `_pinnedSiteKey`）。
-   再做一套 `site:` 会出现两个语义不同、互相打架的入口。
-
-`SearchProgress.filterSummary` 是给界面回显的一行摘要（如 `2019 · 电影 · 排除 -解说`），
-空串表示没有过滤条件。解析器对**未识别的 `xxx:`** 一律原样留在关键词里，所以搜
-`复仇者联盟：终局之战` 或 `http://…` 不会被误吃。
-
-## 本机中继的跨站访问控制
-
-`lib/services/relay/relay_origin.dart` 按请求头分级放行，接入点在 `_handle`：
-
-| 请求形态 | 结果 |
-| --- | --- |
-| 无 `Origin`（fvp / 外部播放器 / 壳内 JVM） | 放行 |
-| `Origin` 与 `Host` 同源 | 放行 |
-| 跨站 + `/file` `/pkg` `/proxy` `/ext` 等敏感路由 | 403，且**不回写 CORS 头** |
-| 跨站 + `/play` `/img` `/bt/` 媒体路由 | 放行，逐条回显来源而非 `*` |
-
-`/file` 与 `/pkg` 能读应用数据目录（网盘 Cookie 落盘文件在其中），`/proxy` 能借中继
-凭据代取任意地址，这两类不能靠 `Access-Control-Allow-Origin: *` 暴露给网页。
-注意 **`/proxy?do=ck` 必须继续回 `ok`**：那是加固壳探测宿主代理的握手，破坏它会让
-壳拿到端口 `-1` 并导致播放失败（有测试守护）。
-
-## 测试
-
-`flutter test` 覆盖纯逻辑层：配置解析（字段默认值、多仓合并、宽容 JSON、`py_` 过滤）、影片解析
-（XML / JSON、多线路、选集、筛选）、播放器画面比例与外部播放器探测、
-备份格式（原生 / 旧版 Win-Box / `user-config.json`）、合并导出、本地中继（含 WebDAV 鉴权与
-`/bt` Range 取流）、m3u8 去广告、VIP 解析、字幕与弹幕（屏蔽词、屏占、排轨）、豆瓣元数据与封面补全、
-WebDAV（PROPFIND 解析）、磁力（magnet 解析 / 选片 / piece 位序）、
-内容过滤（关键词归一 / 多字段匹配 / 密码摘要）、影视台词、本地包路径改写、网盘 Cookie 四通道落盘、
 「追片」分页与「功能」页（卡片状态、窄屏不溢出）、Syncplay 端点解析与房间名生成、设备发现的被动就绪语义。
 
-不覆盖：真实源站网络、真实 QuickJS / Python / JVM / unidbg / fvp 解码的端到端调用，以及跨平台视觉黄金图。仓库已有 widget 测试（沉浸、设置页等），Android 另有 JVM 单元测试覆盖广告文本匹配、存储权限声明和网盘登录闸门。
+不覆盖：真实源站网络、真实 QuickJS / Python / JVM / unidbg / fvp 解码的端到端调用，以及跨平台视觉黄金图。仓库已有 widget 测试（设置页等），Android 另有 JVM 单元测试覆盖广告文本匹配、存储权限声明和网盘登录闸门。
 
 Phase 4A 补的用例：`ConfigParser.parseAsync` 与 `parse` 一致（200 站点）、多仓探测、平板断点与列数、搜索 All 计数与过滤（上游 #46）、JAR 超时只取消当站搜索、内存水位限流、文件夹源端到端搜索、中继 `do=pan` 缺 shareId 报 400、代理 CONNECT 隧道断一侧后继续服务、备份导出回环。
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../app_variant.dart';
+import 'apple_tokens.dart';
 
 class AppTheme {
   /// 标题字体。
@@ -8,15 +8,9 @@ class AppTheme {
   /// 全功能版用 MiSans（小米 HyperOS 默认字体，免费商用），随包只带
   /// 400/500/700 三个字重（每个 TTF 压缩后约 5.2 MB）。代码里写到 600/800
   /// 的地方由字体匹配回退到最近字重。
-  ///
-  /// **TV 版不随包字体**：TV 端由 CI 删掉 MiSans 文件（省 5.3 MB），这里改成
-  /// 系统字体。电视远看分辨不出字体差异，用 `null` 让 Flutter 走平台默认，
-  /// 中文由系统的思源/苹方/雅黑渲染，显示完全正常。
-  static String? get fontFamily => kJuJuLite ? null : 'MiSans';
+  static String? get fontFamily => 'MiSans';
 
   /// MiSans 不含 emoji / 部分生僻符号，交给系统字体兜底。
-  ///
-  /// TV 版没有 MiSans，这里只留系统字体（Android 上中文由系统字体渲染）。
   static const List<String> fontFamilyFallback = [
     'Microsoft YaHei UI',
     'Microsoft YaHei',
@@ -44,12 +38,9 @@ class AppTheme {
 
   /// 主题色作**前景**（文字 / 图标 / 描边）时的颜色。
   ///
-  /// 浅色主题里 primary 是粉彩色，直接画在白底上几乎看不清；压暗后再用，
-  /// 深色主题保持原样。
-  static Color accentForeground(ColorScheme scheme) {
-    if (scheme.brightness == Brightness.dark) return scheme.primary;
-    return Color.lerp(scheme.primary, const Color(0xFF11170F), 0.45)!;
-  }
+  /// v3.0.0 起默认强调色是 Apple 蓝 #007AFF，浅色主题直接画在白底上
+  /// 也足够清晰，不再压暗。
+  static Color accentForeground(ColorScheme scheme) => scheme.primary;
 
   static ThemeData build(Color seed, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -57,15 +48,17 @@ class AppTheme {
         ColorScheme.fromSeed(
           seedColor: seed,
           brightness: brightness,
-          surface: isDark ? const Color(0xFF171C14) : const Color(0xFFF8FAF6),
+          // v3.0.0 Apple 视觉：分组底 #F2F2F7 / 纯黑，卡片白 / #1C1C1E。
+          surface: AppleTokens.card(brightness),
         ).copyWith(
           primary: seed,
           secondary: seed,
-          // primary 被换成粉彩色后，浅色主题的 onPrimary 仍是白色：白字压浅底几乎看不清。
-          onPrimary: isDark ? null : const Color(0xFF10160E),
-          outlineVariant: isDark
-              ? const Color(0xFF2B3327)
-              : const Color(0xFFE2E9DD),
+          // 白字压在浅色（粉彩）强调色上看不清，按亮度选字色：
+          // Apple 蓝这类饱和色用白字，粉彩用深字。
+          onPrimary: seed.computeLuminance() > 0.35
+              ? const Color(0xFF10160E)
+              : Colors.white,
+          outlineVariant: AppleTokens.separator(brightness),
         );
 
     final base = ThemeData(
@@ -73,9 +66,7 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       fontFamily: fontFamily,
-      scaffoldBackgroundColor: isDark
-          ? const Color(0xFF0F130D)
-          : const Color(0xFFF3F7F0),
+      scaffoldBackgroundColor: AppleTokens.groupedBackground(brightness),
       splashFactory: InkRipple.splashFactory,
     );
 
@@ -85,6 +76,13 @@ class AppTheme {
       fontFamilyFallback: fontFamilyFallback,
     );
     final text = applied.copyWith(
+      // Apple 大标题：34pt 加粗（搜索 / 追片 / 设置三页的页标题）。
+      headlineLarge: applied.headlineLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+        fontSize: AppleTokens.largeTitleSize,
+        letterSpacing: -0.4,
+        height: 1.2,
+      ),
       headlineMedium: applied.headlineMedium?.copyWith(
         fontWeight: FontWeight.w800,
         letterSpacing: -0.6,
@@ -141,54 +139,87 @@ class AppTheme {
         fontFamily: bodyFontFamily,
         fontFamilyFallback: bodyFontFamilyFallback,
       ),
-      dividerColor: isDark ? const Color(0xFF242B21) : const Color(0xFFE7EDE2),
+      // v3.0.0 Apple 视觉：按钮 12 圆角。
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
+          ),
+        ),
+      ),
+      dividerColor: AppleTokens.separator(brightness),
+      dividerTheme: DividerThemeData(
+        color: AppleTokens.separator(brightness),
+        thickness: AppleTokens.hairline,
+        space: 1,
+      ),
+      // iOS 开关：开启态成功绿 #30D158，白色滑块，无描边。
+      switchTheme: SwitchThemeData(
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppleTokens.success
+              : (isDark
+                    ? const Color(0xFF39393D)
+                    : const Color(0xFFE9E9EA)),
+        ),
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: isDark
-            ? const Color(0xFF1A2118)
-            : Colors.white.withValues(alpha: 0.82),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        color: AppleTokens.card(brightness),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
+        ),
         clipBehavior: Clip.antiAlias,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: isDark
-            ? const Color(0xFF1A2118)
-            : const Color(0xFFFDFEFA),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        backgroundColor: AppleTokens.card(brightness),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppleTokens.radiusSheet),
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: isDark
-            ? const Color(0xFF171C14)
-            : const Color(0xFFFDFEFA),
-        modalBackgroundColor: isDark
-            ? const Color(0xFF171C14)
-            : const Color(0xFFFDFEFA),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        backgroundColor: AppleTokens.card(brightness),
+        modalBackgroundColor: AppleTokens.card(brightness),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppleTokens.radiusSheet),
+          ),
         ),
         showDragHandle: true,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark
-            ? const Color(0xFF1D241A)
-            : Colors.white.withValues(alpha: 0.78),
+        fillColor: AppleTokens.searchField(brightness),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppleTokens.radiusSearch),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(
-            color: isDark ? const Color(0xFF2A3226) : const Color(0xFFE3EBDE),
-          ),
+          borderRadius: BorderRadius.circular(AppleTokens.radiusSearch),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppleTokens.radiusSearch),
           borderSide: BorderSide(color: seed, width: 1.4),
         ),
       ),
@@ -208,9 +239,8 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        // 浅色主题必须显式给标签颜色：只覆盖字重/字号会让 Chip 丢掉颜色，
-        // 未选中的线路标签几乎渲染成白色，完全看不清。深色主题保持原样。
-        backgroundColor: isDark ? null : const Color(0xFFE7EDE1),
+        // v3.0.0 Apple 视觉：未选中 chip 用系统灰 #E5E5EA / #2C2C2E。
+        backgroundColor: AppleTokens.chip(brightness),
         selectedColor: isDark ? null : scheme.secondaryContainer,
         labelStyle: isDark
             ? const TextStyle(

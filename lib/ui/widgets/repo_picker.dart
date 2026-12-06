@@ -168,7 +168,7 @@ class _RepoPickerPanelState extends State<_RepoPickerPanel> {
               child: groups.isEmpty && standalone.isEmpty
                   ? Center(
                       child: Text(
-                        '还没有订阅，请先导入配置',
+                        '还没有订阅',
                         style: theme.textTheme.bodyMedium,
                       ),
                     )

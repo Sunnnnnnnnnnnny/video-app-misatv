@@ -6,14 +6,17 @@ import '../../app.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
 import '../../services/matching/title_matching.dart';
+import '../../core/utils/responsive.dart';
 import '../../state/app_state.dart';
+import '../widgets/apple_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
-import '../widgets/import_sheet.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/source_picker.dart';
 import '../widgets/source_variants_sheet.dart';
 import 'detail_page.dart';
 import 'folder_page.dart';
+import 'home_page.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -566,6 +569,37 @@ class _SearchPageState extends State<SearchPage> {
         ? progress.aggregatedItems
         : (progress.sourceItems[_filterSourceKey] ?? const <VodItem>[]);
 
+    final wide = Responsive.isWideLayout(context);
+    final searchField = CompositedTransformTarget(
+      key: _fieldKey,
+      link: _fieldLink,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focusNode,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _search,
+        onTap: () {
+          if (_controller.text.contains('@')) {
+            _syncSourceOverlay();
+          }
+        },
+        decoration: InputDecoration(
+          hintText: '搜索电影、剧集、动漫…；@ 指定站点，year:/type:/area: 过滤，-词 排除',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: '清空',
+                  onPressed: () {
+                    _controller.clear();
+                    _focusNode.requestFocus();
+                  },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+        ),
+      ),
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 720;
@@ -600,9 +634,7 @@ class _SearchPageState extends State<SearchPage> {
                             Expanded(
                               child: Text(
                                 '搜索',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontSize: 26,
-                                ),
+                                style: theme.textTheme.headlineLarge,
                               ),
                             ),
                             if (app.config != null)
@@ -619,35 +651,36 @@ class _SearchPageState extends State<SearchPage> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        CompositedTransformTarget(
-                          key: _fieldKey,
-                          link: _fieldLink,
-                          child: TextField(
+                        if (wide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: searchField),
+                              const SizedBox(width: 12),
+                              ApplePill(
+                                label:
+                                    '源：${app.activeProfile?.name ?? '未选择'}',
+                                onTap: () => showProfilePicker(context),
+                              ),
+                              const SizedBox(width: 8),
+                              ApplePill(
+                                label:
+                                    '站点：${app.activeSite?.displayName ?? '未选择'}',
+                                onTap: () => showSourcePicker(context),
+                              ),
+                            ],
+                          )
+                        else
+                          searchField,
+                        // 类型快捷筛选：往搜索框里写 `type:电影` 前缀，
+                        // 用户再输片名回车；只在浏览态显示。
+                        if (progress == null) ...[
+                          const SizedBox(height: 12),
+                          _TypeChips(
                             controller: _controller,
                             focusNode: _focusNode,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: _search,
-                            onTap: () {
-                              if (_controller.text.contains('@')) {
-                                _syncSourceOverlay();
-                              }
-                            },
-                            decoration: InputDecoration(
-                              hintText: '搜索电影、剧集、动漫…；@ 指定站点，year:/type:/area: 过滤，-词 排除',
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              suffixIcon: _controller.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: '清空',
-                                      onPressed: () {
-                                        _controller.clear();
-                                        _focusNode.requestFocus();
-                                      },
-                                      icon: const Icon(Icons.close_rounded),
-                                    ),
-                            ),
                           ),
-                        ),
+                        ],
                         if (pinnedSite != null) ...[
                           const SizedBox(height: 8),
                           Row(
@@ -762,34 +795,11 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                     ),
                   ),
-                if (app.config == null)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyState(
-                      icon: Icons.playlist_add_rounded,
-                      title: '导入配置后开始搜索',
-                      message: '聚剧 不内置内容源，请先导入你自己的订阅',
-                      action: FilledButton.icon(
-                        onPressed: () => showImportConfigSheet(context),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('导入订阅'),
-                      ),
-                    ),
-                  )
-                else if (progress == null)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyState(
-                      icon: pinnedSite == null
-                          ? Icons.travel_explore_rounded
-                          : Icons.push_pin_rounded,
-                      title: pinnedSite == null
-                          ? '一次搜索所有站点'
-                          : '在 ${pinnedSite.displayName} 中搜索',
-                      message: pinnedSite == null
-                          ? '输入关键词，结果会随着各站点返回实时出现'
-                          : '输入关键词，只搜索这个站点；输入 @ 可更换源',
-                    ),
+                if (progress == null)
+                  // 未开始搜索时下方是片库浏览：当前有内容站点的分类 / 推荐，
+                  // 站点切换在片库头部；搜索框始终在顶部。
+                  const SliverFillRemaining(
+                    child: HomePage(),
                   )
                 else if (visibleItems.isEmpty && _searching)
                   SliverPadding(
@@ -1415,6 +1425,93 @@ class _PosterSkeleton extends StatelessWidget {
         const SizedBox(height: 10),
         Container(height: 12, width: 100, color: color),
       ],
+    );
+  }
+}
+
+/// 类型快捷筛选（视觉稿搜索页 chips）：点一下往搜索框里写 / 换 `type:X` 前缀，
+/// 用户再输片名回车即按类型搜；点「全部」清掉前缀。
+///
+/// 裸 `type:电影` 没有关键词时搜不出东西（搜索要求关键词非空），
+/// 所以这里只改框里的文字、不直接发起搜索。
+class _TypeChips extends StatefulWidget {
+  const _TypeChips({required this.controller, required this.focusNode});
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+
+  @override
+  State<_TypeChips> createState() => _TypeChipsState();
+}
+
+class _TypeChipsState extends State<_TypeChips> {
+  static const _types = ['全部', '电影', '电视剧', '综艺', '动漫'];
+  static final _typeToken = RegExp(r'type:\S+');
+
+  String? get _activeType {
+    final match = _typeToken.firstMatch(widget.controller.text);
+    if (match == null) return null;
+    return match.group(0)!.substring(5);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onText);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onText);
+    super.dispose();
+  }
+
+  void _onText() {
+    if (mounted) setState(() {});
+  }
+
+  void _apply(String? type) {
+    var text = widget.controller.text;
+    if (type == null) {
+      text = text
+          .replaceAll(_typeToken, '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+    } else {
+      final token = 'type:$type';
+      if (text.contains(_typeToken)) {
+        text = text.replaceAll(_typeToken, token);
+      } else {
+        text = text.trim().isEmpty ? token : '$token ${text.trim()}';
+      }
+    }
+    widget.controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    widget.focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _activeType;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final type in _types)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(type),
+                selected: type == '全部'
+                    ? active == null
+                    : active == type,
+                onSelected: (_) => _apply(type == '全部' ? null : type),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -697,42 +697,6 @@ class _SiteEditDialogState extends State<_SiteEditDialog> {
 }
 
 /// 站点区块折叠时显示的一行摘要：当前使用的站点。
-class _SiteSummary extends StatelessWidget {
-  const _SiteSummary({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hint = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-    );
-    final site = app.activeSite;
-    if (site == null) {
-      return Text('点击展开选择站点', style: hint);
-    }
-    return Row(
-      children: [
-        Text('当前', style: hint),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            site.displayName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _KindBadge(text: site.kindLabel, ok: app.isSiteUsable(site)),
-        const SizedBox(width: 8),
-        Text('点击展开切换', style: hint),
-      ],
-    );
-  }
-}
 
 /// 播放区块折叠时的摘要：两个开关的状态。
 class _PlaySummary extends StatelessWidget {
@@ -769,40 +733,6 @@ String _themeModeLabel(ThemeMode mode) => switch (mode) {
 };
 
 /// 订阅配置区块折叠时的摘要：当前档案与数量。
-class _ProfileSummary extends StatelessWidget {
-  const _ProfileSummary({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hint = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-    );
-    final profile = app.activeProfile;
-    if (profile == null) return Text('还没有配置，点击展开导入订阅', style: hint);
-    return Row(
-      children: [
-        Text('当前', style: hint),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            profile.isLazy ? '${profile.name}（未加载）' : profile.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text('${app.vodProfiles.length} 个点播', style: hint),
-        const SizedBox(width: 8),
-        Text('点击展开管理', style: hint),
-      ],
-    );
-  }
-}
 
 /// 外观区块折叠时的摘要：主题模式与主题色。
 class _AppearanceSummary extends StatelessWidget {
@@ -831,21 +761,6 @@ class _AppearanceSummary extends StatelessWidget {
         Text(
           '第 ${app.accentIndex + 1} / ${AppState.accentPalette.length} 种',
           style: hint,
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            // 首页列数 / 浏览方式已挪到「界面与首页」，这里只描述外观本身。
-            '横条${switch (app.navBarSize) {
-              0 => '紧凑',
-              2 => '较大',
-              3 => '超大',
-              _ => '标准',
-            }}${app.navBarAutoHide ? ' · 自动隐藏' : ' · 常驻'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: hint,
-          ),
         ),
         const SizedBox(width: 8),
         Text('点击展开', style: hint),
@@ -1073,6 +988,15 @@ class _ProfileTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // 多仓子仓后台加载失败：点按整行即切换激活、重新拉取。
+                  if (profile.loadError.isNotEmpty)
+                    Text(
+                      '加载失败，点按重试',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   if (profile.url.isNotEmpty)
                     Text(
                       profile.url,

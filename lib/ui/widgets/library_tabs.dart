@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/apple_tokens.dart';
+
 /// 追片页的两个分页。
 ///
 /// 「历史」与「收藏」原本是两个独立的底部导航 Tab。合并后它们成为同一个
 /// 页面下的两个分页：常规外壳与沉浸外壳共用这里的枚举与顺序，避免两边
 /// 各写一份下标映射后失调。
 enum LibraryTab {
-  /// 观看历史：播放过什么、看到第几集。
+  /// 在追：播放过什么、看到第几集（v3.0.0 视觉稿命名）。
   history,
 
   /// 收藏：想看 / 在追的片单。
@@ -15,7 +17,7 @@ enum LibraryTab {
 
 extension LibraryTabLabel on LibraryTab {
   String get label => switch (this) {
-    LibraryTab.history => '历史',
+    LibraryTab.history => '在追',
     LibraryTab.favorites => '收藏',
   };
 
@@ -47,11 +49,12 @@ class LibrarySegmentedTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(14),
+        color: AppleTokens.searchField(brightness),
+        borderRadius: BorderRadius.circular(AppleTokens.radiusSegmented),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -85,21 +88,35 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
     final color = selected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurface.withValues(alpha: 0.66);
+        ? theme.colorScheme.onSurface
+        : AppleTokens.secondaryText(brightness);
     return InkWell(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(
+        AppleTokens.radiusSegmentedSelected,
+      ),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? theme.colorScheme.primary.withValues(alpha: 0.16)
+              ? AppleTokens.card(brightness)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(
+            AppleTokens.radiusSegmentedSelected,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
