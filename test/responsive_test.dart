@@ -18,12 +18,14 @@ void main() {
       lessThan(Responsive.homePosterMaxExtent(tablet: false)),
     );
     expect(Responsive.homePosterMaxExtent(tablet: false), 188.0);
-    // 800dp 宽平板：(800 - 2*28 - 14*(n-1)) / n <= 148 → 至少 5 列。
+    // SliverGridDelegateWithMaxCrossAxisExtent 的列数算法是
+    // ((可用宽) / (卡片最大宽 + 间距)).ceil()，不是 floor：
+    // 800dp 宽平板：可用宽 800 - 2*28 = 744，(744 / (148 + 14)).ceil() = 5 列。
     final width = 800.0;
-    final cols = ((width - 56 + 14) / (148 + 14)).floor();
+    final cols = ((width - 56) / (148 + 14)).ceil();
     expect(cols, greaterThanOrEqualTo(5));
-    // 1180dp 宽平板：至少 7 列。
-    final wideCols = ((1180.0 - 56 + 14) / (148 + 14)).floor();
+    // 1180dp 宽平板：(1124 / 162).ceil() = 7 列。
+    final wideCols = ((1180.0 - 56) / (148 + 14)).ceil();
     expect(wideCols, greaterThanOrEqualTo(7));
   });
 

@@ -129,7 +129,7 @@ class DavService {
   /// 读取远端文本文件；文件不存在返回 null（首次同步很常见）。
   Future<String?> getText(String id, String path) async {
     final server = _require(id);
-    final target = davJoin(normalizeDavBase(server.url), path);
+    final target = davJoin(normalizeDavBase(server.url), _serverPath(path));
     final auth = davBasicAuth(server.username, server.password);
     try {
       return await _run((client) async {
@@ -169,10 +169,11 @@ class DavService {
     final server = _require(id);
     final base = normalizeDavBase(server.url);
     final auth = davBasicAuth(server.username, server.password);
-    final target = davJoin(base, path);
+    final serverPath = _serverPath(path);
+    final target = davJoin(base, serverPath);
     try {
       await _run((client) async {
-        await _ensureCollections(client, base, path, auth);
+        await _ensureCollections(client, base, serverPath, auth);
         final req = await client.openUrl('PUT', Uri.parse(target));
         req.headers.set('Content-Type', 'application/json; charset=utf-8');
         if (auth.isNotEmpty) {
@@ -201,6 +202,24 @@ class DavService {
     } catch (e) {
       throw DavException('请求失败：$e');
     }
+  }
+
+  /// 同步文件在远端服务器上的实际路径。
+  ///
+  /// 设置里存的远端路径用 ASCII（默认 `/JuJu/sync.json`），但服务器上的
+  /// 目录沿用应用中文名「聚剧」（与改名前 `MisaTV` 目录的习惯一致）：
+  /// 首段是 `JuJu` 时发请求前映射成 `聚剧`，其它路径原样。读写共用
+  /// 同一映射，所以读回来的就是刚才写的那份文件。
+  static String _serverPath(String path) {
+    final segments = path
+        .split('/')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (segments.isNotEmpty && segments.first == 'JuJu') {
+      segments[0] = '聚剧';
+    }
+    return '/${segments.join('/')}';
   }
 
   /// 逐级创建父集合（已存在时服务器回 405，忽略即可）。

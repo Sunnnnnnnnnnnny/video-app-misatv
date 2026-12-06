@@ -218,6 +218,15 @@ class ConfigParser {
       throw const FormatException('配置顶层必须是 JSON 对象');
     }
     final root = Map<String, dynamic>.from(decoded);
+    if (root.isEmpty) {
+      // 空配置 `{}`：不是非法订阅，只是没有站点——给警告不抛错，
+      // 导入流程可以继续（例如空订阅档案），调用方按 warnings 提示用户。
+      return ParsedConfig(
+        config: SiteConfig(),
+        report: ImportReport.empty,
+        warnings: ['配置为空（没有 sites）'],
+      );
+    }
     if (root.containsKey('storeHouse') && !root.containsKey('sites')) {
       warnings.add('检测到 storeHouse 仓库格式，安卓端不支持，已忽略');
     }

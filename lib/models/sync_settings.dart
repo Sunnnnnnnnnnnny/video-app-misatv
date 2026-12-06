@@ -83,6 +83,10 @@ class SyncSettings {
   }
 
   /// 远端路径归一：补前导 `/`，去尾部 `/`。
+  ///
+  /// 首段是中文应用名「聚剧」时折算成 ASCII 的 `JuJu`，与默认路径
+  /// [defaultRemotePath] 保持同一文件：两台设备无论哪边填的是中文名，
+  /// 都同步到同一个远端文件，不会各写各的。
   static String normalizeRemotePath(String raw) {
     var path = raw.trim();
     if (path.isEmpty) return defaultRemotePath;
@@ -90,7 +94,11 @@ class SyncSettings {
     while (path.length > 1 && path.endsWith('/')) {
       path = path.substring(0, path.length - 1);
     }
-    return path;
+    final segments = path.split('/').where((e) => e.isNotEmpty).toList();
+    if (segments.isNotEmpty && segments.first == '聚剧') {
+      segments[0] = 'JuJu';
+    }
+    return '/${segments.join('/')}';
   }
 }
 

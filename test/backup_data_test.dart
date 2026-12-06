@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/core/net/app_http.dart';
 import 'package:juju/services/backup_data.dart';
@@ -15,6 +17,29 @@ import 'package:juju/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // 备份导出路径往返测试要建 AppState：LocalStore 走 SharedPreferences
+  // 内存桩，应用支持目录走 path_provider 桩（指向临时目录），否则
+  // flutter test 下报 MissingPluginException。
+  late Directory supportDir;
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    supportDir = await Directory.systemTemp.createTemp('juju-backup-test-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (_) async => supportDir.path);
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, null);
+    if (await supportDir.exists()) {
+      await supportDir.delete(recursive: true);
+    }
+  });
+
   test('原生备份可以原样解析', () {
     final text = jsonEncode({
       'kind': 'juju-backup',
