@@ -8,7 +8,8 @@
 - **宽屏左侧栏同样包 `SafeArea(top: true, bottom: true)`**：大平板横屏时 Logo 与底部源 / 站点不贴状态栏 / 手势区；Windows 上无变化。
 - **已确认本来就没问题的部分**：详情页已有 `SafeArea`；播放器顶栏用 `MediaQuery.paddingOf(context).top + 8`、底栏用 `padding.bottom + 10`，控制条不压系统栏；带 `AppBar` 的子页面（下载 / 同步 / 文件夹等）由 AppBar 自己处理顶部；底部 Tab 栏的 `SafeArea(top: false)` 负责导航栏。
 - **导入入口提到设置页最上面**：原来埋在「订阅与站点」分组里，用户装完半天找不到，页面一直「暂无内容」；现在内容分页第一组就是单独的「导入」组（「导入默认源」「导入订阅」两行，默认展开），标题行右侧显示状态：没导入是「未导入」，导入后是「已导入 N 个源」（顶级订阅数，一个多仓只算一个源；14 条默认源导完显示「已导入 14 个源」）。仍遵守：导入入口只有一个、只在设置里，片库 / 搜索页不加按钮、不弹窗引导。
-- **测试**：新增 `test/safe_area_test.dart`（模拟 390×844 刘海屏手机，状态栏 47dp、手势区 34dp）：三页大标题顶部 ≥ 47dp，底栏底边 ≤ 810dp。新增 `test/settings_import_test.dart`：导入组在「内置源」组之上、未导入显示「未导入」、导入行全应用只有一个、导入后状态计数（多仓只算一个）。
+- **卸载重装不再还原旧订阅**：`AndroidManifest.xml` 没写 `android:allowBackup`，默认 true，系统自动备份会把 SharedPreferences（订阅 `juju.profiles` 等）备份到用户谷歌账号，卸载重装后旧订阅（含已失效的源）被还原回来。现在 `<application>` 加 `android:allowBackup="false"`，以后卸载重装就是真正干净的新安装。只影响以后新装 / 重装；已装旧数据的仍需在设置 → 订阅里手动删。
+- **测试**：新增 `test/safe_area_test.dart`（模拟 390×844 刘海屏手机，状态栏 47dp、手势区 34dp）：三页大标题顶部 ≥ 47dp，底栏底边 ≤ 810dp。新增 `test/settings_import_test.dart`：导入组在「内置源」组之上、未导入显示「未导入」、导入行全应用只有一个、导入后状态计数（多仓只算一个）。新增 `test/android_manifest_test.dart`：`<application>` 必须写 `android:allowBackup="false"`。
 - 内置源清单仍为 v3.0.0 / 14 条，本次未改动。
 
 ## [3.0.0] — 已发布 2026-12-06
