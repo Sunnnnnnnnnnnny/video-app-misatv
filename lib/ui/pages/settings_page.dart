@@ -67,6 +67,8 @@ part 'settings/dialogs.dart';
 part 'settings/font_packs_dialog.dart';
 part 'settings/import_section.dart';
 part 'settings/runtime_tiles.dart';
+part 'settings/site_section.dart';
+part 'settings/source_section.dart';
 part 'settings/source_widgets.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -255,8 +257,9 @@ class SettingsPageState extends State<SettingsPage> {
                           summary: const Text('每 6 小时自动更新；可发现新源'),
                           child: BuiltinSourceTiles(app: app),
                         ),
-                        subscriptionConfigSection(context, app),
+                        sourceSection(context, app),
                         const SizedBox(height: 16),
+                        siteSection(context, app),
                         const SizedBox(height: 16),
                         _Section(
                           title: 'Kazumi 规则',

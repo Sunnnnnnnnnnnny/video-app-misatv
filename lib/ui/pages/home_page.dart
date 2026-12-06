@@ -283,6 +283,32 @@ class _HomePageState extends State<HomePage> {
       });
       return;
     }
+    // 片库只展示健康站（任务 15）：当前站不健康（冷却中 / 最近失败 /
+    // 不可用）时不拉首页，直接走失败自动跳转的路子（跳到下一个健康站）；
+    // 只改片库浏览，不管搜索（搜索不走 _loadHome）。报错文案写清原因，
+    // 跳转本身沿用失败自动跳转的现有模式（_maybeAutoJump）。
+    final unhealthyReason = app.libraryUnhealthyReason(site);
+    if (unhealthyReason != null) {
+      _loadSeq++;
+      _stopSlowHint();
+      setState(() {
+        _loadedSiteKey =
+            '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
+        _data = null;
+        _items.clear();
+        _hidden = 0;
+        _loading = false;
+        _loadingMore = false;
+        _slowLoading = false;
+        _error = '「${site.displayName}」$unhealthyReason，正在切换到下一个健康站点…';
+        _tid = null;
+        _pg = 1;
+        _hasMore = false;
+        _pageInput.text = '1';
+      });
+      _maybeAutoJump(site, failed: true);
+      return;
+    }
     final seq = ++_loadSeq;
     final key =
         '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';

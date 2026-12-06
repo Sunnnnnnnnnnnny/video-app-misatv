@@ -109,7 +109,7 @@ void main() {
     }
   });
 
-  /// 直接 pump「订阅与站点」分组（设置页里同一份 widget），点标题展开。
+  /// 直接 pump「源」分组（设置页里同一份 widget），点标题展开。
   Future<void> pumpSection(WidgetTester tester, AppState app) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -121,9 +121,7 @@ void main() {
           home: Scaffold(
             body: ListView(
               children: [
-                Builder(
-                  builder: (context) => subscriptionConfigSection(context, app),
-                ),
+                Builder(builder: (context) => sourceSection(context, app)),
               ],
             ),
           ),
@@ -131,7 +129,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('订阅与站点'));
+    await tester.tap(find.text('源'));
     await tester.pumpAndSettle();
   }
 

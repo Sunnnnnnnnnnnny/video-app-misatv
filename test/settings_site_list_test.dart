@@ -118,7 +118,7 @@ void main() {
     return app;
   }
 
-  Future<void> pumpSection(
+  Future<void> pumpSiteSection(
     WidgetTester tester,
     AppState app, {
     bool expand = true,
@@ -133,9 +133,7 @@ void main() {
           home: Scaffold(
             body: ListView(
               children: [
-                Builder(
-                  builder: (context) => subscriptionConfigSection(context, app),
-                ),
+                Builder(builder: (context) => siteSection(context, app)),
               ],
             ),
           ),
@@ -144,14 +142,43 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (expand) {
-      await tester.tap(find.text('订阅与站点'));
+      await tester.tap(find.text('站点'));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<void> pumpSourceSection(
+    WidgetTester tester,
+    AppState app, {
+    bool expand = true,
+  }) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: ThemeData.light(useMaterial3: true),
+          home: Scaffold(
+            body: ListView(
+              children: [
+                Builder(builder: (context) => sourceSection(context, app)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (expand) {
+      await tester.tap(find.text('源'));
       await tester.pumpAndSettle();
     }
   }
 
   testWidgets('选中行用底色区分，无对勾；无名字旁箭头', (tester) async {
     final app = await appWithSites();
-    await pumpSection(tester, app);
+    await pumpSiteSection(tester, app);
 
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('站二'), findsOneWidget);
@@ -177,7 +204,7 @@ void main() {
   /// 分组覆盖，弹窗已删）；删除失败源与多选入口保留。
   testWidgets('站点列表头部无「一键体检」按钮', (tester) async {
     final app = await appWithSites();
-    await pumpSection(tester, app);
+    await pumpSiteSection(tester, app);
 
     expect(find.text('一键体检'), findsNothing);
     expect(find.text('多选'), findsOneWidget);
@@ -185,7 +212,7 @@ void main() {
 
   testWidgets('列表头与行左对齐', (tester) async {
     final app = await appWithSites();
-    await pumpSection(tester, app);
+    await pumpSiteSection(tester, app);
 
     final hintDx = tester.getTopLeft(find.text('站点状态为最近一次审计 / 诊断的结果')).dx;
     // 站点行首字方块里的字（站一的「站」）左边缘应与提示文字一致。
@@ -211,7 +238,7 @@ void main() {
     );
     app.searchService.markSiteFailed(s3, 'fail 1');
     app.searchService.markSiteFailed(s3, 'fail 2');
-    await pumpSection(tester, app);
+    await pumpSiteSection(tester, app);
 
     expect(find.text('异常'), findsOneWidget);
     expect(find.text('健康'), findsOneWidget);
@@ -223,7 +250,7 @@ void main() {
     final app = await appWithSites();
     final s2 = app.config!.sites.firstWhere((s) => s.key == 's2');
     app.cacheHomeProbe(SourceHealth.failure(s2, '主页请求超时'));
-    await pumpSection(tester, app);
+    await pumpSiteSection(tester, app);
 
     expect(find.text('删除失败源（1）'), findsOneWidget);
     await tester.tap(find.text('删除失败源（1）'));
@@ -237,30 +264,40 @@ void main() {
 
   testWidgets('收起的摘要里不再有「点击展开管理」', (tester) async {
     // 用户 2026-12-06 15:47 截图红圈：缩小状态下圈的地方去掉。
-    // 摘要只留「当前 订阅名 · 站点名」。
+    // 任务 15 拆分后两个分组各有自己的摘要：源分组只写当前源，站点分组
+    // 只写当前站点，都不要「点击展开管理」这种提示字。
     final app = await appWithSites();
-    await pumpSection(tester, app, expand: false);
+    await pumpSourceSection(tester, app, expand: false);
 
     expect(find.text('当前'), findsOneWidget);
     expect(find.text('源A'), findsOneWidget);
+    expect(find.text('点击展开管理'), findsNothing);
+  });
+
+  testWidgets('站点分组收起的摘要只写当前站点', (tester) async {
+    final app = await appWithSites();
+    await pumpSiteSection(tester, app, expand: false);
+
+    expect(find.text('当前'), findsOneWidget);
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('点击展开管理'), findsNothing);
   });
 
-  testWidgets('「N / N 可用」收起不显示，展开后在内容顶部显示', (tester) async {
+  testWidgets('「N / N 可用」收起不显示，展开后在站点分组内容顶部显示', (tester) async {
     // 任务 11 修正版（用户 2026-12-06 15:44 澄清）：不是彻底删掉，
-    // 是换个地方——收起时标题栏不显示，展开后列表顶部显示。
+    // 是换个地方——收起时标题栏不显示，展开后列表顶部显示；任务 15 拆分
+    // 后这个数放到站点分组展开内容顶部（源分组标题栏不带它）。
     final app = await appWithSites();
-    await pumpSection(tester, app, expand: false);
+    await pumpSiteSection(tester, app, expand: false);
 
     expect(find.textContaining('可用'), findsNothing);
-    await tester.tap(find.text('订阅与站点'));
+    await tester.tap(find.text('站点'));
     await tester.pumpAndSettle();
 
     expect(find.text('3 / 3 可用'), findsOneWidget);
-    // 在本地配置那三行操作按钮上面。
+    // 在站点列表头部（提示文字）上面。
     final countDy = tester.getTopLeft(find.text('3 / 3 可用')).dy;
-    final actionsDy = tester.getTopLeft(find.text('本地配置目录')).dy;
-    expect(countDy, lessThan(actionsDy));
+    final hintDy = tester.getTopLeft(find.text('站点状态为最近一次审计 / 诊断的结果')).dy;
+    expect(countDy, lessThan(hintDy));
   });
 }
