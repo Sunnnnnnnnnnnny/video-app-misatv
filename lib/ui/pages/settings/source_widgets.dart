@@ -119,6 +119,7 @@ class _SiteListState extends State<_SiteList> {
       constraints: const BoxConstraints(maxHeight: 460),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         // 任务 12：列表块统一左对齐——外层 Column 默认是居中对齐，头部
         // （提示文字 + 删除失败源 / 多选）比内容窄时会被居中，和左对齐的
         // 行不在一条线上；改成 start 后头部与行的左边缘一致。

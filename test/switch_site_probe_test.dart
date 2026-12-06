@@ -160,7 +160,14 @@ void main() {
           home: Scaffold(
             body: ListView(
               children: [
-                Builder(builder: (context) => siteSection(context, app)),
+                Builder(
+                  builder: (context) {
+                    // 让被泵的子树订阅 AppState，notifyListeners 后界面
+                    // 跟着重建（真实设置页同理）。
+                    AppScope.of(context);
+                    return siteSection(context, app);
+                  },
+                ),
               ],
             ),
           ),
@@ -205,6 +212,10 @@ void main() {
     await pumpSiteSection(tester, app);
 
     await tester.tap(find.text('乙站'));
+    // 设置页行点按先弹「已切换到 乙站」，跳走的提示是第二条 snackbar，
+    // 排在第一条后面；第一条 4 秒后才消失，pumpAndSettle 推不动假时间
+    // 里的 snackbar 定时器——先推 5 秒让第一条走完，第二条显示出来。
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
     expect(http.requestedUrls.where((u) => u.contains('b.example')).length, 1);

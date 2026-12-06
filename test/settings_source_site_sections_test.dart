@@ -176,7 +176,16 @@ void main() {
           home: Scaffold(
             body: ListView(
               children: [
-                Builder(builder: (context) => sourceSection(context, app)),
+                Builder(
+                  builder: (context) {
+                    // 直接泵分组函数时，被泵的子树里没人调 AppScope.of，
+                    // AppState.notifyListeners 后界面不会重建（真实设置页
+                    // 的 build 会调 AppScope.of，所以整页会重建）；这里显
+                    // 式订阅一次，让 harness 跟真实页行为一致。
+                    AppScope.of(context);
+                    return sourceSection(context, app);
+                  },
+                ),
               ],
             ),
           ),
@@ -205,7 +214,14 @@ void main() {
           home: Scaffold(
             body: ListView(
               children: [
-                Builder(builder: (context) => siteSection(context, app)),
+                Builder(
+                  builder: (context) {
+                    // 同上：让被泵的子树订阅 AppState，改名 / 切源等
+                    // notifyListeners 后界面跟着重建（真实设置页同理）。
+                    AppScope.of(context);
+                    return siteSection(context, app);
+                  },
+                ),
               ],
             ),
           ),
@@ -296,6 +312,19 @@ void main() {
 
     expect(app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt, isNull);
     await tester.tap(find.byIcon(Icons.refresh_rounded).first);
+    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程）：隔离线程的
+    // 结果是真异步事件，不产生帧，pumpAndSettle 等不到它——168ms 后断
+    // 言时刷新还在跑。先用 runAsync 在真时间里等到 lastRefreshAt 写回，
+    // 再等 300ms 让「已刷新」snackbar 的后续续体跑完，最后再 pump。
+    await tester.runAsync(() async {
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt ==
+          null) {
+        if (DateTime.now().isAfter(deadline)) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pumpAndSettle();
 
     expect(

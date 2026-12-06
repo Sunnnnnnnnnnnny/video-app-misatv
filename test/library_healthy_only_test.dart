@@ -173,6 +173,10 @@ void main() {
     // 自动跳到下一个健康站（好站一），并加载出它的内容。
     expect(app.activeSite?.key, 'good1');
     expect(find.text('影片1'), findsOneWidget);
+    // 排空挂起的定时器（自动跳转的探测预算 / 加载超时等），否则偶发
+    // "A Timer is still pending even after the widget tree was disposed"。
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pump();
   });
 
   testWidgets('健康的当前站正常加载', (tester) async {
@@ -205,5 +209,8 @@ void main() {
 
     expect(app.activeSite?.key, 'good1');
     expect(find.text('影片1'), findsOneWidget);
+    // 同上：排空挂起的定时器，避免 dispose 时偶发 pending Timer 报错。
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pump();
   });
 }

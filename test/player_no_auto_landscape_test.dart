@@ -52,13 +52,20 @@ Future<AppState> _newApp() async {
       http: _FakeHttp(),
     ),
   );
-  return AppState(
+  final app = AppState(
     store: await LocalStore.create(),
     http: _FakeHttp(),
     sourceService: source,
     searchService: SearchService(source),
     driveTokens: tokens,
   );
+  // 播放器页在安卓上、useFfmpeg 为 true 时会调 fvp 的 registerWith，
+  // 它用一个延迟回调做 _setupMdk，回调里第一次碰 Libfvp.instance 就
+  // 要加载 fvp.dll；Windows CI 上没有随包的 fvp.dll，回调在测试结束
+  // 后才跑，变成测试后的异步错误。本用例只测方向行为，与解码内核无关，
+  // 关掉 FFmpeg 内核，让 _ensureFvp 直接返回，不注册 fvp。
+  app.playerSettings = app.playerSettings.copyWith(useFfmpeg: false);
+  return app;
 }
 
 PlayerSession _session() => const PlayerSession(
@@ -142,22 +149,26 @@ void main() {
     // 注意：不用 setMockMethodCallHandler——MaterialApp 初始化时 Title
     // 会调 SystemChrome.setApplicationSwitcherDescription，那次调用在
     // 测试 mock 下解码会抛 FormatException（Message corrupted），
-    // 导致 pumpWidget 直接失败；改用原始消息 handler，解码失败的调用
-    // 忽略（不是方向锁调用），方向锁调用是字符串列表，可正常解码。
+    // 导致 pumpWidget 直接失败；改用原始消息 handler。
+    //
+    // 编解码必须用 JSONMethodCodec：SystemChannels.platform 是
+    // OptionalMethodChannel('flutter/platform')，编码是 JSON；之前用
+    // StandardMethodCodec 解调用（永远解失败，方向锁调用一条也记不
+    // 下来）又用它编回包，调用方 JSON 解回包时在首字节（Standard 的
+    // 0x00 成功标记）上抛 FormatException，两处都错。
     final platformCalls = <MethodCall>[];
     const platformChannel = MethodChannel('flutter/platform');
+    const codec = JSONMethodCodec();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMessageHandler(platformChannel.name, (ByteData? data) async {
           if (data != null) {
             try {
-              platformCalls.add(
-                const StandardMethodCodec().decodeMethodCall(data),
-              );
+              platformCalls.add(codec.decodeMethodCall(data));
             } catch (_) {
               // 非方向锁调用，解码失败时忽略（见上）。
             }
           }
-          return const StandardMethodCodec().encodeSuccessEnvelope(null);
+          return codec.encodeSuccessEnvelope(null);
         });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

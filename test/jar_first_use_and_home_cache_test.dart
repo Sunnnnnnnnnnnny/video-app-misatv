@@ -168,7 +168,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // 注意：不要用 pumpAndSettle——它每轮 pump 推进 100ms 假时间；
+    // 首页加载挂起时加载横幅里的 CircularProgressIndicator 一直调度新
+    // 帧，settle 循环会把假时间一路推到 5 分钟加载超时，加载横幅被超时
+    // 错误态换掉，后面的慢提示断言永远找不到。只 pump 两帧：post-frame
+    // 回调里 _loadHome 已启动、横幅已建成，够了。
+    await tester.pump();
+    await tester.pump();
   }
 
   group('isJarConverted（真服务 + 落盘产物）', () {
@@ -211,10 +217,14 @@ void main() {
         jar: _FakeJarSpiderService(
           converted: converted,
           converting: converting,
-          // 首页 10 分钟不回来：模拟冷进程下 JAR 加载很慢。
+          // 首页 10 分钟不回来：模拟冷进程下 JAR 加载很慢。10 分钟后
+          // 返回一条内容（不是空结果），这样测试末尾排空定时器时它完成
+          // 后不会触发自动跳转去探另一个站、又挂出新的定时器。
           homeImpl: (_) => Future<CmsResult>.delayed(
             const Duration(minutes: 10),
-            () => const CmsResult(),
+            () => CmsResult(
+              items: [VodItem(id: 'jar-a-1', name: '影片A1')],
+            ),
           ),
         ),
       );
@@ -228,22 +238,34 @@ void main() {
       return app;
     }
 
+    /// 测试结束时排空挂起的加载定时器：首页的 5 分钟加载超时 + 10 分钟
+    /// 挂起的首页结果，否则 widget 树 dispose 后框架会报
+    /// "A Timer is still pending"。断言已做完，后面的状态变化不影响
+    /// 用例（超时先出错误态，10 分钟时首页回来又盖回内容，不触发跳转）。
+    Future<void> drainPendingLoad(WidgetTester tester) async {
+      await tester.pump(const Duration(minutes: 11));
+      await tester.pump();
+    }
+
     testWidgets('未转换的 JAR 站超 6 秒显示「首次使用……」', (tester) async {
       await pumpJarHome(tester, converted: false);
       expect(find.textContaining('首次使用该 JAR'), findsOneWidget);
       expect(find.textContaining('网络较慢'), findsNothing);
+      await drainPendingLoad(tester);
     });
 
     testWidgets('已转换的 JAR 站超 6 秒显示通用慢提示', (tester) async {
       await pumpJarHome(tester, converted: true);
       expect(find.textContaining('首次使用该 JAR'), findsNothing);
       expect(find.textContaining('网络较慢'), findsOneWidget);
+      await drainPendingLoad(tester);
     });
 
     testWidgets('正在转换的 JAR 站超 6 秒显示「首次使用……」', (tester) async {
       await pumpJarHome(tester, converted: false, converting: true);
       expect(find.textContaining('首次使用该 JAR'), findsOneWidget);
       expect(find.textContaining('网络较慢'), findsNothing);
+      await drainPendingLoad(tester);
     });
   });
 
@@ -290,6 +312,12 @@ void main() {
       expect(find.text('影片A1'), findsOneWidget);
       expect(find.textContaining('正在加载'), findsNothing);
       expect(calls['jar-a'], 2);
+      // 排空挂起的后台刷新定时器（5 分钟加载超时 + 10 分钟挂起的首页
+      // 结果），否则 widget 树 dispose 后框架会报 "A Timer is still
+      // pending"。10 分钟时空结果回来会触发自动跳转去探 jar-b（立即
+      // 返回），不挂新定时器，断言已做完，不影响用例。
+      await tester.pump(const Duration(minutes: 11));
+      await tester.pump();
     });
   });
 }

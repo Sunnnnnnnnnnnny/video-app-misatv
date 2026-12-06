@@ -200,7 +200,21 @@ void main() {
         child: MaterialApp(
           theme: ThemeData.light(useMaterial3: true),
           home: Scaffold(
-            body: ListView(children: [AuditSection(app: app)]),
+            body: ListView(
+              children: [
+                Builder(
+                  builder: (context) {
+                    // 直接泵 AuditSection 时，被泵的子树里没人调
+                    // AppScope.of，AppState.notifyListeners 后界面不会重
+                    // 建（真实设置页的 build 会调 AppScope.of，所以整页
+                    // 会重建）；这里显式订阅一次，让 harness 跟真实页行
+                    // 为一致。
+                    AppScope.of(context);
+                    return AuditSection(app: app);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -222,8 +236,10 @@ void main() {
     expect(find.widgetWithText(FilterChip, '健康'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, '异常'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, '冷却中'), findsOneWidget);
-    expect(find.text('站一'), findsOneWidget);
-    expect(find.text('站二'), findsOneWidget);
+    // 结果行标题是复合串「名字 · 状态」（如「站一 · 有内容」），不是裸
+    // 站名，精确匹配永远找不到；用完整标题的 textContaining 断言。
+    expect(find.textContaining('站一 · 有内容'), findsOneWidget);
+    expect(find.textContaining('站二 · 不可用'), findsOneWidget);
     // ② 导入诊断块（有非 OK 项时显示）。
     expect(find.text('导入诊断 · 1 条'), findsOneWidget);
     expect(find.text('站二 · JAR'), findsOneWidget);
@@ -247,18 +263,18 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilterChip, '异常'));
     await tester.pumpAndSettle();
-    expect(find.text('站二'), findsOneWidget);
-    expect(find.text('站一'), findsNothing);
+    expect(find.textContaining('站二 · 不可用'), findsOneWidget);
+    expect(find.textContaining('站一 · 有内容'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilterChip, '健康'));
     await tester.pumpAndSettle();
-    expect(find.text('站一'), findsOneWidget);
-    expect(find.text('站二'), findsNothing);
+    expect(find.textContaining('站一 · 有内容'), findsOneWidget);
+    expect(find.textContaining('站二 · 不可用'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilterChip, '全部'));
     await tester.pumpAndSettle();
-    expect(find.text('站一'), findsOneWidget);
-    expect(find.text('站二'), findsOneWidget);
+    expect(find.textContaining('站一 · 有内容'), findsOneWidget);
+    expect(find.textContaining('站二 · 不可用'), findsOneWidget);
   });
 
   testWidgets('冷却中站点可恢复', (tester) async {
@@ -299,6 +315,19 @@ void main() {
 
     // 刷新订阅真的重新拉取并成功。
     await tester.tap(find.widgetWithText(TextButton, '刷新订阅'));
+    // 刷新要过 ConfigParser.parseAsync（compute 隔离线程）：隔离线程的
+    // 结果是真异步事件，不产生帧，pumpAndSettle 等不到它。先用 runAsync
+    // 在真时间里等到 lastRefreshAt 写回，再等 300ms 让「已刷新」snackbar
+    // 的后续续体跑完，最后再 pump。
+    await tester.runAsync(() async {
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (app.profiles.firstWhere((p) => p.id == 'p1').lastRefreshAt ==
+          null) {
+        if (DateTime.now().isAfter(deadline)) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pumpAndSettle();
     expect(find.textContaining('已刷新「源A」'), findsOneWidget);
 

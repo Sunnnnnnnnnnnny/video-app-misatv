@@ -97,6 +97,12 @@ const _cmsSite = SourceBean(
 /// 修法不是 try/catch（拦不住原生崩溃），而是不调：条目级拦截 +
 /// SourceService.detail 纵深防御 + 网格里不用海报卡片。
 void main() {
+  // 文件级 setUp：所有 group（包括纯 test() 的组）都会碰 LocalStore →
+  // SharedPreferences；mock 只注册在「首页网格与点按」组内的 setUp 里
+  // 时，别的组跑在没有 mock 的通道上，会抛 MissingPluginException。
+  // 放到文件级后每个用例开始前都有 mock，组内重复注册也无害。
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('isDriveConfigItem', () {
     test('上报过的三条全命中', () {
       for (final name in ['清除阿里Token', '清除夸克Cookie', '清除UC盘Cookie']) {
