@@ -688,6 +688,13 @@ class AppState extends ChangeNotifier {
         health = SourceHealth.fromHome(
           site,
           result,
+          // v3.0.6：审计顺带判定「过滤」标签——首页内容命中 R18 / 成人
+          // 关键词就打上；只做标记，不拦截内容，不看过滤开关。
+          filteredContent: contentFilter.hasFilteredHomeContent(
+            site: site,
+            items: result.items,
+            classes: result.classes,
+          ),
         ).withElapsed(stopwatch.elapsedMilliseconds);
       } on TimeoutException {
         searchService.markSiteFailed(site, '主页请求超时');
@@ -723,11 +730,13 @@ class AppState extends ChangeNotifier {
   /// 该站最近一次探测结果（没探过返回 null）。
   SourceHealth? latestProbeOf(String siteKey) => _latestProbe[siteKey];
 
-  /// 该站的全部健康标签（多标签制，任务 17；任务 21 只留三个标签）。
+  /// 该站的全部健康标签（多标签制，任务 17；任务 21 只留三个标签；
+  /// v3.0.6 加「过滤」）。
   ///
   /// 健康 / 异常来自最近一次探测（没探过就不挂）；冷却中来自熔断器记录
-  /// （叠加维度，可与健康或异常同时挂）。
-  /// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
+  /// （叠加维度，可与健康或异常同时挂）；过滤来自最近一次探测的首页
+  /// 内容（叠加维度，可与健康或异常同时挂，不看过滤开关）。
+  /// 健康与异常互斥；最多同时挂三个（异常 + 冷却中 + 过滤）。
   Set<SiteHealthTag> siteHealthTags(SourceBean site) {
     final tags = <SiteHealthTag>{};
     final latest = _latestProbe[site.key];
@@ -736,6 +745,9 @@ class AppState extends ChangeNotifier {
         tags.add(SiteHealthTag.healthy);
       } else {
         tags.add(SiteHealthTag.abnormal);
+      }
+      if (latest.filteredContent) {
+        tags.add(SiteHealthTag.filtered);
       }
     }
     final record = searchService.breaker.recordOf(
@@ -2469,77 +2481,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 编辑一条站点：名称 / 地址 / 类型 / 可搜索 / ext / jar / timeout。
-  ///
-  /// 站点按 `key` 定位：解析会跳过 type=2 等无效项，`config.sites` 的下标
-  /// 不保证与 rawJson 的 `sites` 一一对应，不能按下标改写。
-  Future<bool> updateSite(String key, SourceBean bean) async {
-    final ok = await _editRawSites((rawSites) {
-      final index = _rawSiteIndex(rawSites, key);
-      if (index < 0) return;
-      final old = rawSites[index];
-      final entry = old is Map
-          ? Map<String, dynamic>.from(old)
-          : <String, dynamic>{};
-      entry['name'] = bean.name;
-      entry['api'] = bean.api;
-      entry['type'] = bean.type;
-      entry['searchable'] = bean.searchable;
-      final ext = bean.ext.trim();
-      if (ext.isEmpty) {
-        entry.remove('ext');
-      } else {
-        entry['ext'] = ext;
-      }
-      final jar = bean.jar.trim();
-      if (jar.isEmpty) {
-        entry.remove('jar');
-      } else {
-        entry['jar'] = jar;
-      }
-      _writeOrRemove(entry, 'playUrl', bean.playUrl);
-      _writeOrRemove(entry, 'click', bean.click);
-      _writeOrRemove(entry, 'style', bean.style);
-      entry['timeout'] = bean.timeout.clamp(5, 60);
-      rawSites[index] = entry;
-    }, markAdded: {key});
-    // 站点地址被改成本地/远程的新脚本时，下次调用必须重新读取或回源。
-    if (ok) {
-      sourceService.py.clearScriptCache();
-      // 接口内容变了：清掉该源的熔断记录，让它重新参与搜索。
-      searchService.breaker.reset(SearchService.healthKeyOf(bean));
-    }
-    return ok;
-  }
-
-  /// 只切换「参与搜索」这一个字段：站点列表里直接点一下即可，不动名称 / 地址 /
-  /// ext 等其它内容，也不会把整条站点重写成默认值。
-  Future<bool> setSiteSearchable(String key, bool searchable) {
-    return _editRawSites((rawSites) {
-      final index = _rawSiteIndex(rawSites, key);
-      if (index < 0) return;
-      final old = rawSites[index];
-      final entry = old is Map
-          ? Map<String, dynamic>.from(old)
-          : <String, dynamic>{};
-      entry['searchable'] = searchable ? 1 : 0;
-      rawSites[index] = entry;
-    });
-  }
-
-  static void _writeOrRemove(
-    Map<String, dynamic> entry,
-    String key,
-    String value,
-  ) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      entry.remove(key);
-    } else {
-      entry[key] = trimmed;
-    }
-  }
-
   /// 把本地导入的站点（如批量 .py）并入当前订阅；同 key 条目就地更新。
   ///
   /// 返回 false 表示当前没有可编辑的 JSON 订阅（例如还没导入订阅）。
@@ -2639,195 +2580,6 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// 把当前订阅里选中的站点移动到另一个点播订阅。
-  Future<int> moveSitesToProfile(
-    Iterable<String> keys,
-    String targetProfileId,
-  ) async {
-    final source = activeProfile;
-    if (source == null || source.id == targetProfileId) return 0;
-    final targets = keys
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toSet();
-    if (targets.isEmpty || _profileById(targetProfileId) == null) return 0;
-
-    final Map<String, dynamic> root;
-    try {
-      final decoded = parseJsonLenient(source.rawJson);
-      if (decoded is! Map) return 0;
-      root = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return 0;
-    }
-    final rawSites = root['sites'];
-    if (rawSites is! List) return 0;
-    final entries = <Map<String, dynamic>>[];
-    for (final item in rawSites) {
-      if (item is! Map) continue;
-      final key = (item['key'] ?? '').toString().trim();
-      if (key.isEmpty || !targets.contains(key)) continue;
-      entries.add(Map<String, dynamic>.from(item));
-    }
-    if (entries.isEmpty) return 0;
-
-    // 先写入目标订阅，再从当前订阅删除；任一步失败都不会丢原站点。
-    if (!await addSitesToProfile(targetProfileId, entries)) return 0;
-    return removeSites(targets);
-  }
-
-  /// 删除一条站点；删掉的正好是当前站点时回落到第一个可用站点。
-  Future<bool> removeSite(String key) async {
-    final count = await removeSites([key]);
-    return count > 0;
-  }
-
-  /// 批量删除站点（同时把 key 记入当前档案的墓碑，订阅刷新后不会复活）。
-  Future<int> removeSites(Iterable<String> keys) async {
-    final profile = activeProfile;
-    if (profile == null) return 0;
-    final targets = keys
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toSet();
-    if (targets.isEmpty) return 0;
-
-    final Map<String, dynamic> root;
-    try {
-      final decoded = parseJsonLenient(profile.rawJson);
-      if (decoded is! Map) {
-        return await _removeSitesByTombstone(profile, targets);
-      }
-      root = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return await _removeSitesByTombstone(profile, targets);
-    }
-    final rawSites = root['sites'];
-    if (rawSites is! List) {
-      return await _removeSitesByTombstone(profile, targets);
-    }
-
-    var removed = 0;
-    final keep = <dynamic>[];
-    for (final item in rawSites) {
-      final key = item is Map ? (item['key'] ?? '').toString().trim() : '';
-      if (key.isNotEmpty && targets.contains(key)) {
-        removed++;
-        continue;
-      }
-      keep.add(item);
-    }
-    if (removed == 0) return 0;
-    root['sites'] = keep;
-
-    final rawJson = const JsonEncoder.withIndent('  ').convert(root);
-    final parsed = ConfigParser.parse(
-      rawJson,
-      baseUrl: profile.resolveBaseUrl,
-      jarReady: jarReady,
-    );
-    final tombstones = <String>{
-      ...profile.deletedSiteKeys,
-      ...targets,
-    }.toList();
-    final addedKeys = [
-      for (final key in profile.addedSiteKeys)
-        if (!targets.contains(key)) key,
-    ];
-    profiles = [
-      for (final p in profiles)
-        if (p.id == profile.id)
-          ConfigProfile(
-            id: p.id,
-            name: p.name,
-            url: p.url,
-            baseUrl: profile.baseUrl,
-            rawJson: rawJson,
-            importedAt: p.importedAt,
-            report: parsed.report,
-            siteCount: parsed.config.sites.length,
-            lastRefreshAt: p.lastRefreshAt,
-            deletedSiteKeys: tombstones,
-            addedSiteKeys: addedKeys,
-            depotId: p.depotId,
-            depotName: p.depotName,
-            depotOrder: p.depotOrder,
-          )
-        else
-          p,
-    ];
-    _setConfig(parsed.config);
-    if (!(config?.sites.any((s) => s.key == activeSiteKey) ?? false)) {
-      activeSiteKey = fallbackSite?.key;
-      await store.setActiveSiteKey(activeSiteKey);
-    }
-    await _persistProfiles();
-    await _purgeUnusedJars();
-    notifyListeners();
-    return removed;
-  }
-
-  /// 非标准订阅（无法改写原文）也能删源：只记墓碑并从可见配置里过滤。
-  Future<int> _removeSitesByTombstone(
-    ConfigProfile profile,
-    Set<String> targets,
-  ) async {
-    final SiteConfig parsed;
-    try {
-      parsed = ConfigParser.parse(
-        profile.rawJson,
-        baseUrl: profile.resolveBaseUrl,
-        jarReady: jarReady,
-      ).config;
-    } catch (_) {
-      return 0;
-    }
-    final tombstones = <String>{
-      ...profile.deletedSiteKeys,
-      ...targets,
-    }.toList();
-    final effective = _withoutDeletedSites(parsed, tombstones);
-    final removed = parsed.sites.length - effective.sites.length;
-    if (removed <= 0) return 0;
-    final addedKeys = [
-      for (final key in profile.addedSiteKeys)
-        if (!targets.contains(key)) key,
-    ];
-    profiles = [
-      for (final p in profiles)
-        if (p.id == profile.id)
-          ConfigProfile(
-            id: p.id,
-            name: p.name,
-            url: p.url,
-            baseUrl: p.baseUrl,
-            rawJson: p.rawJson,
-            importedAt: p.importedAt,
-            report: p.report,
-            siteCount: effective.sites.length,
-            lastRefreshAt: p.lastRefreshAt,
-            deletedSiteKeys: tombstones,
-            addedSiteKeys: addedKeys,
-            depotId: p.depotId,
-            depotName: p.depotName,
-            depotOrder: p.depotOrder,
-          )
-        else
-          p,
-    ];
-    if (profile.id == activeProfileId) {
-      _setConfig(effective);
-      if (!(config?.sites.any((s) => s.key == activeSiteKey) ?? false)) {
-        activeSiteKey = fallbackSite?.key;
-        await store.setActiveSiteKey(activeSiteKey);
-      }
-    }
-    await _persistProfiles();
-    await _purgeUnusedJars();
-    notifyListeners();
-    return removed;
-  }
-
   int _rawSiteIndex(List<dynamic> rawSites, String key) {
     final target = key.trim();
     for (var i = 0; i < rawSites.length; i++) {
@@ -2837,69 +2589,6 @@ class AppState extends ChangeNotifier {
       }
     }
     return -1;
-  }
-
-  /// 在当前配置的 rawJson 里改 `sites`，重新解析后落盘。
-  Future<bool> _editRawSites(
-    void Function(List<dynamic> rawSites) mutate, {
-    Set<String> markAdded = const {},
-  }) async {
-    final profile = activeProfile;
-    if (profile == null) return false;
-    final Map<String, dynamic> root;
-    try {
-      final decoded = parseJsonLenient(profile.rawJson);
-      if (decoded is! Map) return false;
-      root = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      return false;
-    }
-    final rawSites = root['sites'];
-    if (rawSites is! List) return false;
-
-    mutate(rawSites);
-    final rawJson = const JsonEncoder.withIndent('  ').convert(root);
-    final parsed = ConfigParser.parse(
-      rawJson,
-      baseUrl: profile.resolveBaseUrl,
-      jarReady: jarReady,
-    );
-    final addedKeys = <String>{
-      ...profile.addedSiteKeys,
-      for (final key in markAdded)
-        if (key.trim().isNotEmpty) key.trim(),
-    }.toList();
-    profiles = [
-      for (final p in profiles)
-        if (p.id == profile.id)
-          ConfigProfile(
-            id: p.id,
-            name: p.name,
-            url: p.url,
-            baseUrl: profile.baseUrl,
-            rawJson: rawJson,
-            importedAt: p.importedAt,
-            report: parsed.report,
-            siteCount: parsed.config.sites.length,
-            lastRefreshAt: p.lastRefreshAt,
-            deletedSiteKeys: p.deletedSiteKeys,
-            addedSiteKeys: addedKeys,
-            depotId: p.depotId,
-            depotName: p.depotName,
-            depotOrder: p.depotOrder,
-          )
-        else
-          p,
-    ];
-    _setConfig(parsed.config);
-    if (!(config?.sites.any((s) => s.key == activeSiteKey) ?? false)) {
-      activeSiteKey = fallbackSite?.key;
-      await store.setActiveSiteKey(activeSiteKey);
-    }
-    await _persistProfiles();
-    searchService.clearCache();
-    notifyListeners();
-    return true;
   }
 
   /// 云播线路返回 HTML 播放页时的直链提取（按页面地址缓存）。
@@ -3824,12 +3513,6 @@ class AppState extends ChangeNotifier {
   Future<void> setDanmakuSettings(DanmakuSettings settings) async {
     danmakuSettings = settings;
     await store.saveDanmakuSettingsJson(settings.toJsonString());
-    notifyListeners();
-  }
-
-  Future<void> setContentFilter(ContentFilterSettings settings) async {
-    contentFilter = settings;
-    await store.saveContentFilterJson(settings.toJsonString());
     notifyListeners();
   }
 

@@ -1,16 +1,15 @@
 part of '../settings_page.dart';
 
 /// 设置页「内容与订阅」分页里的「订阅与站点」分组（v3.0.5，用户 2026-12-06
-/// 22:18–22:19 重新设计）：v3.0.4 任务 15 拆成的两个独立分组（「源」+
-/// 「站点」）合回一个，源和站点用一个联级手风琴选择（源行展开后下面就是
-/// 它的站点），与搜索页的选择器是同一个组件
-/// （lib/ui/widgets/source_site_accordion.dart）。
+/// 22:18–22:19 重新设计；v3.0.6 选择器改版：源和站点用一个联级手风琴选择
+/// （源行展开后下面是标签分组，再下面是标签下的站点），与搜索页的选择器
+/// 是同一个组件（lib/ui/widgets/source_site_accordion.dart）。
 ///
 /// 选中某个源时：导入该源下的站点，同时后台自动检测该源全部站点的状态，
-/// 检测完每个站点后面带上标签（健康 / 异常 / 冷却中）。用户不感知检测
-/// 这一步：只看到选中源之后加载，加载完成后站点上自然带标签；没有「审计」
-/// 字样、没有检测进度 UI。检测由 AppState.autoCheckCurrentSource 跑
-/// （JAR 蜘蛛站不主动探测，见那里的注释——原来点「源审计」闪退的根因），
+/// 检测完每个站点后面带上标签（健康 / 异常 / 冷却中 / 过滤）。用户不感知
+/// 检测这一步：只看到选中源之后加载，加载完成后站点上自然带标签；没有
+/// 「审计」字样、没有检测进度 UI。检测由 AppState.autoCheckCurrentSource
+/// 跑（JAR 蜘蛛站不主动探测，见那里的注释——原来点「源审计」闪退的根因），
 /// 两小时内重复选源不重新检测（用最近一次的结果）；每个源行上的小刷新
 /// 按钮（「刷新站点状态」）点一下立即重新检测，不受两小时节流限制。
 ///
@@ -90,7 +89,7 @@ Widget subscriptionSection(BuildContext context, AppState app) {
         SourceSiteAccordion(
           detailedSourceRows: true,
           siteListBuilder: (context, sites) =>
-              _SiteList(sites: sites, app: app),
+              _TagGroupedSiteSelector(sites: sites, app: app),
           sourceTrailingBuilder: (context, profile) =>
               _sourceManagementButtons(context, app, profile),
           groupTrailingBuilder: (context, group) =>

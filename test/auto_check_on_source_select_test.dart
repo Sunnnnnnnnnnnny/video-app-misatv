@@ -314,6 +314,29 @@ void main() {
     expect(app.siteHealthTags(bSite), {SiteHealthTag.healthy});
   });
 
+  test('自动检测顺带打「过滤」标签：首页内容命中关键词', () async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://ok.example/api.php': _cmsBody(['R18 某某', '流浪地球']),
+      'https://clean.example/api.php': _cmsBody(['流浪地球']),
+    }, calls);
+    const cleanSite = SourceBean(
+      key: 'clean',
+      name: '干净站',
+      type: 1,
+      api: 'https://clean.example/api.php',
+    );
+    await _setProfile(app, [_okSite, cleanSite]);
+
+    await app.autoCheckCurrentSource();
+
+    expect(app.siteHealthTags(_okSite), {
+      SiteHealthTag.healthy,
+      SiteHealthTag.filtered,
+    });
+    expect(app.siteHealthTags(cleanSite), {SiteHealthTag.healthy});
+  });
+
   test('订阅刷新后下次选源重新检测', () async {
     final calls = <String, int>{};
     const configUrl = 'https://p1.example/config.json';

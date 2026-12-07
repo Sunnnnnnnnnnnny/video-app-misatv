@@ -48,6 +48,86 @@ void main() {
       );
     });
 
+    test('审计用判定不看开关：默认关闭时也能命中关键词', () {
+      // v3.0.6：内容过滤变成审计时打的「过滤」标签——开关默认关着，
+      // 审计要的是「内容本身是否命中关键词」，与开关无关。
+      final off = ContentFilterSettings.defaults();
+      expect(off.active, isFalse);
+      expect(off.containsKeyword('【R18】某某'), isTrue);
+      expect(off.containsKeyword('r18 测试'), isTrue);
+      expect(off.containsKeyword('普通电影'), isFalse);
+      expect(off.containsKeyword(''), isFalse);
+      expect(off.containsKeywordAny(['普通', 'NSFW 合集']), isTrue);
+      expect(off.containsKeywordAny(['普通', '电影']), isFalse);
+      expect(
+        off.copyWith(keywords: const []).containsKeyword('R18'),
+        isFalse,
+        reason: '显式清空关键词后不命中',
+      );
+    });
+
+    test('hasFilteredHomeContent：站点本身 / 条目 / 分类命中都算', () {
+      final off = ContentFilterSettings.defaults();
+      const site = SourceBean(
+        key: 's',
+        name: '普通站',
+        type: 1,
+        api: 'https://example.com/api',
+      );
+      VodItem item({String name = '普通电影', String type = ''}) =>
+          VodItem(id: '1', name: name, type: type);
+
+      expect(
+        off.hasFilteredHomeContent(
+          site: site,
+          items: [item(name: '流浪地球')],
+          classes: const [],
+        ),
+        isFalse,
+      );
+      expect(
+        off.hasFilteredHomeContent(
+          site: site,
+          items: [item(name: 'R18 某某')],
+          classes: const [],
+        ),
+        isTrue,
+        reason: '条目标题命中',
+      );
+      expect(
+        off.hasFilteredHomeContent(
+          site: site,
+          items: [item(name: '某某', type: '伦理')],
+          classes: const [],
+        ),
+        isTrue,
+        reason: '类型只写「伦理」也命中（伦理片的词干）',
+      );
+      expect(
+        off.hasFilteredHomeContent(
+          site: site,
+          items: const [],
+          classes: [const SortClass(id: '1', name: '伦理片')],
+        ),
+        isTrue,
+        reason: '分类名命中',
+      );
+      expect(
+        off.hasFilteredHomeContent(
+          site: const SourceBean(
+            key: 's',
+            name: '成人采集',
+            type: 1,
+            api: 'https://example.com/api',
+          ),
+          items: const [],
+          classes: const [],
+        ),
+        isTrue,
+        reason: '站点本身命中（站名含关键词）',
+      );
+    });
+
     test('关键词归一：行 / 逗号 / 顿号 / 分号切分，去空白与大小写重复', () {
       final words = normalizeContentFilterKeywords([
         ' R18 \n18禁,成人，情色、色情;NSFW ',

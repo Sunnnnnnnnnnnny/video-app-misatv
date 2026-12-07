@@ -170,9 +170,12 @@ class ContentFilterSettings {
   /// 开关打开且至少有一个关键词时才真正参与过滤。
   bool get active => enabled && keywords.isNotEmpty;
 
-  /// 单个文本是否命中屏蔽词（大小写不敏感的子串匹配）。
-  bool matches(String text) {
-    if (!active || text.isEmpty) return false;
+  /// 关键词命中（不看开关）：审计打「过滤」标签用。
+  ///
+  /// 开关默认关着时 [matches] 永远 false；审计要的是「内容本身是否命中
+  /// 关键词」，与开关无关，所以这里单独留一个不看开关的版本。
+  bool containsKeyword(String text) {
+    if (text.isEmpty || keywords.isEmpty) return false;
     final lower = text.toLowerCase();
     for (final keyword in keywords) {
       if (lower.contains(keyword.toLowerCase())) return true;
@@ -180,13 +183,52 @@ class ContentFilterSettings {
     return false;
   }
 
-  bool matchesAny(Iterable<String> fields) {
-    if (!active) return false;
+  bool containsKeywordAny(Iterable<String> fields) {
     for (final field in fields) {
-      if (matches(field)) return true;
+      if (containsKeyword(field)) return true;
     }
     return false;
   }
+
+  /// 首页内容是否命中过滤关键词（不看开关）：审计打「过滤」标签用。
+  ///
+  /// 查站点本身（名称 / 地址 / key，对齐 QuantumTV 的成人源判定）+
+  /// 首页条目（名称 / 备注 / 类型 / 地区 / 标签 / 来源）+ 分类（名 /
+  /// id），含类型词干（「伦理片」关键词命中只写「伦理」的类型）。
+  /// 只做标记，不拦截内容。
+  bool hasFilteredHomeContent({
+    required SourceBean site,
+    required Iterable<VodItem> items,
+    required Iterable<SortClass> classes,
+  }) {
+    if (containsKeywordAny([site.name, site.api, site.key])) return true;
+    for (final item in items) {
+      if (containsKeywordAny([
+            item.name,
+            item.remarks,
+            item.type,
+            item.area,
+            item.tag,
+            item.sourceName,
+          ]) ||
+          _containsGenreStem(item.type)) {
+        return true;
+      }
+    }
+    for (final cls in classes) {
+      if (containsKeywordAny([cls.name, cls.id]) ||
+          _containsGenreStem(cls.name)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 单个文本是否命中屏蔽词（大小写不敏感的子串匹配）。
+  bool matches(String text) => active && containsKeyword(text);
+
+  bool matchesAny(Iterable<String> fields) =>
+      active && containsKeywordAny(fields);
 
   /// 点播条目：名称 / 备注 / 类型 / 地区 / 标签 / 来源。
   bool blocksVod(VodItem item) =>
@@ -257,8 +299,11 @@ class ContentFilterSettings {
 
   /// 关键词末尾常带分类后缀（伦理片 / 三级片），而条目的类型字段可能只写
   /// 「伦理」「三级」；去掉后缀后再按子串匹配一次，避免分类屏蔽漏掉搜索结果。
-  bool _matchesGenreStem(String text) {
-    if (!active || text.isEmpty) return false;
+  bool _matchesGenreStem(String text) => active && _containsGenreStem(text);
+
+  /// 类型词干命中（不看开关）：审计打「过滤」标签用。
+  bool _containsGenreStem(String text) {
+    if (text.isEmpty) return false;
     final lower = text.toLowerCase();
     for (final keyword in keywords) {
       final k = keyword.toLowerCase().trim();

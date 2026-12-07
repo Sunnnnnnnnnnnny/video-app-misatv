@@ -33,8 +33,8 @@ Future<void> activateProfileWithFeedback(
 /// 与搜索都不动）。
 ///
 /// 设置页「订阅与站点」分组里用：源列表直接展示（外层 _Section 本身就是
-/// 分组，不带顶部选择行）；源行展开后下面就是它的站点（管理列表 _SiteList，
-/// 由调用方通过 [siteListBuilder] 提供），源行右侧可带管理按钮
+/// 分组，不带顶部选择行）；源行展开后下面是标签分组选择器（调用方通过
+/// [siteListBuilder] 提供），源行右侧可带管理按钮
 /// （刷新 / 重命名 / 删除），多仓行右侧可带刷新 / 删除。
 ///
 /// 选源即触发后台自动检测：选中某个源后，后台探该源全部可用站点（JAR 站
@@ -55,7 +55,7 @@ class SourceSiteAccordion extends StatefulWidget {
     this.detailedSourceRows = false,
   });
 
-  /// 展开源后渲染站点列表的回调（设置页传管理列表 _SiteList）。
+  /// 展开源后渲染站点列表的回调（设置页传标签分组选择器）。
   final Widget Function(BuildContext context, List<SourceBean> sites)
   siteListBuilder;
 

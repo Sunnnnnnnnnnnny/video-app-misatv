@@ -416,7 +416,21 @@ class _HomePageState extends State<HomePage> {
       app.cacheHomeProbe(SourceHealth.failure(site, _error ?? '加载失败'));
     } else {
       final data = _data;
-      if (data != null) app.cacheHomeProbe(SourceHealth.fromHome(site, data));
+      if (data != null) {
+        // v3.0.6：片库加载本身也是一次探测，同样顺带判定「过滤」标签，
+        // 与 probeSite 保持同一口径。
+        app.cacheHomeProbe(
+          SourceHealth.fromHome(
+            site,
+            data,
+            filteredContent: app.contentFilter.hasFilteredHomeContent(
+              site: site,
+              items: data.items,
+              classes: data.classes,
+            ),
+          ),
+        );
+      }
     }
     _autoJumping = true;
     unawaited(_autoJump(site));

@@ -102,6 +102,10 @@ String _configJson(List<(String, String)> sites) => jsonEncode({
 /// 用一个联级手风琴选择（源行展开后下面就是它的站点），与搜索页的选择器
 /// 是同一个组件（SourceSiteAccordion）。
 ///
+/// v3.0.6 选择器改版：源行展开后下面是标签分组（健康 / 异常 / 冷却中 /
+/// 过滤 / 未检测），点标签行展开它下面的站点；站点是叶子，点一下就是
+/// 选中（行尾固定 16px 选择圆），没有下一级。
+///
 /// - 一个分组里联级选择：点源行激活它并展开它的站点（只展开一个源）；
 ///   切源后站点列表跟着变。
 /// - 任务 10 已反转：源行保留刷新、重命名、删除，并核查它们真的生效。
@@ -360,7 +364,8 @@ void main() {
     // 自动定位后它在可视区里（居中）。
     await _waitForUi(tester, () => find.text('站点-25').evaluate().isNotEmpty);
     expect(find.text('站点-25'), findsOneWidget);
-    // 高亮有两处：当前源行 + 当前站点行（同一口径的底色）。
-    expect(highlightBox(), findsNWidgets(2));
+    // 高亮只有一处：当前源行。站点行不再用底色高亮（v3.0.6：选中只看
+    // 行尾的实心圆），所以不再是两处。
+    expect(highlightBox(), findsOneWidget);
   });
 }
