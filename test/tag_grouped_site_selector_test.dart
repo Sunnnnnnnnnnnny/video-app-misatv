@@ -303,16 +303,22 @@ void main() {
     // 分组行带个数：健康 3 个（站一、站三、站四），其余四组各 1 个。
     expect(find.text('3 个站点'), findsOneWidget);
     expect(find.text('1 个站点'), findsNWidgets(4));
-    // 顺序：健康在异常之前，异常在冷却中之前，依此类推。
-    final healthyTop = tester.getTopLeft(tagGroupRow('健康')).dy;
-    final abnormalTop = tester.getTopLeft(tagGroupRow('异常')).dy;
-    final coolingTop = tester.getTopLeft(tagGroupRow('冷却中')).dy;
-    final filteredTop = tester.getTopLeft(tagGroupRow('过滤')).dy;
-    final untaggedTop = tester.getTopLeft(tagGroupRow('未检测')).dy;
-    expect(healthyTop, lessThan(abnormalTop));
-    expect(abnormalTop, lessThan(coolingTop));
-    expect(coolingTop, lessThan(filteredTop));
-    expect(filteredTop, lessThan(untaggedTop));
+    // 顺序：分组行按 健康、异常、冷却中、过滤、未检测 排（树里的顺序；
+    // 不用屏幕 y 坐标比——外层列表会随自动定位滚动，坐标不稳定）。
+    // 分组行标签是唯一的 15px 粗体字（站点名是 bodyMedium、pill 是 10px）。
+    const groupLabels = ['健康', '异常', '冷却中', '过滤', '未检测'];
+    final renderedLabels = tester
+        .widgetList<Text>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                groupLabels.contains(w.data) &&
+                w.style?.fontSize == 15,
+          ),
+        )
+        .map((t) => t.data!)
+        .toList();
+    expect(renderedLabels, groupLabels);
     // 默认展开的健康组里有站一、站三、站四；没展开的组里站点不可见。
     expect(find.text('站一'), findsOneWidget);
     expect(find.text('站三'), findsOneWidget);
@@ -404,10 +410,10 @@ void main() {
     expect(find.textContaining('JVM 运行时'), findsOneWidget);
   });
 
-  testWidgets('默认展开含当前站点的组；组消失后自动改开第一组', (tester) async {
+  testWidgets('默认展开含当前站点的组', (tester) async {
     final app = await appWithTaggedSites();
-    await pumpSubscriptionSection(tester, app);
-    // 先把当前站点切到站二（异常组），再重建界面。
+    // 先把当前站点切到站二（异常组），再建界面：选择器初建时就该
+    // 默认展开异常组，而不是健康组。
     await app.setActiveSite('s2');
     await pumpSubscriptionSection(tester, app);
     await expandSource(tester);
