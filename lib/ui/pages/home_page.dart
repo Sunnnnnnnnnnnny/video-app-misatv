@@ -679,7 +679,7 @@ class _HomePageState extends State<HomePage> {
                           isNarrow ? 18 : 28,
                           12,
                         ),
-                        child: _Header(hidden: _hidden),
+                        child: _Header(hidden: _hidden, isNarrow: isNarrow),
                       ),
                     ),
                     SliverToBoxAdapter(
@@ -1035,10 +1035,16 @@ class _FolderEntry {
 }
 
 class _Header extends StatefulWidget {
-  const _Header({this.hidden = 0});
+  const _Header({this.hidden = 0, this.isNarrow = false});
 
   /// 本页被内容过滤隐藏的条数；0 时不显示提示。
   final int hidden;
+
+  /// 窄屏（< 720）：搜索框收成站点行右侧的图标，点击展开成整行。
+  final bool isNarrow;
+
+  /// 窄屏（< 720）：搜索框收成站点行右侧的图标，点击展开成整行。
+  final bool isNarrow;
 
   @override
   State<_Header> createState() => _HeaderState();
@@ -1053,6 +1059,63 @@ class _HeaderState extends State<_Header> {
   late int _quoteIndex = _random.nextInt(_quotes.length);
   Timer? _quoteTimer;
   bool _quotesRequested = false;
+
+  /// 「仅搜索当前站点」输入框：回车后跳到搜索页并锁定当前站点。
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  bool _searchExpanded = false;
+
+  /// 当前站点是否可搜索：不可搜索时输入框置灰并说明原因。
+  bool _canSearchSite(SourceBean? site) => site != null && site.searchable == 1;
+
+  void _submitSiteSearch(AppState app) {
+    final site = app.activeSite;
+    final keyword = _searchController.text.trim();
+    if (site == null || keyword.isEmpty) return;
+    if (!_canSearchSite(site)) return;
+    _searchFocus.unfocus();
+    // 锁定当前站点：搜索页只查它，不会退化成全源搜索。
+    app.requestSearch(keyword, siteKey: site.key);
+    _searchController.clear();
+    if (widget.isNarrow && _searchExpanded) {
+      setState(() => _searchExpanded = false);
+    }
+  }
+
+  Widget _siteSearchField(AppState app, SourceBean? site) {
+    final theme = Theme.of(context);
+    final enabled = _canSearchSite(site);
+    final siteName = site?.displayName ?? '';
+    return Tooltip(
+      message: enabled ? '仅搜索「$siteName」' : '当前站点不支持搜索',
+      child: TextField(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        enabled: enabled,
+        style: theme.textTheme.bodySmall,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _submitSiteSearch(app),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: enabled ? '搜索「$siteName」' : '当前站点不支持搜索',
+          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 34,
+            minHeight: 34,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: BorderSide(color: theme.dividerColor),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -1099,6 +1162,8 @@ class _HeaderState extends State<_Header> {
   @override
   void dispose() {
     _quoteTimer?.cancel();
+    _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -1107,6 +1172,7 @@ class _HeaderState extends State<_Header> {
     final app = AppScope.of(context);
     final theme = Theme.of(context);
     final quote = _quotes[_quoteIndex];
+    final site = app.activeSite;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1192,6 +1258,10 @@ class _HeaderState extends State<_Header> {
             ),
           ),
         ],
+        // 「仅搜索当前站点」输入框（上游 910b9b1；站点行已并入搜索页手风琴，
+        // 这里单独放一行，宽窄屏都是整行）。
+        const SizedBox(height: 10),
+        _siteSearchField(app, site),
       ],
     );
   }
