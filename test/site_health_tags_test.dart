@@ -201,12 +201,88 @@ void main() {
     });
   });
 
-  test('「可修复」标签不存在：只剩健康 / 异常 / 冷却中三个', () {
+  test('「可修复」标签不存在：只剩健康 / 异常 / 冷却中 / 过滤四个', () {
     expect(SiteHealthTag.values.map((t) => t.label).toList(), [
       '健康',
       '异常',
       '冷却中',
+      '过滤',
     ]);
+  });
+
+  test('「过滤」是独立维度：健康站内容命中关键词 → 健康 + 过滤', () async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://ok.example/api.php': _cmsBody(['R18 某某']),
+    }, calls);
+    await _setProfile(app, [_okSite]);
+    final result = await app.probeSite(_okSite);
+    expect(result.status, 'ok-content');
+    expect(result.filteredContent, isTrue);
+    expect(app.siteHealthTags(_okSite), {
+      SiteHealthTag.healthy,
+      SiteHealthTag.filtered,
+    });
+  });
+
+  test('异常站也能挂过滤：站名本身命中关键词', () async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://adult.example/api.php': _emptyCmsBody,
+    }, calls);
+    const adultSite = SourceBean(
+      key: 'adult',
+      name: '成人采集',
+      type: 1,
+      api: 'https://adult.example/api.php',
+    );
+    await _setProfile(app, [adultSite]);
+    final result = await app.probeSite(adultSite);
+    expect(result.status, 'empty');
+    expect(result.filteredContent, isTrue);
+    expect(app.siteHealthTags(adultSite), {
+      SiteHealthTag.abnormal,
+      SiteHealthTag.filtered,
+    });
+  });
+
+  test('三个标签可以同时挂：异常 + 冷却中 + 过滤', () async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://adult.example/api.php': _emptyCmsBody,
+    }, calls);
+    const adultSite = SourceBean(
+      key: 'adult',
+      name: '成人采集',
+      type: 1,
+      api: 'https://adult.example/api.php',
+    );
+    await _setProfile(app, [adultSite]);
+    final result = await app.probeSite(adultSite);
+    expect(result.status, 'empty');
+    expect(result.filteredContent, isTrue);
+    // 空首页探测算成功（清熔断记录），再失败 2 次进冷却。
+    app.searchService.markSiteFailed(adultSite, '抖一下');
+    app.searchService.markSiteFailed(adultSite, '又抖一下');
+    expect(app.siteHealthTags(adultSite), {
+      SiteHealthTag.abnormal,
+      SiteHealthTag.cooling,
+      SiteHealthTag.filtered,
+    });
+  });
+
+  test('干净内容不挂过滤；fromHome 默认不带过滤', () async {
+    final calls = <String, int>{};
+    final app = await _newApp({
+      'https://ok.example/api.php': _cmsBody(['流浪地球']),
+    }, calls);
+    await _setProfile(app, [_okSite]);
+    final result = await app.probeSite(_okSite);
+    expect(result.filteredContent, isFalse);
+    expect(app.siteHealthTags(_okSite), {SiteHealthTag.healthy});
+
+    final fromHome = SourceHealth.fromHome(_okSite, const CmsResult());
+    expect(fromHome.filteredContent, isFalse);
   });
 
   test('needs-ext（JS 蜘蛛）只挂异常；JAR 蜘蛛空首页同样只挂异常', () async {

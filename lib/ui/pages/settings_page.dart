@@ -45,7 +45,6 @@ import '../widgets/drive_web_login_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
-import '../widgets/name_input_dialog.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/source_site_accordion.dart';
 import '../widgets/uc_tv_login_dialog.dart';
@@ -1393,7 +1392,7 @@ const _allSettingsPages = <(IconData, String)>[
 /// TV 版只留两个分页。
 ///
 /// 砍掉的两页在电视上没有意义：
-///   · 「安全与关于」= R18 过滤密码 + 老板键 —— TV 没人用老板键；
+///   · 「安全与关于」= 老板键 —— TV 没人用老板键；
 ///   · 「播放与外观」= 主题色 / 字号 / 快捷键 / 性能调参 —— 遥控器上很难操作，
 ///     而且 TV 的外观基本是固定的深色大屏。
 ///

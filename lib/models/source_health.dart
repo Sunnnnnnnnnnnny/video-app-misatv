@@ -7,15 +7,18 @@ import 'vod.dart';
 ///
 /// - 健康：最近一次探测 ok（ok-content / ok-classes）；
 /// - 异常：最近一次探测不 ok（error / empty / needs-ext）；
-/// - 冷却中：熔断器正在冷却（叠加维度：可与健康或异常同时挂）。
-/// 健康与异常互斥；最多同时挂两个（异常 + 冷却中）。
+/// - 冷却中：熔断器正在冷却（叠加维度：可与健康或异常同时挂）；
+/// - 过滤：最近一次探测的首页内容命中内容过滤关键词（R18 / 成人，
+///   审计时顺带判定，不看过滤开关；叠加维度，可与健康或异常同时挂）。
+/// 健康与异常互斥；最多同时挂三个（异常 + 冷却中 + 过滤）。
 /// 没探过、也没冷却的站不挂标签。
 /// 标签由 [AppState.siteHealthTags] 统一算（最新探测结果 + 熔断器记录），
 /// 自动检测、设置页站点行、搜索页选择器都用它，不要各写一套。
 enum SiteHealthTag {
   healthy('健康'),
   abnormal('异常'),
-  cooling('冷却中');
+  cooling('冷却中'),
+  filtered('过滤');
 
   const SiteHealthTag(this.label);
 
@@ -40,6 +43,7 @@ class SourceHealth {
     this.items = 0,
     this.classes = 0,
     this.elapsedMs = 0,
+    this.filteredContent = false,
   });
 
   final String key;
@@ -52,6 +56,12 @@ class SourceHealth {
   /// 本次探测耗时（毫秒）；0 表示未统计（如冷却跳过）。
   final int elapsedMs;
 
+  /// 本次探测的首页内容是否命中内容过滤关键词（v3.0.6「过滤」标签）：
+  /// 由调用方用 [ContentFilterSettings.hasFilteredHomeContent] 算好传
+  /// 进来（不看过滤开关，只看内容本身）；没算过的探测一律 false，
+  /// 不挂「过滤」标签。
+  final bool filteredContent;
+
   bool get ok => status == 'ok-content' || status == 'ok-classes';
   bool get needsExt => status == 'needs-ext';
 
@@ -63,9 +73,14 @@ class SourceHealth {
     items: items,
     classes: classes,
     elapsedMs: ms,
+    filteredContent: filteredContent,
   );
 
-  factory SourceHealth.fromHome(SourceBean site, CmsResult result) {
+  factory SourceHealth.fromHome(
+    SourceBean site,
+    CmsResult result, {
+    bool filteredContent = false,
+  }) {
     final items = result.items.length;
     final classes = result.classes.length;
     if (items > 0) {
@@ -78,6 +93,7 @@ class SourceHealth {
             : '首页解析到 $items 条内容',
         items: items,
         classes: classes,
+        filteredContent: filteredContent,
       );
     }
     if (classes > 0) {
@@ -88,6 +104,7 @@ class SourceHealth {
         message: '首页无推荐，但有 $classes 个分类可浏览',
         items: items,
         classes: classes,
+        filteredContent: filteredContent,
       );
     }
     // needs-ext 只判 JS 蜘蛛：JAR / PY 蜘蛛的 ext 本来就是空的，空首页是
@@ -107,6 +124,7 @@ class SourceHealth {
         name: site.displayName,
         status: 'needs-ext',
         message: '蜘蛛首页为空且 ext 未配置：在站点编辑里补上 ext（通用站点填 {"siteUrl": ...}）',
+        filteredContent: filteredContent,
       );
     }
     final cms = site.type == 0 || site.type == 1 || site.type == 4;
@@ -117,6 +135,7 @@ class SourceHealth {
       message: cms
           ? '主页请求成功但没有内容（源站可能已失效；部分 CMS 需要 api 后补 ?ac=videolist）'
           : '主页请求成功但没有内容（源站可能已失效或接口结构变化）',
+      filteredContent: filteredContent,
     );
   }
 
@@ -138,4 +157,41 @@ class SourceHealth {
     'needs-ext' => '需补 ext',
     _ => '不可用',
   };
+}
+
+/// 按健康标签分组（纯函数，供设置页选择器与单测共用；v3.0.6）。
+///
+/// 顺序固定：健康、异常、冷却中、过滤；没挂任何标签的站进最后的「未检测」
+/// 组（tag 为 null，JAR 站与还没探过的站都在这里——JAR 站不参与审计，
+/// 永远没标签，没有这一组它们在选择器里就选不到了）。一个站有几个标签
+/// 就进几个组（健康 + 过滤的站同时出现在健康组与过滤组里，与旧审计筛
+/// 选的口径一致）。只有非空组才返回，所以「有几个标签就有几行」。
+List<({SiteHealthTag? tag, List<SourceBean> sites})> groupSitesByHealthTag(
+  List<SourceBean> sites,
+  Set<SiteHealthTag> Function(SourceBean site) tagsOf,
+) {
+  const order = [
+    SiteHealthTag.healthy,
+    SiteHealthTag.abnormal,
+    SiteHealthTag.cooling,
+    SiteHealthTag.filtered,
+  ];
+  final byTag = {for (final t in order) t: <SourceBean>[]};
+  final untagged = <SourceBean>[];
+  for (final site in sites) {
+    final tags = tagsOf(site);
+    var placed = false;
+    for (final t in order) {
+      if (tags.contains(t)) {
+        byTag[t]!.add(site);
+        placed = true;
+      }
+    }
+    if (!placed) untagged.add(site);
+  }
+  return [
+    for (final t in order)
+      if (byTag[t]!.isNotEmpty) (tag: t, sites: byTag[t]!),
+    if (untagged.isNotEmpty) (tag: null, sites: untagged),
+  ];
 }
