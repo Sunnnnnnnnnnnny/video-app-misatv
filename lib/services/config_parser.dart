@@ -425,6 +425,25 @@ class ConfigParser {
       );
     }
 
+    // 直播站（v3.0.7，用户 2026-12-07 10:39「直播站直接就过滤」）：
+    // 只认明确是直播的，直接跳过，不进站点列表、不进搜索、不参与审计。
+    // 先于通用的非点播过滤判，让导入报告里以 LIVE 而不是 NON_VOD 计。
+    if (isLiveSite(api: api, name: safeString(o, 'name', key))) {
+      return SiteParseResult(
+        bean: null,
+        report: SiteReportItem(
+          index: index,
+          key: key,
+          name: safeString(o, 'name', key),
+          type: type,
+          api: api,
+          status: 'SKIP',
+          reason: 'LIVE',
+          message: '跳过：直播站',
+        ),
+      );
+    }
+
     // 非点播站过滤（v3.0.0）：只保留剧集/电影/综艺点播；直播/音乐/网盘/
     // 推送/应用市场等非点播站直接跳过，不进站点列表、不进搜索。
     // 只按 api 与名称判定，绝不因 searchable==1 而误删点播站；
@@ -620,6 +639,34 @@ class ConfigParser {
     }
     return false;
   }
+
+  /// 直播站判定（v3.0.7，用户 2026-12-07 10:39「直播站直接就过滤」）。
+  ///
+  /// 只认明确是直播的，三条满足其一即是直播站：
+  ///   1. 站名含「直播」；
+  ///   2. 站名含独立的 LIVE（不分大小写；「alive」这种粘着的不算，
+  ///      「LiveTV」这种粘着的也不算——源列表里直播站的 LIVE 都是
+  ///      单独写的，如「一直播┃LIVE」「Live TV」）；
+  ///   3. api 是 Alllive 直播蜘蛛（csp_Alllive，含变体）。
+  ///
+  /// 通用蜘蛛（drpy/js/csp_XPath/csp_Yj1211 等）只凭 api 认不出是
+  /// 不是直播，一律看站名；点播站名里不会出现「直播」/独立 LIVE，
+  /// 不会误伤。注意它和 [isNonVodSite] 的关系：isNonVodSite 的站名
+  /// 关键词里已有「直播」、api 片段里已有 all/live，所以本规则是其中
+  /// 「直播」这一项的明确化 + LIVE 独立词的补口——先判它只是为了让
+  /// 导入报告里以 LIVE 计，行为上不重复造轮子。
+  static bool isLiveSite({required String api, required String name}) {
+    if (name.contains('直播')) return true;
+    if (_liveToken.hasMatch(name)) return true;
+    if (api.trim().toLowerCase().contains('alllive')) return true;
+    return false;
+  }
+
+  /// 独立的 LIVE（前后不是字母，或在串头/串尾）。
+  static final _liveToken = RegExp(
+    r'(?:^|[^a-zA-Z])live(?:[^a-zA-Z]|$)',
+    caseSensitive: false,
+  );
 
   /// 根部 `headers`：兼容 `[{host, header}]` 与单个 `{host, header}` 两种写法。
   static List<HeaderRule> parseHeaderRules(dynamic raw) {

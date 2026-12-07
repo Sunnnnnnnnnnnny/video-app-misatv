@@ -219,11 +219,8 @@ void main() {
           converting: converting,
           // 首页 10 分钟不回来：模拟冷进程下 JAR 加载很慢。10 分钟后
           // 返回一条内容（不是空结果）。
-          // 注意：5 分钟加载超时会先触发自动跳转去探 jar-b；jar-b 也必
-          // 须立即返回内容——如果它也挂 10 分钟定时器（到 15 分钟才到
-          // 期），11 分钟的排空结束时它还挂着，dispose 会报 "A Timer
-          // is still pending"。所以非当前站（jar-b）直接返回一条内容，
-          // 自动跳转探站立即完成，不再产生新定时器，11 分钟排空足够。
+          // 注意：5 分钟加载超时只出错误态（v3.0.7 不再自动跳转），
+          // 10 分钟的首页结果回来又盖回内容；11 分钟的排空足够。
           homeImpl: (site) {
             if (site.key != 'jar-a') {
               return Future.value(
@@ -254,7 +251,7 @@ void main() {
     /// 测试结束时排空挂起的加载定时器：首页的 5 分钟加载超时 + 10 分钟
     /// 挂起的首页结果，否则 widget 树 dispose 后框架会报
     /// "A Timer is still pending"。断言已做完，后面的状态变化不影响
-    /// 用例（超时先出错误态，10 分钟时首页回来又盖回内容，不触发跳转）。
+    /// 用例（超时先出错误态，10 分钟时首页回来又盖回内容）。
     /// 注意：11 分钟 pump 是先推时间再 pump 一帧，首页结果在最后一帧
     /// 才渲染出来；那一帧里海报卡片会启动封面查询（全局单例
     /// CoverImages.instance，CoverResolver 间隔 120ms），新建的
@@ -335,8 +332,8 @@ void main() {
       expect(calls['jar-a'], 2);
       // 排空挂起的后台刷新定时器（5 分钟加载超时 + 10 分钟挂起的首页
       // 结果），否则 widget 树 dispose 后框架会报 "A Timer is still
-      // pending"。10 分钟时空结果回来会触发自动跳转去探 jar-b（立即
-      // 返回），不挂新定时器，断言已做完，不影响用例。
+      // pending"。10 分钟时空结果回来只刷新空态，不挂新定时器，断言
+      // 已做完，不影响用例。
       await tester.pump(const Duration(minutes: 11));
       await tester.pump();
     });

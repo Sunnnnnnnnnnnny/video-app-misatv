@@ -112,7 +112,7 @@ void main() {
   testWidgets('加载失败态只有重试按钮，没有切换站点按钮', (tester) async {
     final app = await _newApp();
     await app.acceptEula();
-    // 只有一个 CMS 站：首页请求直接失败，且自动跳转无处可去，停在失败态。
+    // 只有一个 CMS 站：首页请求直接失败，停在失败态（v3.0.7：不再自动跳转）。
     final sites = [
       const SourceBean(
         key: 'only-site',

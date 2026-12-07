@@ -105,7 +105,7 @@ void main() {
   });
 
   group('ConfigParser.parse 非点播过滤', () {
-    test('非点播站以 NON_VOD 跳过，可搜索点播站保留', () {
+    test('非点播站跳过：直播站以 LIVE、其余以 NON_VOD，可搜索点播站保留', () {
       const json = '''
       {
         "sites": [
@@ -123,11 +123,17 @@ void main() {
       expect(keys, isNot(contains('live')));
       expect(keys, isNot(contains('music')));
       expect(keys, isNot(contains('pan')));
-      final skipped = parsed.report.items
+      // v3.0.7：直播站先判 isLiveSite，报告 reason 是 LIVE 而不是 NON_VOD。
+      final skippedLive = parsed.report.items
+          .where((i) => i.status == 'SKIP' && i.reason == 'LIVE')
+          .map((i) => i.key)
+          .toList();
+      expect(skippedLive, ['live']);
+      final skippedNonVod = parsed.report.items
           .where((i) => i.status == 'SKIP' && i.reason == 'NON_VOD')
           .map((i) => i.key)
           .toList();
-      expect(skipped, containsAll(['live', 'music', 'pan']));
+      expect(skippedNonVod, containsAll(['music', 'pan']));
     });
   });
 }

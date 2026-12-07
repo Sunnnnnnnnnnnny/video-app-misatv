@@ -532,30 +532,6 @@ class AppState extends ChangeNotifier {
   bool isSiteUsable(SourceBean site) =>
       site.supported || (jarReady && site.isJarSpider);
 
-  /// 片库只展示健康站（任务 15）：该站不健康的原因，健康返回 null。
-  ///
-  /// 口径：可用（isSiteUsable）且未冷却、未被标记失败（breaker 正常）；
-  /// 没检测过、无失败记录的站按健康算。只改片库浏览，不管搜索
-  /// （搜索仍按选择器和搜索全部站开关走）。
-  String? libraryUnhealthyReason(SourceBean site) {
-    if (!isSiteUsable(site)) return '当前不可用';
-    final key = SearchService.healthKeyOf(site);
-    final record = searchService.breaker.recordOf(key);
-    if (record != null && DateTime.now().isBefore(record.cooldownUntil)) {
-      return '冷却中';
-    }
-    if (searchService.breaker.failureCount(key) > 0) return '最近失败';
-    return null;
-  }
-
-  /// 片库健康口径：可用且未冷却、未被标记失败。
-  bool isSiteHealthyForLibrary(SourceBean site) =>
-      libraryUnhealthyReason(site) == null;
-
-  /// 当前源下片库可展示的健康站点（自动跳转候选、选择器健康过滤共用）。
-  List<SourceBean> get healthyLibrarySites =>
-      usableSites.where(isSiteHealthyForLibrary).toList();
-
   /// 当前站点是豆瓣推荐源：点击条目要改为全源搜索，而不是进详情页。
   bool get activeSiteIsDouban => activeSite?.isDouban ?? false;
 
@@ -717,7 +693,7 @@ class AppState extends ChangeNotifier {
     return health;
   }
 
-  /// 各站点最近一次探测结果（probeSite / 片库探测缓存的最新一条）。
+  /// 各站点最近一次探测结果（probeSite 的最新一条）。
   ///
   /// 标签（[siteHealthTags]）的唯一事实来源：自动检测、站点行、选择器都读它，
   /// 不要各处再拼一份「最近一次探测」。
@@ -757,86 +733,6 @@ class AppState extends ChangeNotifier {
       tags.add(SiteHealthTag.cooling);
     }
     return tags;
-  }
-
-  /// 片库自动跳转的会话级探测缓存：site.key -> 最近一次主页探测结果。
-  ///
-  /// 只在会话内存里，不落盘；片库打开时当前站点无内容才用它决定跳去哪，
-  /// 绝不在启动时全量探测。
-  final Map<String, SourceHealth> _homeProbeCache = {};
-
-  SourceHealth? homeProbeOf(String key) => _homeProbeCache[key];
-
-  void cacheHomeProbe(SourceHealth health) {
-    _homeProbeCache[health.key] = health;
-    _recordProbe(health);
-    // 探测表是界面直接读的状态（站点行标签、needs-ext 操作都读它），
-    // 写进来就要通知重建，否则片库/测试里注入的状态界面看不到。
-    notifyListeners();
-  }
-
-  /// 从 [afterKey] 之后按健康站点顺序串行探测，直到找到有内容的站点。
-  ///
-  /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
-  /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
-  /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
-  /// 候选只取健康站点（任务 15：异常与冷却中的站不进片库）。
-  /// 返回找到的站点，未找到返回 null。
-  /// 串行探测的候选选择（纯函数，便于单测）：在 [keys] 中从 [afterKey]
-  /// 之后找下一个要检查的站点 —— 已缓存且有内容的直接返回；
-  /// 否则返回第一个未缓存的（调用方去探测）；已缓存无内容的跳过；
-  /// 都没有返回 null。调用方按返回的 key 逐个处理，探测失败就把
-  /// 该 key 记为已缓存无内容、再调一次选下一个。
-  static String? nextContentfulCandidate({
-    required List<String> keys,
-    required Map<String, bool> cachedOk,
-    required String afterKey,
-  }) {
-    final start = keys.indexOf(afterKey);
-    for (var i = start + 1; i < keys.length; i++) {
-      final key = keys[i];
-      final ok = cachedOk[key];
-      if (ok == true) return key;
-      if (ok == null) return key;
-    }
-    return null;
-  }
-
-  /// 从 [afterKey] 之后按健康站点顺序串行探测，直到找到有内容的站点。
-  ///
-  /// 只在用户打开片库且当前站点无内容时调用；绝不在启动时全量探测，
-  /// 绝不并行（上游 #44 并发风暴的教训）。已缓存的结果不再发请求；
-  /// 单次调用最多尝试 10 个未缓存站点、总预算 45 秒，超时即停。
-  /// 候选只取健康站点（任务 15：异常与冷却中的站不进片库）。
-  /// 返回找到的站点，未找到返回 null。
-  Future<SourceBean?> findNextContentfulSite({required String afterKey}) async {
-    final sites = healthyLibrarySites;
-    final byKey = {for (final s in sites) s.key: s};
-    final keys = sites.map((s) => s.key).toList();
-    var lastKey = afterKey;
-    var attempts = 0;
-    final stopwatch = Stopwatch()..start();
-    while (attempts < 10 && stopwatch.elapsed <= const Duration(seconds: 45)) {
-      final cachedOk = {
-        for (final e in _homeProbeCache.entries) e.key: e.value.ok,
-      };
-      final key = nextContentfulCandidate(
-        keys: keys,
-        cachedOk: cachedOk,
-        afterKey: lastKey,
-      );
-      if (key == null) return null;
-      final site = byKey[key]!;
-      final cached = _homeProbeCache[key];
-      // 候选只会在「已缓存且有内容」时返回已缓存的 key。
-      if (cached != null) return site;
-      attempts++;
-      final health = await probeSite(site);
-      _homeProbeCache[key] = health;
-      if (health.ok) return site;
-      lastKey = key;
-    }
-    return null;
   }
 
   /// 该源依赖的运行时是否已安装；与源无关时返回 null。
@@ -3039,6 +2935,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _persistProfiles() => store.saveProfiles(profiles);
+
+  /// 供启动清理等服务在批量改档案后落盘（内部用 [_persistProfiles]）。
+  Future<void> persistProfiles() => _persistProfiles();
 
   Future<void> acceptEula() async {
     if (eulaAccepted) return;

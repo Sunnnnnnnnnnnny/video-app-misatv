@@ -1,7 +1,7 @@
 name: juju
 description: "聚剧 — 只看剧集、电影、综艺的点播播放器（自用）"
 publish_to: 'none'
-version: 3.0.6+26
+version: 3.0.7+27
 
 environment:
   sdk: ^3.13.7

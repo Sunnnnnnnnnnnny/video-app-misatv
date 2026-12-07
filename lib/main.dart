@@ -232,6 +232,14 @@ Future<void> _bootstrap(
   } catch (e) {
     AppLog.w('builtin', '启动清理旧直播订阅失败（忽略）', e);
   }
+  // v3.0.7：清掉 v3.0.0 之前导入的旧档案 rawJson 里的直播站条目
+  //（新导入已由 parseSite 过滤；只做本地判断与改档案，不发网络请求；
+  // 失败只记日志，不阻塞启动）。
+  try {
+    await removeLiveSitesFromImportedProfiles(state);
+  } catch (e) {
+    AppLog.w('builtin', '启动清理已导入直播站失败（忽略）', e);
+  }
   // 设备流转接收端：别的设备推过来时用它打开播放器。
   // 没有 context，靠全局 navigatorKey；未初始化时回调里会拒收并给出提示。
   //

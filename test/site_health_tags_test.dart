@@ -116,10 +116,11 @@ const _emptySite = SourceBean(
   api: 'https://empty.example/api.php',
 );
 
-/// 任务 15/17 的健康层：多标签（健康 / 异常 / 冷却中）由
-/// AppState.siteHealthTags 统一算（最新探测结果 + 熔断器记录）；片库健康
-/// 口径（可用且未冷却、未被标记失败）由 isSiteHealthyForLibrary 统一算；
+/// 任务 15/17 的健康层：多标签（健康 / 异常 / 冷却中 / 过滤）由
+/// AppState.siteHealthTags 统一算（最新探测结果 + 熔断器记录）；
 /// v3.0.5：选源后由 autoCheckCurrentSource 自动检测并打标签。
+/// v3.0.7：片库健康口径与自动跳转已删（审计只在设置里进行），
+/// 这里只测标签本身。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -286,6 +287,8 @@ void main() {
   });
 
   test('needs-ext（JS 蜘蛛）只挂异常；JAR 蜘蛛空首页同样只挂异常', () async {
+    // v3.0.7：片库探测缓存（cacheHomeProbe）已删，探测结果只从
+    // probeSite（设置审计同一条链）进来；标签口径不变。
     final calls = <String, int>{};
     final app = await _newApp({}, calls);
     const jsSite = SourceBean(
@@ -302,49 +305,12 @@ void main() {
     );
     await _setProfile(app, [jsSite, jarSite]);
 
-    app.cacheHomeProbe(SourceHealth.fromHome(jsSite, const CmsResult()));
+    // JS 站：蜘蛛文件拉不到，探测失败，只挂异常。
+    await app.probeSite(jsSite);
     expect(app.siteHealthTags(jsSite), {SiteHealthTag.abnormal});
 
-    app.cacheHomeProbe(SourceHealth.fromHome(jarSite, const CmsResult()));
+    // JAR 站：测试环境无 JVM 运行时，不可用，探测直接记失败，只挂异常。
+    await app.probeSite(jarSite);
     expect(app.siteHealthTags(jarSite), {SiteHealthTag.abnormal});
-  });
-
-  test('片库健康口径：没失败记录算健康；失败 1 次就不健康；恢复后又健康', () async {
-    final calls = <String, int>{};
-    final app = await _newApp({}, calls);
-    await _setProfile(app, [_okSite, _badSite]);
-
-    expect(app.isSiteHealthyForLibrary(_okSite), isTrue);
-    expect(app.libraryUnhealthyReason(_okSite), isNull);
-
-    app.searchService.markSiteFailed(_okSite, '抖一下');
-    expect(app.isSiteHealthyForLibrary(_okSite), isFalse);
-    expect(app.libraryUnhealthyReason(_okSite), '最近失败');
-
-    app.searchService.markSiteFailed(_okSite, '又抖一下');
-    expect(app.libraryUnhealthyReason(_okSite), '冷却中');
-
-    await app.resetSourceHealthOf(_okSite);
-    expect(app.isSiteHealthyForLibrary(_okSite), isTrue);
-  });
-
-  test('自动跳转候选跳过失败与冷却站，不发请求', () async {
-    final calls = <String, int>{};
-    final app = await _newApp({
-      'https://ok.example/api.php': _cmsBody(['影片1']),
-      'https://empty.example/api.php': _emptyCmsBody,
-    }, calls);
-    const cSite = SourceBean(
-      key: 'c',
-      name: 'C站',
-      type: 1,
-      api: 'https://ok.example/api.php',
-    );
-    await _setProfile(app, [_okSite, _badSite, cSite]);
-    app.searchService.markSiteFailed(_badSite, '挂了');
-
-    final found = await app.findNextContentfulSite(afterKey: 'ok');
-    expect(found?.key, 'c');
-    expect(calls['https://bad.example/api.php'], isNull);
   });
 }
