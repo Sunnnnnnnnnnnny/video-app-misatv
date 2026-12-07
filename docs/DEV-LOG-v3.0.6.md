@@ -81,19 +81,33 @@ JAR 站不参与检测、没有任何标签；没有这一组，它们在新选�
 | 08:29 | 用户细化：选中不许挪动标签（站点行右边固定留圆）；标签改名「含过滤内容」→「过滤」。 |
 | 08:33 | 用户批准：「圆小一点，然后就可以开始做了」。圆 22px → 16px。v3.0.6 实现开始。 |
 | 08:34–08:45 | 实现前核查：main 在 3e8ffab（v3.0.5），`setContentFilter` 零调用，自动检测机制与选择器接线确认。 |
-| 08:45–09:xx | 模型层 + 审计打标签 + 死入口删除；新选择器写到 `/tmp/selector_new.dart`；拼进 `source_widgets.dart`；接线改完。 |
-| 09:xx | `dart format` + `flutter analyze` 全绿（修掉 2 个删除残留的警告）。本地 `flutter test` 跑不起来（见 §7）。 |
-| 09:xx | 测试写完（新文件 + 4 个旧文件同步）；CHANGELOG + 本日志；提交、推分支、开 PR。 |
+| 09:00–09:20 | 模型层 + 审计打标签 + 死入口删除；新选择器写到 `/tmp/selector_new.dart`；拼进 `source_widgets.dart`；接线改完。 |
+| 09:20–09:25 | `dart format` + `flutter analyze` 全绿（修掉 2 个删除残留的警告）。本地 `flutter test` 跑不起来（见 §7）。 |
+| 09:25–09:29 | 测试写完（新文件 + 4 个旧文件同步）；CHANGELOG + 本日志；提交 e6e66d9、推分支、开 PR #12。 |
+| 09:29–10:0x | CI 第一轮（run 47725936246）：Windows 构建成功；analyze + test 失败，4 个失败（见 §6）。修掉：`kAppVersion` 漏升 3.0.5 → 3.0.6；选择器两个测试写法问题。提交 e58dc6e 推上去。 |
+| 10:0x | CI 第二轮全绿（analyze + test success、Windows 构建 success）。合并 PR #12，打 tag v3.0.6，发版。 |
 
 （时间待发版后补全。）
 
 ## 5. 提交记录
 
-（发版后补。）
+- `e6e66d9` — v3.0.6: 内容过滤变「过滤」标签 + 选择器改成源→标签→站点三级（主提交，14 个文件 +697/−1757）。
+- `e58dc6e` — v3.0.6: 修 CI 第一轮 4 个失败（`kAppVersion` 漏升；选择器测试两处写法问题）。
 
 ## 6. CI 失败全记录
 
-（发版后补。要求：不带失败测试发版，修到全绿再合并。）
+第一轮（run 47725936246，commit e6e66d9）：Windows 构建成功；analyze + test 失败，4 个失败（workflow 重试 3 次，同一批失败重复出现 3 次）。
+
+| # | 测试 | 原因 | 修法 |
+|---|---|---|---|
+| 1 | `app_version_test.dart: 应用版本号与 pubspec 保持一致` | `kAppVersion` 还是 `3.0.5`，pubspec 已升 3.0.6 | `lib/core/app_version.dart` 3.0.5 → 3.0.6 |
+| 2 | `update_service_test.dart: 应用版本号与 pubspec 一致` | 同上（同一根因） | 同上 |
+| 3 | `tag_grouped_site_selector_test.dart: 标签分组行：动态行数 + 顺序 + 个数` | 分组行顺序用屏幕 y 坐标比：`健康` 483.0 不小于 `异常` 389.0。`Scrollable.ensureVisible`（自动定位当前站点行）会滚外层列表，坐标不稳定——生产代码的顺序没错（Column 按 `_groups` 顺序渲染，纯函数测试已过），是断言方法不对 | 改按树里 15px 粗体标签的出现顺序断言（站点名是 bodyMedium、pill 是 10px，只有分组行标签是 15px 粗体） |
+| 4 | `tag_grouped_site_selector_test.dart: 默认展开含当前站点的组；组消失后自动改开第一组` | 测试里 pump 两次：第二次点「订阅与站点」会把分组又收起来，`expandSource` 找不到「源A」 | 改成先切站再建界面（一次 pump） |
+
+教训：升版要一起升 `kAppVersion`（pubspec + 常量两处）；widget 测试里别用全局 y 坐标比顺序——自动定位会滚外层列表。
+
+第二轮（commit e58dc6e）：analyze + test success、Build JuJu Windows success，全绿，合并。
 
 ## 7. 验证结果
 
