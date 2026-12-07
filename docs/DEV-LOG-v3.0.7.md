@@ -98,15 +98,27 @@ v3.0.0 起 `isNonVodSite` 已经拦住了 7 个已知直播站的新导入（站
 
 - 10:32–10:33 — 用户：「去掉这个自动探测」「审计只在设置里进行」。v3.0.7 启动。
 - 10:39 — 用户追加：「直播站直接就过滤」。同一分支、同一版本一起发。
-- （以下待 PR 后补：提交 / CI / 合并 / 打 tag / 发版时间）
+- 10:50 左右 — 主提交 `4b20bbd` 推送，PR #13 开出；CI 第一轮：Windows 构建成功，analyze + test 失败（1 个失败，见 §6）。
+- 11:05 左右 — 修 CI 失败提交 `8434a47` 推送；CI 第二轮全绿。
+- （以下待合并后补：合并 / 打 tag / 发版时间）
 
 ## 5. 提交记录
 
-（待提交后补）
+- `4b20bbd` — v3.0.7: 去掉片库自动探测（审计只在设置里）+ 直播站直接过滤（主提交，16 个文件 +659/−377）。
+- `8434a47` — v3.0.7: 修 CI 第一轮 1 个失败（`non_vod_filter_test`，直播站报告 reason 从 NON_VOD 变成 LIVE，用例同步改）。
+- （以下待合并后补：开发日志补 CI 记录的提交、合并提交）
 
 ## 6. CI 失败全记录
 
-（待 PR 后补）
+第一轮（run 47738609654，commit 4b20bbd）：Windows 构建成功；analyze + test 失败，1 个失败（1233 通过、2 跳过、1 失败）。
+
+| # | 测试 | 原因 | 修法 |
+|---|---|---|---|
+| 1 | `non_vod_filter_test.dart: 非点播站以 NON_VOD 跳过，可搜索点播站保留` | 用例断言被跳过的站 reason 都是 NON_VOD（`['live', 'music', 'pan']`）。v3.0.7 起直播站先判 `isLiveSite`，报告 reason 是 LIVE，实际只有 `['music', 'pan']` | 用例同步改成预期行为：直播站断言 LIVE，其余非点播站仍断言 NON_VOD；用例名同步改掉（commit `8434a47`） |
+
+教训：改了报告 reason 这种「预期行为」时，要顺手 grep 旧 reason 的全部用例——这次只漏了这一个（全仓只有这一处断言 NON_VOD）。
+
+第二轮（commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
 
 ## 7. 验证结果
 
@@ -121,7 +133,9 @@ v3.0.0 起 `isNonVodSite` 已经拦住了 7 个已知直播站的新导入（站
 
 ### 7.2 CI
 
-（待 PR 后补）
+- 第一轮（run 47738609654，commit 4b20bbd）：Windows 构建 success；analyze + test failure，1 个失败（详见 §6）。
+- 第二轮（commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
+- 第三轮（只改本文档）：（待补）
 
 ### 7.3 发版
 
