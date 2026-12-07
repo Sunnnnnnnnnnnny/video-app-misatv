@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/site_config.dart';
-import '../../models/source_health.dart';
 import '../../models/vod.dart';
 import '../../services/jar_spider/spider_failure.dart';
 import '../../services/quotes/movie_quotes.dart';
@@ -74,12 +73,6 @@ class _HomePageState extends State<HomePage> {
 
   /// 站点 / 分类切换后，旧请求的结果直接丢弃。
   int _loadSeq = 0;
-
-  /// 自动跳转已试过的站点（一个会话每个站点只试一次，避免循环跳转）。
-  final Set<String> _autoJumpTried = {};
-
-  /// 正在串行探测下一个有内容的站点（同一时间只跑一轮）。
-  bool _autoJumping = false;
 
   final _scrollController = ScrollController();
   final _pageInput = TextEditingController(text: '1');
@@ -283,32 +276,9 @@ class _HomePageState extends State<HomePage> {
       });
       return;
     }
-    // 片库只展示健康站（任务 15）：当前站不健康（冷却中 / 最近失败 /
-    // 不可用）时不拉首页，直接走失败自动跳转的路子（跳到下一个健康站）；
-    // 只改片库浏览，不管搜索（搜索不走 _loadHome）。报错文案写清原因，
-    // 跳转本身沿用失败自动跳转的现有模式（_maybeAutoJump）。
-    final unhealthyReason = app.libraryUnhealthyReason(site);
-    if (unhealthyReason != null) {
-      _loadSeq++;
-      _stopSlowHint();
-      setState(() {
-        _loadedSiteKey =
-            '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
-        _data = null;
-        _items.clear();
-        _hidden = 0;
-        _loading = false;
-        _loadingMore = false;
-        _slowLoading = false;
-        _error = '「${site.displayName}」$unhealthyReason，正在切换到下一个健康站点…';
-        _tid = null;
-        _pg = 1;
-        _hasMore = false;
-        _pageInput.text = '1';
-      });
-      _maybeAutoJump(site, failed: true);
-      return;
-    }
+    // v3.0.7：片库不再按健康度拦站——审计只在设置里进行，片库只管把
+    // 当前站点的首页拉出来；没内容或加载失败就显示已有的空态/错误提示，
+    // 不跳转、不探测。
     final seq = ++_loadSeq;
     final key =
         '${app.activeProfileId ?? ''}|${site.key}|${_filterSignature(app)}';
@@ -379,8 +349,7 @@ class _HomePageState extends State<HomePage> {
         _slowLoading = false;
       });
       _homeCache[key] = (data: data, hidden: hidden);
-      // 主页与分类都空：当前站点无内容，串行试下一个站点。
-      if (visible.isEmpty && classes.isEmpty) _maybeAutoJump(site);
+      // 主页与分类都空：当前站点无内容，显示空态，不跳转（v3.0.7）。
     } on TimeoutException {
       if (!mounted || seq != _loadSeq) return;
       _stopSlowHint();
@@ -389,7 +358,6 @@ class _HomePageState extends State<HomePage> {
         _slowLoading = false;
         _error = _timeoutMessage(site);
       });
-      _maybeAutoJump(site, failed: true);
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
       _stopSlowHint();
@@ -398,52 +366,6 @@ class _HomePageState extends State<HomePage> {
         _slowLoading = false;
         _error = classifySpiderFailure(e).message;
       });
-      _maybeAutoJump(site, failed: true);
-    }
-  }
-
-  /// 当前站点主页无内容（或加载失败）时，串行试下一个站点，直到找到有内容的为止。
-  ///
-  /// 只在片库首页（未选分类）触发；同一站点一个会话只试一次，避免循环；
-  /// 串行单线程、有尝试上限与总预算（见 AppState.findNextContentfulSite），
-  /// 绝不在启动时全量探测、绝不并行。全部无内容时停在当前站点显示空态。
-  void _maybeAutoJump(SourceBean site, {bool failed = false}) {
-    if (_tid != null || _autoJumping) return;
-    if (!_autoJumpTried.add(site.key)) return;
-    final app = AppScope.of(context);
-    // 本次主页加载本身就是一次探测：先记下来，后续站点不再重复请求。
-    if (failed) {
-      app.cacheHomeProbe(SourceHealth.failure(site, _error ?? '加载失败'));
-    } else {
-      final data = _data;
-      if (data != null) {
-        // v3.0.6：片库加载本身也是一次探测，同样顺带判定「过滤」标签，
-        // 与 probeSite 保持同一口径。
-        app.cacheHomeProbe(
-          SourceHealth.fromHome(
-            site,
-            data,
-            filteredContent: app.contentFilter.hasFilteredHomeContent(
-              site: site,
-              items: data.items,
-              classes: data.classes,
-            ),
-          ),
-        );
-      }
-    }
-    _autoJumping = true;
-    unawaited(_autoJump(site));
-  }
-
-  Future<void> _autoJump(SourceBean site) async {
-    final app = AppScope.of(context);
-    try {
-      final found = await app.findNextContentfulSite(afterKey: site.key);
-      if (!mounted) return;
-      if (found != null) await app.setActiveSite(found.key);
-    } finally {
-      if (mounted) _autoJumping = false;
     }
   }
 

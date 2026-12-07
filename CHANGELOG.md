@@ -1,5 +1,20 @@
 # 更新日志
 
+## [3.0.7] — 2026-12-07
+
+去掉片库的自动探测：当前站点没内容或加载失败时不再自动跳到下一个有片的站点，审计只在设置里进行。
+
+- **去掉片库自动跳转（用户 2026-12-07 10:32–10:33 决定）**：片库（`lib/ui/pages/home_page.dart`）以前当前站点没内容（首页和分类都空）或加载失败/超时，就串行试下一个站点直到找到有片的（`_maybeAutoJump` / `_autoJump` / `_autoJumpTried` / `_autoJumping` + `AppState.findNextContentfulSite`，一次会话每个站只试一次、10 个站/45 秒预算、不并行）。现在不跳了：当前站点没内容就显示已有的空态，加载失败就显示已有的错误提示和重试按钮，停在当前站点。
+- **去掉片库加载即探测**：片库加载首页本身以前也是一次探测——成功和失败两路都调 `app.cacheHomeProbe` 写探测表，v3.0.6 还顺带算「过滤」标签。这两处调用都删了；片库只管把当前站点的首页拉出来，不写任何探测结果、不打任何标签。
+- **片库健康口径与相关死代码一并删掉**：以前片库只展示健康站（v3.0.4 任务 15）：当前站不健康（冷却中 / 最近失败 / 不可用）时不拉首页，直接走失败自动跳转——这个门禁是自动跳转的入口之一，这次和跳转一起拿掉。片库不再按健康度拦站：审计标签只是设置里的标记，不决定片库给不给看内容（和「过滤」只做标记、不拦截内容一个道理）。随之删掉 `AppState.libraryUnhealthyReason` / `isSiteHealthyForLibrary` / `healthyLibrarySites`、`_homeProbeCache` / `homeProbeOf` / `cacheHomeProbe`、`nextContentfulCandidate` / `findNextContentfulSite`，以及 `home_page.dart` 里已无引用的 `source_health.dart` 导入。
+- **审计调用点核查（全仓 grep）**：删完之后，`probeSite` 只剩设置自动检测一条调用链（`_probeSitesConcurrently`）；`SourceHealth.fromHome` 只剩 `probeSite` 内部在调；审计触发点只剩设置手风琴里的两处——选源后的后台自动检测（两小时节流）和源行上的手动刷新按钮。片库、搜索、播放器里再没有任何触发站点探测/打标签的调用。
+- **明确保留**：点播时的播放地址校验（`probeMedia`，点播放前验播放地址）不是审计，是防播不了的播放安全逻辑（修的是 v3.0.2 之前 11:05 播不了的问题），原样保留；它和审计机制是分开的两条链，这次没动它。设置里的审计流程（选源自动审计 + 两小时节流 + 手动刷新）、选择器（源 → 标签 → 站点）、「过滤」标签的判定逻辑（只改在哪里触发，不改怎么判定）也都原样保留。
+- **测试**：删掉 `test/home_auto_jump_test.dart` 里的 `nextContentfulCandidate` 用例组（方法已删），文件改名 `test/source_health_from_home_test.dart`（`fromHome` 分类用例还在，`fromHome` 本身还被 `probeSite` 用）；删掉 `test/library_healthy_only_test.dart` 里的不健康站自动跳转用例，文件改名 `test/home_load_test.dart`，只留「健康的当前站正常加载」；`test/site_health_tags_test.dart` 里 needs-ext 用例改走 `probeSite`（`cacheHomeProbe` 已删），删掉片库健康口径与自动跳转候选两个用例；`test/jar_first_use_and_home_cache_test.dart`、`test/home_error_no_source_picker_test.dart`、`test/search_page_no_selector_test.dart` 里的相关注释同步改掉（行为本身不变：加载失败停在失败态、超时先出错误态再盖回内容、切回已加载站先显示旧内容）。
+- **直播站直接过滤（用户 2026-12-07 10:39 决定）**：点播订阅里混的直播蜘蛛站直接滤掉。判定规则（`ConfigParser.isLiveSite`，只认明确是直播的）：站名含「直播」，或站名含独立的 LIVE（不分大小写；「alive」「LiveTV」这种粘着的不算），或 api 是 Alllive 直播蜘蛛（csp_Alllive，含变体）。通用蜘蛛（drpy/js/csp_XPath/csp_Yj1211）只凭 api 认不出是不是直播，一律看站名；点播站名里不会出现「直播」/独立 LIVE，不会误伤。注意：v3.0.0 起 parseSite 已有通用的非点播过滤（`isNonVodSite`，站名关键词含「直播」、api 片段含 all/live），7 个已知直播站本来就被它拦在新导入之外——这次是把「直播」这一项明确成单独规则、先判它，让导入报告里以 LIVE 而不是 NON_VOD 计，并补上 LIVE 独立词的口子（`isNonVodSite` 的站名关键词是中文的，不含 LIVE）。两处落地：(a) 导入时直播站直接不进列表（`parseSite` 里先判 `isLiveSite`，报告 reason=LIVE）；(b) 已导入的旧档案启动时清掉（`removeLiveSitesFromImportedProfiles`，main.dart 里跟在 `removeLegacyLiveSubscriptions` 后面调）：rawJson 里删掉直播站条目、重算 siteCount、落盘，一次清干净，不用等用户重导；任何一步失败整条档案不动（宁可漏清、不可改坏数据）；rawJson 为空的多仓懒子仓不碰；只删站不删档案（清完变 0 站点的档案留着，下次启动由零站点规则再处理）。审计与过滤一致：被滤掉的站不进站点列表、不进搜索、不参与审计、不出现在选择器和「未检测」里（它们本来就不在解析后的站点列表里，审计/选择器/未检测都读解析后的列表）。
+- **核实**：老刘备新版 234 个站里名字含直播/LIVE 的正好就是那 7 个（虎牙┃直播、斗鱼┃直播、一直播┃LIVE、企鹅┃直播、网红┃直播、格斗┃直播、哔哩┃直播；drpy2 JS ×4、csp_Alllive、csp_XPath、csp_Yj1211），`isNonVodSite` 在这 234 个站上一共滤掉 37 个（含这 7 个）。用户手机上旧的 11 个订阅是老版本列表（老刘备显示 197 站点、136 未检测；新版是 234 个站、168 个 JAR——136 对不上 168，说明手机上的还是老列表），rawJson 里还留着直播站条目、siteCount 也是含直播站的旧数——启动清理就是为它们准备的。注意一个数字巧合：新版 234−37=197，和手机上老列表的 197 撞数了，别混淆。
+- **测试**：新增 `test/live_site_filter_test.dart`（判定规则：7 个已知直播站全命中、量子/魔都/百度采集保留、独立 LIVE 命中、alive/LiveTV 不算、Alllive api 命中、通用蜘蛛 api 不命中；导入：7 直播 + 3 点播只进 3 个点播站、报告里 7 个记 LIVE；启动清理：旧档案清掉 7 个、siteCount 从 10 重算成 3、干净档案原样不动、多仓懒子仓不碰、跑两次幂等、墓碑站点不重复扣数）。
+- **没动的**：Boss 键（用户还没定，碰都没碰）；网盘登录（用户 2026-12-06 23:03 说必须保留）；0827/小马/老刘备 三个源；allowBackup=false；不自动导入；导入只在设置里；片库浏览其他行为（海报墙、搜索框、搜索全部站开关默认关、类型 chips）全部保留；Apple 视觉风格、无 emoji 图标、热区 ≥44px。
+
 ## [3.0.6] — 2026-12-07
 
 内容过滤变成审计时打的「过滤」标签（不再是单独设置）；设置页选择器改成源 → 标签 → 站点三级，站点是叶子，点一下就是选中，行尾固定 16px 选择圆。

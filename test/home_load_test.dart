@@ -74,11 +74,10 @@ Future<AppState> _newApp(_CountingHttp http) async {
 /// 任务 15（用户 2026-12-06 15:59）：片库只展示健康源——片库选站和自动
 /// 跳转只考虑健康的站，异常和冷却中的站不进片库。
 ///
-/// 落点之一：片库当前站内容加载（HomePage._loadHome）。当前站不健康时
-/// （冷却中 / 最近失败 / 不可用）不拉首页，直接走失败自动跳转的路子
-/// （跳到下一个健康站）；只改片库浏览，不管搜索（搜索不走 _loadHome）。
-/// 自动跳转候选本身（findNextContentfulSite 只取健康站）已由
-/// test/site_health_tags_test.dart 覆盖，这里只测加载侧的守卫。
+/// v3.0.7：片库健康口径与自动跳转已删（审计只在设置里进行）。片库只管把
+/// 当前站点的首页拉出来：健康站正常加载；不健康站也不拦，照样拉首页，
+/// 没内容或加载失败就显示已有的空态/错误提示，不跳转。
+/// 这里只留「健康的当前站正常加载」这一条用例。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -121,64 +120,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('不健康的当前站不拉首页，自动跳到下一个健康站', (tester) async {
-    final http = _CountingHttp();
-    final app = await _newApp(http);
-    await app.acceptEula();
-    app.profiles = [
-      ConfigProfile(
-        id: 'p1',
-        name: '源A',
-        url: 'https://p1.example/config.json',
-        rawJson: jsonEncode({
-          'sites': [
-            {
-              'key': 'bad',
-              'name': '坏站',
-              'type': 1,
-              'api': 'https://bad.example/api',
-            },
-            {
-              'key': 'good1',
-              'name': '好站一',
-              'type': 1,
-              'api': 'https://good1.example/api',
-            },
-            {
-              'key': 'good2',
-              'name': '好站二',
-              'type': 1,
-              'api': 'https://good2.example/api',
-            },
-          ],
-        }),
-        importedAt: DateTime(2026),
-        siteCount: 3,
-      ),
-    ];
-    await app.activateProfile('p1');
-    await app.setActiveSite('bad');
-    // 坏站失败 1 次 → libraryUnhealthyReason = '最近失败'（不健康）。
-    final badSite = app.config!.sites.firstWhere((s) => s.key == 'bad');
-    app.searchService.markSiteFailed(badSite, 'fail 1');
-
-    await pumpPhoneShell(tester, app);
-
-    // 守卫：坏站的首页请求根本没发出去。
-    expect(
-      http.requestedUrls.any((u) => u.contains('bad.example')),
-      isFalse,
-      reason: '不健康的当前站不应拉首页',
-    );
-    // 自动跳到下一个健康站（好站一），并加载出它的内容。
-    expect(app.activeSite?.key, 'good1');
-    expect(find.text('影片1'), findsOneWidget);
-    // 排空挂起的定时器（自动跳转的探测预算 / 加载超时等），否则偶发
-    // "A Timer is still pending even after the widget tree was disposed"。
-    await tester.pump(const Duration(minutes: 2));
-    await tester.pump();
-  });
-
   testWidgets('健康的当前站正常加载', (tester) async {
     final http = _CountingHttp();
     final app = await _newApp(http);
@@ -208,6 +149,11 @@ void main() {
     await pumpPhoneShell(tester, app);
 
     expect(app.activeSite?.key, 'good1');
+    expect(
+      http.requestedUrls.any((u) => u.contains('good1.example')),
+      isTrue,
+      reason: '当前站应正常拉首页',
+    );
     expect(find.text('影片1'), findsOneWidget);
     // 同上：排空挂起的定时器，避免 dispose 时偶发 pending Timer 报错。
     await tester.pump(const Duration(minutes: 2));

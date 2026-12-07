@@ -2,79 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/models/site_config.dart';
 import 'package:juju/models/source_health.dart';
 import 'package:juju/models/vod.dart';
-import 'package:juju/state/app_state.dart';
 
 void main() {
-  group('AppState.nextContentfulCandidate（自动跳转候选选择）', () {
-    const keys = ['a', 'b', 'c', 'd'];
-
-    test('跳过已缓存无内容的，返回第一个未缓存的', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: {'b': false},
-          afterKey: 'a',
-        ),
-        'c',
-      );
-    });
-
-    test('已缓存有内容的直接返回，不再探测', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: {'b': false, 'c': true},
-          afterKey: 'a',
-        ),
-        'c',
-      );
-    });
-
-    test('从 afterKey 之后开始，不回头', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: {'a': true},
-          afterKey: 'b',
-        ),
-        'c',
-      );
-    });
-
-    test('afterKey 不在列表里时从头开始', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: const {},
-          afterKey: 'missing',
-        ),
-        'a',
-      );
-    });
-
-    test('全部已缓存无内容时返回 null', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: {'b': false, 'c': false, 'd': false},
-          afterKey: 'a',
-        ),
-        isNull,
-      );
-    });
-
-    test('afterKey 是最后一个时返回 null', () {
-      expect(
-        AppState.nextContentfulCandidate(
-          keys: keys,
-          cachedOk: const {},
-          afterKey: 'd',
-        ),
-        isNull,
-      );
-    });
-  });
-
   group('SourceHealth.fromHome（探测结果分类）', () {
     const site = SourceBean(
       key: 'k',
