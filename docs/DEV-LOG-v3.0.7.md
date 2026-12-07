@@ -100,13 +100,15 @@ v3.0.0 起 `isNonVodSite` 已经拦住了 7 个已知直播站的新导入（站
 - 10:39 — 用户追加：「直播站直接就过滤」。同一分支、同一版本一起发。
 - 10:50 左右 — 主提交 `4b20bbd` 推送，PR #13 开出；CI 第一轮：Windows 构建成功，analyze + test 失败（1 个失败，见 §6）。
 - 11:05 左右 — 修 CI 失败提交 `8434a47` 推送；CI 第二轮全绿。
-- （以下待合并后补：合并 / 打 tag / 发版时间）
+- 11:20 左右 — 开发日志补 CI 记录提交 `6f541b3` 推送；CI 第三轮（只改文档）全绿。
+- 11:40 CST — PR #13 合并（合并提交 `f6d14de`）；tag v3.0.7 打到合并提交上并推送；Release 自动创建（11:40:18 CST），双包已验证（见 §7.3）。
 
 ## 5. 提交记录
 
 - `4b20bbd` — v3.0.7: 去掉片库自动探测（审计只在设置里）+ 直播站直接过滤（主提交，16 个文件 +659/−377）。
 - `8434a47` — v3.0.7: 修 CI 第一轮 1 个失败（`non_vod_filter_test`，直播站报告 reason 从 NON_VOD 变成 LIVE，用例同步改）。
-- （以下待合并后补：开发日志补 CI 记录的提交、合并提交）
+- `6f541b3` — v3.0.7: 开发日志补 CI 两轮记录（第一轮 1 失败及修法，第二轮全绿）。
+- `f6d14de` — Merge pull request #13（合并提交）。
 
 ## 6. CI 失败全记录
 
@@ -118,7 +120,9 @@ v3.0.0 起 `isNonVodSite` 已经拦住了 7 个已知直播站的新导入（站
 
 教训：改了报告 reason 这种「预期行为」时，要顺手 grep 旧 reason 的全部用例——这次只漏了这一个（全仓只有这一处断言 NON_VOD）。
 
-第二轮（commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
+第二轮（run 47740669442，commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
+
+第三轮（run 47742354704，commit 6f541b3，只改本文档）：analyze + test success、Build JuJu Windows success，全绿。随后合并 PR #13。
 
 ## 7. 验证结果
 
@@ -134,12 +138,16 @@ v3.0.0 起 `isNonVodSite` 已经拦住了 7 个已知直播站的新导入（站
 ### 7.2 CI
 
 - 第一轮（run 47738609654，commit 4b20bbd）：Windows 构建 success；analyze + test failure，1 个失败（详见 §6）。
-- 第二轮（commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
-- 第三轮（只改本文档）：（待补）
+- 第二轮（run 47740669442，commit 8434a47）：analyze + test success、Build JuJu Windows success，全绿。
+- 第三轮（run 47742354704，commit 6f541b3，只改本文档）：analyze + test success、Build JuJu Windows success，全绿。随后合并 PR #13。
 
 ### 7.3 发版
 
-（待打 tag 后补：Release 链接、安卓直链 + 字节数、Windows 直链 + 字节数）
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.0.7（2026-12-07 11:40:18 CST 自动创建）。
+- 安卓：JuJu-android-v3.0.7-arm64.apk，84,853,837 字节（约 80.9 MB）。直链 https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.7/JuJu-android-v3.0.7-arm64.apk —— HTTP 200，下载大小 84,853,837，与 Release 资产一致。
+- Windows：JuJu-windows-v3.0.7-x64.zip，212,267,960 字节（约 202.5 MB）。直链 https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.7/JuJu-windows-v3.0.7-x64.zip —— HTTP 200，下载大小 212,267,960，与 Release 资产一致。
+- tag v3.0.7 指向合并提交 `f6d14de`，已核对（`git rev-parse v3.0.7^{commit}` = f6d14de224eaffcff46aec0cb85a27d29534fd70）。这次没有打错 tag（v3.0.6 的教训：先 pull 到 main 再打 tag）。
+- 发版构建：Create Release on tag（run 47743964397）success；JuJu build（run 47743981344）success；Build Android APK（run 47743982038）success。
 
 ## 8. 测试清单
 
