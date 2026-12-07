@@ -81,18 +81,21 @@ JAR 站不参与检测、没有任何标签；没有这一组，它们在新选�
 | 08:29 | 用户细化：选中不许挪动标签（站点行右边固定留圆）；标签改名「含过滤内容」→「过滤」。 |
 | 08:33 | 用户批准：「圆小一点，然后就可以开始做了」。圆 22px → 16px。v3.0.6 实现开始。 |
 | 08:34–08:45 | 实现前核查：main 在 3e8ffab（v3.0.5），`setContentFilter` 零调用，自动检测机制与选择器接线确认。 |
-| 09:00–09:20 | 模型层 + 审计打标签 + 死入口删除；新选择器写到 `/tmp/selector_new.dart`；拼进 `source_widgets.dart`；接线改完。 |
-| 09:20–09:25 | `dart format` + `flutter analyze` 全绿（修掉 2 个删除残留的警告）。本地 `flutter test` 跑不起来（见 §7）。 |
-| 09:25–09:29 | 测试写完（新文件 + 4 个旧文件同步）；CHANGELOG + 本日志；提交 e6e66d9、推分支、开 PR #12。 |
-| 09:29–10:0x | CI 第一轮（run 47725936246）：Windows 构建成功；analyze + test 失败，4 个失败（见 §6）。修掉：`kAppVersion` 漏升 3.0.5 → 3.0.6；选择器两个测试写法问题。提交 e58dc6e 推上去。 |
-| 10:0x | CI 第二轮全绿（analyze + test success、Windows 构建 success）。合并 PR #12，打 tag v3.0.6，发版。 |
-
-（时间待发版后补全。）
+| 08:34–08:58 | 模型层 + 审计打标签 + 死入口删除；新选择器拼进 `source_widgets.dart`；接线改完；`dart format` + `flutter analyze` 全绿（修掉 2 个删除残留的警告）；测试写完（新文件 + 4 个旧文件同步）；CHANGELOG + 本日志。本地 `flutter test` 跑不起来（见 §7）。 |
+| 08:58 | 提交 e6e66d9、推分支、开 PR #12。 |
+| 08:58–09:17 | CI 第一轮（run 47725936246）：Windows 构建成功；analyze + test 失败，4 个失败（见 §6）。修掉：`kAppVersion` 漏升 3.0.5 → 3.0.6；选择器两个测试写法问题。提交 e58dc6e 推上去。 |
+| 09:25–09:37 | CI 第二轮全绿（analyze + test success、Windows 构建 success）。 |
+| 09:44–09:54 | 开发日志补 CI 记录（提交 48e8b03，只改文档），第三轮 CI 全绿。 |
+| 10:02 | 合并 PR #12（c1e7b12）。 |
+| 10:02–10:03 | 打 tag v3.0.6 时出过一次岔子：本地 main 还停在 3e8ffab 没 pull，tag 打到了 v3.0.5 的提交上；发现后立即删了远端 tag（Release 还没建出来），pull 到 c1e7b12 后重新打 tag 推送。教训：打 tag 前先确认本地 main 已是最新。 |
+| 10:03 | Release v3.0.6 自动创建（release-tag.yml）；随后 Windows + Android 构建跑完并挂上两个包，10:19 直链验证通过（见 §7.3）。 |
 
 ## 5. 提交记录
 
 - `e6e66d9` — v3.0.6: 内容过滤变「过滤」标签 + 选择器改成源→标签→站点三级（主提交，14 个文件 +697/−1757）。
 - `e58dc6e` — v3.0.6: 修 CI 第一轮 4 个失败（`kAppVersion` 漏升；选择器测试两处写法问题）。
+- `48e8b03` — v3.0.6: 开发日志补 CI 两轮记录（第一轮 4 失败及修法，第二轮全绿）。
+- `c1e7b12` — Merge pull request #12（合并提交）。
 
 ## 6. CI 失败全记录
 
@@ -123,11 +126,16 @@ JAR 站不参与检测、没有任何标签；没有这一组，它们在新选�
 
 ### 7.2 CI
 
-（发版后补。）
+- 第一轮（run 47725936246，commit e6e66d9）：Windows 构建 success；analyze + test failure，4 个失败（详见 §6）。
+- 第二轮（commit e58dc6e）：analyze + test success、Build JuJu Windows success，全绿。
+- 第三轮（commit 48e8b03，只改文档）：analyze + test success、Build JuJu Windows success，全绿。随后合并 PR #12。
 
 ### 7.3 发版
 
-（发版后补：Release 链接、安卓直链 + 字节数、Windows 直链 + 字节数。）
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.0.6（2026-12-07 10:03 CST 自动创建）。
+- 安卓：JuJu-android-v3.0.6-arm64.apk，84,853,593 字节（约 80.9 MB）。直链 https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.6/JuJu-android-v3.0.6-arm64.apk —— HTTP 200，Content-Length 84,853,593，与 Release 资产一致。
+- Windows：JuJu-windows-v3.0.6-x64.zip，212,267,679 字节（约 202.5 MB）。直链 https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.6/JuJu-windows-v3.0.6-x64.zip —— HTTP 200，Content-Length 212,267,679，与 Release 资产一致。
+- 打 tag 时的岔子：第一次 tag 打到了旧的本地 main（3e8ffab，v3.0.5 的提交）上；发现后立即删了远端 tag（Release 还没建出来），pull 到合并提交 c1e7b12 后重新打 tag 推送。最终 tag v3.0.6 指向 c1e7b12，已核对。
 
 ## 8. 测试清单
 
