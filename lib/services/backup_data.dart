@@ -91,6 +91,9 @@ class BackupData {
             ? rawJson['sites'] as List
             : const [];
         final name = (map['name'] ?? '').toString().trim();
+        final importedAt =
+            DateTime.tryParse((map['importedAt'] ?? '').toString()) ??
+            DateTime.now();
         profiles.add(
           ConfigProfile(
             id: (map['id'] ?? '').toString().trim().isEmpty
@@ -99,10 +102,11 @@ class BackupData {
             name: name.isEmpty ? 'Win-Box 配置 ${profiles.length + 1}' : name,
             url: (map['apiUrl'] ?? sourceUrl).toString(),
             rawJson: jsonEncode(rawJson),
-            importedAt:
-                DateTime.tryParse((map['importedAt'] ?? '').toString()) ??
-                DateTime.now(),
+            importedAt: importedAt,
             siteCount: sites.length,
+            // 名字来自用户自己的旧配置：记一个很旧的时间戳，让它能参与跨端
+            // 同步，但不会压掉对端更新的名字。
+            nameUpdatedAt: importedAt.millisecondsSinceEpoch,
           ).toJson(),
         );
       }

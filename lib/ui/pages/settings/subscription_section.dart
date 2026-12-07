@@ -192,8 +192,8 @@ Widget _sourceManagementButtons(
         ),
       _RowIconButton(
         icon: Icons.edit_outlined,
-        tooltip: '重命名',
-        onPressed: () => _renameProfile(context, app, profile),
+        tooltip: '编辑',
+        onPressed: () => _editProfile(context, app, profile),
       ),
       _RowIconButton(
         icon: Icons.delete_outline_rounded,
@@ -228,17 +228,63 @@ Widget _groupManagementButtons(
   );
 }
 
-Future<void> _renameProfile(
+/// 编辑订阅档案：名称 + 订阅地址（上游 71b7726，_RenameDialog 改为编辑弹窗）。
+///
+/// 地址有变化且档案正在使用时，先确认再按新地址刷新；刷新失败时名称已保存，
+/// 地址与内容保持原样。
+Future<void> _editProfile(
   BuildContext context,
   AppState app,
   ConfigProfile profile,
 ) async {
-  final name = await showDialog<String>(
+  final result = await showDialog<_ProfileEditResult>(
     context: context,
-    builder: (_) => _RenameDialog(initial: profile.name),
+    builder: (_) => _ProfileEditDialog(profile: profile),
   );
-  if (name == null) return;
-  await app.renameProfile(profile.id, name);
+  if (result == null) return;
+  if (!context.mounted) return;
+  final urlChanged = result.url.trim() != profile.url.trim();
+  final active = app.activeProfileId == profile.id;
+  if (urlChanged && active) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('按新地址刷新当前订阅？'),
+        content: Text(
+          '「${profile.name}」正在使用中。保存后会立即按新地址重新拉取内容；'
+          '失败时保留原地址与原内容。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('继续'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+  }
+  try {
+    final outcome = await app.updateProfile(
+      profile.id,
+      name: result.name,
+      url: result.url,
+      activate: active,
+    );
+    if (!context.mounted) return;
+    _settingsSnack(
+      context,
+      outcome == null
+          ? '已保存「${result.name}」'
+          : '已按新地址刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
+    );
+  } catch (e) {
+    if (context.mounted) _settingsSnack(context, '保存失败：$e');
+  }
 }
 
 Future<void> _refreshProfile(

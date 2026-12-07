@@ -591,35 +591,112 @@ class _RowIconButton extends StatelessWidget {
   }
 }
 
-/// 重命名订阅档案。控制器由 State 持有，避免弹窗退场动画还在读它时被提前 dispose。
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.initial});
-  final String initial;
+/// 编辑订阅档案的返回值。
+class _ProfileEditResult {
+  const _ProfileEditResult({required this.name, required this.url});
 
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
+  final String name;
+  final String url;
 }
 
-class _RenameDialogState extends State<_RenameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initial,
+/// 编辑订阅档案：名称 + 订阅地址。
+///
+/// 控制器由 State 持有，避免弹窗退场动画还在读它时被提前 dispose。
+class _ProfileEditDialog extends StatefulWidget {
+  const _ProfileEditDialog({required this.profile});
+
+  final ConfigProfile profile;
+
+  @override
+  State<_ProfileEditDialog> createState() => _ProfileEditDialogState();
+}
+
+class _ProfileEditDialogState extends State<_ProfileEditDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.profile.name,
   );
+  late final TextEditingController _url = TextEditingController(
+    text: widget.profile.url,
+  );
+  String? _error;
+
+  /// 只有「已有链接」且不是多仓子仓的档案才能改地址。
+  bool get _canEditUrl =>
+      widget.profile.url.trim().isNotEmpty && !widget.profile.isDepotChild;
+
+  String get _urlHint {
+    if (widget.profile.url.trim().isEmpty) {
+      return '本地导入的配置没有订阅地址，只能修改名称';
+    }
+    if (widget.profile.isDepotChild) {
+      return '多仓子仓的地址由仓库列表决定，不能单独修改';
+    }
+    return '保存后会立即按新地址刷新订阅；失败时保留原地址与原内容';
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _name.dispose();
+    _url.dispose();
     super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final url = _canEditUrl ? _url.text.trim() : widget.profile.url.trim();
+    if (_canEditUrl) {
+      if (url.isEmpty) {
+        setState(() => _error = '订阅地址不能为空');
+        return;
+      }
+      if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(url)) {
+        setState(() => _error = '订阅地址必须以 http:// 或 https:// 开头');
+        return;
+      }
+    }
+    Navigator.of(context).pop(
+      _ProfileEditResult(
+        name: name.isEmpty ? widget.profile.name : name,
+        url: url,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('重命名订阅配置'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: '名称'),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
+      title: const Text('编辑订阅配置'),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: '名称'),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _url,
+              enabled: _canEditUrl,
+              decoration: InputDecoration(
+                labelText: '订阅地址',
+                errorText: _error,
+                helperText: _urlHint,
+                helperMaxLines: 2,
+              ),
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              enableSuggestions: false,
+              minLines: 1,
+              maxLines: 3,
+              onSubmitted: (_) => _save(),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -627,7 +704,7 @@ class _RenameDialogState extends State<_RenameDialog> {
           child: const Text('取消'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
+          onPressed: _save,
           child: const Text('保存'),
         ),
       ],
