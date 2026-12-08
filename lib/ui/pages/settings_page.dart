@@ -675,6 +675,21 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                               ),
                               SwitchListTile.adaptive(
+                                value:
+                                    app.playerSettings.chromeOnMouseMove,
+                                onChanged: (v) => app.setPlayerSettings(
+                                  app.playerSettings.copyWith(
+                                    chromeOnMouseMove: v,
+                                  ),
+                                ),
+                                title: const Text('鼠标移动唤出控制栏'),
+                                subtitle: const Text(
+                                  '移动鼠标就显示顶栏 / 底栏，静止几秒后自动收起；'
+                                  '关闭后需要单击画面才唤出',
+                                ),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              SwitchListTile.adaptive(
                                 value: app.playerSettings.m3u8Purify,
                                 onChanged: (v) => app.setPlayerSettings(
                                   app.playerSettings.copyWith(m3u8Purify: v),
@@ -1389,7 +1404,7 @@ const _allSettingsPages = <(IconData, String)>[
   (Icons.shield_outlined, '安全与关于'),
 ];
 
-/// TV 版只留两个分页。
+/// 分页条要显示的 (真实下标, 图标, 标题)。
 ///
 /// 砍掉的两页在电视上没有意义：
 ///   · 「安全与关于」= 老板键 —— TV 没人用老板键；
