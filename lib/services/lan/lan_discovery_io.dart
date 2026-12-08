@@ -379,9 +379,7 @@ class LanDiscovery {
 /// 发来的 `flow-probe` 经常收不到，表现就是「Windows 找不到安卓」。
 /// 其他平台是空实现；原生侧见 `MainActivity.kt` 的 WIFI_CHANNEL。
 class _WifiMulticastLock {
-  static const MethodChannel _channel = MethodChannel(
-    'com.juju.player/wifi',
-  );
+  static const MethodChannel _channel = MethodChannel('com.juju.player/wifi');
   static bool _held = false;
 
   static Future<void> acquire() async {

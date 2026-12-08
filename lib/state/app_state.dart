@@ -612,8 +612,6 @@ class AppState extends ChangeNotifier {
         out.add(site);
       }
     }
-      }
-    }
 
     // 当前订阅：用已解析的配置（已去掉用户删除的站点）。
     final current = config;
@@ -1311,7 +1309,9 @@ class AppState extends ChangeNotifier {
     return trimmed.substring(0, cut) + trimmed.substring(cut + 4);
   }
 
-  Future<({String text, String url, String baseUrl, String name, bool nameIsCustom})>
+  Future<
+    ({String text, String url, String baseUrl, String name, bool nameIsCustom})
+  >
   _loadImportUrl(String url, {String? name}) async {
     final trimmed = url.trim();
     if (trimmed.isEmpty) throw AppException('请输入订阅地址');
@@ -1322,7 +1322,9 @@ class AppState extends ChangeNotifier {
     // 内置模块，也不支持入口的 top-level await，必然加载失败。
     final md5Spider = _catJsMd5Target(trimmed);
     if (md5Spider != null) {
-      final label = custom ? name!.trim() : _nameFromUrl(trimmed, profiles.length + 1);
+      final label = custom
+          ? name!.trim()
+          : _nameFromUrl(trimmed, profiles.length + 1);
       AppLog.i('import', '识别为猫源 Node 服务，地址=${redactUrl(trimmed)}');
       final text = await NodeCatVodService.shared.loadConfig(trimmed);
       return (
@@ -1850,7 +1852,9 @@ class AppState extends ChangeNotifier {
   Future<ImportOutcome> restoreProfileSnapshot(ConfigSnapshot snapshot) async {
     final profile = _profileById(snapshot.profileId);
     if (profile == null) throw AppException('原订阅已不存在，无法回滚');
-    final url = snapshot.url.trim().isNotEmpty ? snapshot.url.trim() : profile.url;
+    final url = snapshot.url.trim().isNotEmpty
+        ? snapshot.url.trim()
+        : profile.url;
     final baseUrl = snapshot.baseUrl.trim().isNotEmpty
         ? snapshot.baseUrl.trim()
         : profile.resolveBaseUrl;
@@ -2406,13 +2410,11 @@ class AppState extends ChangeNotifier {
     if (next.isEmpty) return;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     var changed = false;
-    profiles = profiles
-        .map((p) {
-          if (p.id != id || p.name == next) return p;
-          changed = true;
-          return p.copyWith(name: next, nameUpdatedAt: nowMs);
-        })
-        .toList();
+    profiles = profiles.map((p) {
+      if (p.id != id || p.name == next) return p;
+      changed = true;
+      return p.copyWith(name: next, nameUpdatedAt: nowMs);
+    }).toList();
     if (!changed) return;
     await _persistProfiles();
     notifyListeners();

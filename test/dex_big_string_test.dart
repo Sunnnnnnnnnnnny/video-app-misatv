@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/jar_spider/dex_big_string.dart';
+import 'package:juju/services/jar_spider/dex_big_string.dart';
 
 /// 构造一个最小的 DEX：只有 string_ids + string_data，不含 class_defs。
 ///

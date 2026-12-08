@@ -1043,9 +1043,6 @@ class _Header extends StatefulWidget {
   /// 窄屏（< 720）：搜索框收成站点行右侧的图标，点击展开成整行。
   final bool isNarrow;
 
-  /// 窄屏（< 720）：搜索框收成站点行右侧的图标，点击展开成整行。
-  final bool isNarrow;
-
   @override
   State<_Header> createState() => _HeaderState();
 }

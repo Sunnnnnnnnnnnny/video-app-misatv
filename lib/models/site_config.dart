@@ -468,42 +468,6 @@ class ConfigProfile {
   /// 「加载失败，点按重试」，点按即切换激活重试；成功加载后清掉。
   final String loadError;
 
-  ConfigProfile copyWith({
-    String? id,
-    String? name,
-    String? url,
-    String? baseUrl,
-    String? rawJson,
-    DateTime? importedAt,
-    ImportReport? report,
-    int? siteCount,
-    DateTime? lastRefreshAt,
-    List<String>? deletedSiteKeys,
-    List<String>? addedSiteKeys,
-    String? depotId,
-    String? depotName,
-    int? depotOrder,
-    String? loadError,
-  }) {
-    return ConfigProfile(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      url: url ?? this.url,
-      baseUrl: baseUrl ?? this.baseUrl,
-      rawJson: rawJson ?? this.rawJson,
-      importedAt: importedAt ?? this.importedAt,
-      report: report ?? this.report,
-      siteCount: siteCount ?? this.siteCount,
-      lastRefreshAt: lastRefreshAt ?? this.lastRefreshAt,
-      deletedSiteKeys: deletedSiteKeys ?? this.deletedSiteKeys,
-      addedSiteKeys: addedSiteKeys ?? this.addedSiteKeys,
-      depotId: depotId ?? this.depotId,
-      depotName: depotName ?? this.depotName,
-      depotOrder: depotOrder ?? this.depotOrder,
-      loadError: loadError ?? this.loadError,
-    );
-  }
-
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,

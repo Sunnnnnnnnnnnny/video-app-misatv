@@ -4,20 +4,19 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/app.dart';
-import 'package:kniephos/core/net/app_http.dart';
-import 'package:kniephos/models/site_config.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/cms_source.dart';
-import 'package:kniephos/services/jar_spider_service.dart';
-import 'package:kniephos/services/js_spider_service.dart';
-import 'package:kniephos/services/live_service.dart';
-import 'package:kniephos/services/local_store.dart';
-import 'package:kniephos/services/py_spider_service.dart';
-import 'package:kniephos/services/search_service.dart';
-import 'package:kniephos/services/source_service.dart';
-import 'package:kniephos/state/app_state.dart';
-import 'package:kniephos/ui/pages/search_page.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/site_config.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 记录每次搜索实际下发的站点范围，不真的打源站。
@@ -60,7 +59,6 @@ Future<({AppState app, _RecordingSearchService search})> _newApp() async {
     http: http,
     sourceService: source,
     searchService: search,
-    liveService: LiveService(http, source),
     driveTokens: tokens,
   );
   app.profiles = [
@@ -109,7 +107,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    supportDir = await Directory.systemTemp.createTemp('kniephos-scope-test-');
+    supportDir = await Directory.systemTemp.createTemp('juju-scope-test-');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (_) async => supportDir.path);
   });

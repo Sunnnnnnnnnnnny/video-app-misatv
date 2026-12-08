@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/party/syncplay_client.dart';
-import 'package:kniephos/services/party/watch_party.dart';
+import 'package:juju/services/party/syncplay_client.dart';
+import 'package:juju/services/party/watch_party.dart';
 
 /// 假传输层：记录客户端发出的包，并允许手动注入服务器事件。
 ///
