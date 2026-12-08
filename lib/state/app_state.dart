@@ -44,7 +44,6 @@ import '../services/lan/lan_discovery.dart';
 import '../services/lan/lan_server.dart';
 import '../services/media/local_media_service.dart';
 import '../services/media/media_server_service.dart';
-import '../services/party/watch_party.dart';
 import '../services/py_spider/py_runtime.dart';
 import '../services/kazumi/kazumi_rule.dart';
 import '../services/player/external_playlist.dart';
@@ -183,7 +182,7 @@ class AppState extends ChangeNotifier {
   /// 播放器「下载视频」的任务管理：记录持久化，支持暂停 / 继续 / 删除。
   late final VideoDownloadManager videoDownloads = VideoDownloadManager(store);
 
-  /// 局域网同步服务：给其他设备提供同步包与「一起看」房间。
+  /// 局域网同步服务：给其他设备提供同步包。
   late final LanServer lanServer = LanServer(
     deviceName: () => syncDeviceName,
     token: () => syncSettings.lanToken,
@@ -239,18 +238,13 @@ class AppState extends ChangeNotifier {
   /// 打断体验很差。播放器页在 initState / dispose 里设置与清除。
   bool isPlayingSomething = false;
 
-  /// 「一起看」房间状态（房主 / 观众）。
-  late final WatchPartyService watchParty = WatchPartyService(
-    deviceName: () => syncDeviceName,
-  );
-
   /// 本机显示名：用户没填时用系统主机名。
   String get syncDeviceName {
     final custom = syncSettings.deviceName.trim();
     return custom.isEmpty ? defaultSyncDeviceName() : custom;
   }
 
-  /// 修改局域网里展示的设备名（同步 / 一起看 / 设备流转共用）。
+  /// 修改局域网里展示的设备名（同步 / 设备流转共用）。
   ///
   /// 设备发现与服务端都持有 `() => syncDeviceName` 回调，改名后下一轮公告
   /// 立即生效，不需要重启。
@@ -4043,7 +4037,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> stopLanSyncServer() async {
-    if (watchParty.hosting) watchParty.leave();
     await lanServer.stop();
     _lanServerRunning = false;
     // HTTP 端点已经关了，UDP 侧必须一起停：否则本机仍会应答别人的 probe

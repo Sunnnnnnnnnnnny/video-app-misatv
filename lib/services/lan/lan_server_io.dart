@@ -7,12 +7,11 @@ import '../../core/logging/app_log.dart';
 import '../sync/sync_bundle.dart';
 import 'flow_payload.dart';
 
-/// 局域网同步服务：给同一网络的其他设备提供「同步包」与「一起看」房间。
+/// 局域网同步服务：给同一网络的其他设备提供「同步包」。
 ///
 /// 安全边界：
 ///   · 只监听 IPv4（`0.0.0.0`），不做公网映射；
 ///   · `/sync` 必须带配对码（[token]），否则 403；
-///   · `/party` 必须带房间码，房间码只在房主界面上显示；
 ///   · 不做 CORS，网页无法跨站读取响应（配合 `/sync` 的配对码形成双重门槛）。
 class LanServer {
   LanServer({
@@ -38,8 +37,6 @@ class LanServer {
 
   /// 平台标识（`windows` / `android` / `macos` …），供对端列表展示。
   final String Function() devicePlatform;
-
-  /// 「一起看」房间（同一进程的房主直接读写这个对象）。
 
   HttpServer? _server;
   int _port = 0;
@@ -143,8 +140,6 @@ class LanServer {
           'schemaVersion': SyncBundle.schemaVersion,
           // 设备流转：对端据此判断是否可推送。
           'flow': true,
-          // 一起看已改走 Syncplay（公网服务器），本机不再提供 /party。
-          'party': false,
           'platform': devicePlatform(),
         });
       }
@@ -204,8 +199,6 @@ class LanServer {
           'bundle': snapshot().toJson(),
         });
       }
-      // 一起看已改走 Syncplay 公共服务器，本机不再提供 /party：
-      // 局域网房间模型（PartyRoom）随之删除，少一个暴露面。
       return await _json(res, 404, {'error': 'not found'});
     } catch (e) {
       AppLog.w('lan', '处理 ${request.method} $path 失败', e);
@@ -267,7 +260,7 @@ class LanServer {
 /// 局域网客户端（观众 / 对端设备）。直连，不走系统代理。
 /// 归一对方设备地址：允许只填 `192.168.1.5:9979` 或带尾部斜杠。
 ///
-/// 局域网同步与流转共用；一起看改走 Syncplay 后仍然需要它。
+/// 局域网同步与流转共用。
 String normalizeLanBase(String raw) {
   var text = raw.trim();
   if (text.isEmpty) return '';

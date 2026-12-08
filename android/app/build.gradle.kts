@@ -109,7 +109,7 @@ android {
         }
     }
 
-    // 单一构建变体：全功能版（沉浸 + 常规 UI + 一起看 + 外部播放器）。
+    // 单一构建变体：全功能版（沉浸 + 常规 UI + 外部播放器）。
     // TV 精简版已随直播功能移除（v2.0.0 重构）。
     flavorDimensions += "edition"
     productFlavors {

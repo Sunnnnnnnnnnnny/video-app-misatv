@@ -362,10 +362,6 @@ Future<void> _bootstrap(
       await step('close-player-windows', closeAllStandalonePlayerWindows);
       await step('spiders', sourceService.shutdown);
       try {
-        state.watchParty.leave();
-        state.watchParty.dispose();
-      } catch (_) {}
-      try {
         await state.lanServer.stop();
       } catch (_) {}
       try {

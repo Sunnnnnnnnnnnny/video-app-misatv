@@ -32,7 +32,6 @@ import '../widgets/player_key_help.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/volume_hud.dart';
 import '../widgets/volume_sheet.dart';
-import '../widgets/watch_party_panel.dart';
 import '../../services/drive/drive_line_hint.dart';
 import '../../services/download/video_download_service.dart';
 import '../../services/torrent/magnet.dart';
@@ -44,7 +43,6 @@ import '../../services/player/network_speed_smoother.dart';
 import '../../services/player/external_players.dart';
 import '../../services/player/skip_segments.dart';
 import '../../services/player/sleep_timer.dart';
-import '../../services/party/party_media.dart';
 import '../../services/relay/local_relay.dart';
 import '../../services/relay/play_seek_probe.dart';
 import '../../services/relay/play_speed_meter.dart';
@@ -69,7 +67,6 @@ part 'player/cast_part.dart';
 part 'player/danmaku_part.dart';
 part 'player/download_part.dart';
 part 'player/flow_part.dart';
-part 'player/party_part.dart';
 part 'player/playback_part.dart';
 
 /// 该播放地址是否是 DASH(MPD) 清单。
@@ -381,26 +378,6 @@ class _PlayerPageState extends State<PlayerPage>
     },
   );
 
-  /// 一起看：是否已绑定房间状态监听，以及上次广播时间（节流）。
-  bool _partyBound = false;
-  int _lastPartyPushAt = 0;
-  bool _partyMismatchNotified = false;
-
-  /// 一起看：本集是网盘源时记下 provider，用于提示「地址有时效」。
-  String _partyMediaBlocked = '';
-
-  /// 一起看：地址过长而无法自动分享时只提示一次。
-  bool _partyMediaTooLongNotified = false;
-
-  /// 一起看：网盘地址分享的时效提醒只弹一次。
-  bool _partyMediaDriveNotified = false;
-
-  /// 一起看：已消费的共享地址序号，避免重复起播。
-  int _partyMediaAppliedSeq = 0;
-
-  /// 一起看：已消费的远端状态序号，避免同一条暂停 / 拖动被重复应用。
-  int _partyActionAppliedSeq = 0;
-
   /// 播放器「详情」悬浮层开关与每秒刷新时钟 / 网速的计时器。
   bool _detailsVisible = false;
   Timer? _detailsTimer;
@@ -564,25 +541,11 @@ class _PlayerPageState extends State<PlayerPage>
     }
     _opened = true;
     _app = AppScope.of(context);
-    // 观众从「一起看」面板自动打开房主地址时，首播已经是共享媒体：
-    // 标记为已消费，避免 _onPartyUpdate 再弹一次取链。
-    final shared = _app.watchParty.sharedMedia;
-    if (!_app.watchParty.hosting &&
-        shared != null &&
-        widget.session.initialPlay?.url == shared.url) {
-      _partyMediaAppliedSeq = _app.watchParty.sharedMediaSeq;
-    }
     // 安卓端：用户开启 FFmpeg 内核时让 fvp 接管 video_player（桌面端已在启动处注册）。
     _ensureFvp();
     // 设置里的全局无痕模式：本次播放默认就不写历史 / 进度。
     // 播放器里的「无痕播放」开关仍可对本次播放单独关掉，不改全局设置。
     _ephemeral = _ephemeral || _app.playerSettings.incognito;
-    if (!_partyBound) {
-      _partyBound = true;
-      // 进播放器之前发生过的房间动作不再回放，只消费绑定之后的新状态。
-      _partyActionAppliedSeq = _app.watchParty.remoteStateSeq;
-      _app.watchParty.addListener(_onPartyUpdate);
-    }
     _lastAppliedBufferMin = _app.playerSettings.bufferMinSec;
     _lastAppliedBufferMax = _app.playerSettings.bufferMaxSec;
     // 不自动横屏：进播放器保持手机当前方向，不锁方向也不强制沉浸；
@@ -694,17 +657,6 @@ class _PlayerPageState extends State<PlayerPage>
       );
     }
     _syncSleepInhibitor();
-    // 一起看：把本地进度上报给 Syncplay 房间。
-    //
-    // 房间里每个人都有同样义务上报（不再区分房主 / 观众），否则别人的
-    // 前向延迟补偿拿不到你的时间戳。1.5 秒一次足够，Syncplay 本身也有节流。
-    if (!_live && _app.watchParty.active) {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      if (now - _lastPartyPushAt >= 1500) {
-        _lastPartyPushAt = now;
-        unawaited(_publishPartyState());
-      }
-    }
     if (!_live && value.isCompleted && !_completedHandled) {
       _completedHandled = true;
       _onCompleted();
@@ -2062,13 +2014,6 @@ class _PlayerPageState extends State<PlayerPage>
     if (controller == null) return;
     if (controller.value.isPlaying) {
       controller.pause();
-      // 一起看：观众的暂停会同步给房主；继续播放不上报，由房主决定何时恢复。
-      unawaited(
-        _publishPartyAction(
-          positionSeconds: controller.value.position.inMilliseconds / 1000.0,
-          paused: true,
-        ),
-      );
     } else {
       controller.play();
     }
@@ -2111,14 +2056,6 @@ class _PlayerPageState extends State<PlayerPage>
     if (safe < Duration.zero) safe = Duration.zero;
     if (total > Duration.zero && safe > total) safe = total;
     controller.seekTo(safe);
-    // 一起看：观众拖动进度会同步给房主；播放 / 暂停状态按本地当下状态带上
-    // （房主只跟随暂停，不会因为这条消息被拉起来播放）。
-    unawaited(
-      _publishPartyAction(
-        positionSeconds: safe.inMilliseconds / 1000.0,
-        paused: !(_playing || controller.value.isPlaying),
-      ),
-    );
   }
 
   /// 手机全屏横向滑动：按屏幕宽度映射成进度，松手才真正 seek。
@@ -2549,16 +2486,6 @@ class _PlayerPageState extends State<PlayerPage>
       );
     }
     BossKeyService.instance.unbindPlayer(this);
-    // 一起看：只解绑监听，**不散场**。
-    //
-    // 房间的生命周期归「功能 → 一起看」管：房主关掉播放器只是暂时没在播，
-    // 房间应当保留（换一集 / 重开播放器都能继续），观众也还在等房主。
-    // 以前这里直接 leave()，等于「关播放器即散场」，所以建房 / 加入
-    // 只能发生在播放器里。
-    if (_partyBound) {
-      _app.watchParty.removeListener(_onPartyUpdate);
-      _partyBound = false;
-    }
     if (_opened) _saveProgress();
     // 网盘取流地址指向常驻 JVM 自己的内存服务，离开播放器就回收该进程。
     // 但地址已交给外部播放器时不能回收：Yaozhi MPV / PotPlayer 还在读 /chunk。
@@ -3518,8 +3445,6 @@ class _PlayerPageState extends State<PlayerPage>
                             color: Colors.white,
                           ),
                   ),
-                // 一起看入口已移到「功能」页：建房 / 加入房间与播放无关，
-                // 放在播放器里等于「必须先开播才能组队」。播放器只负责跟随。
                 if (_isDesktop)
                   IconButton(
                     tooltip: _mini ? '回归正常窗口' : '小窗播放（始终置顶）',
@@ -3916,15 +3841,6 @@ class _PlayerPageState extends State<PlayerPage>
                                     icon: Icons.graphic_eq_rounded,
                                     label: '音轨',
                                     onTap: _showAudioTracks,
-                                    compact: compact,
-                                    largeTargets: tablet,
-                                  ),
-                                if (_app.watchParty.active)
-                                  _barAction(
-                                    icon: Icons.groups_rounded,
-                                    label: '一起看',
-                                    active: true,
-                                    onTap: _showPartyPanel,
                                     compact: compact,
                                     largeTargets: tablet,
                                   ),

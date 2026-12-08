@@ -401,13 +401,6 @@ class _SyncPageState extends State<SyncPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            '提示：「一起看」复用这里的局域网服务，房间码在播放器里创建后显示。',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-            ),
-          ),
         ],
       ),
     );
