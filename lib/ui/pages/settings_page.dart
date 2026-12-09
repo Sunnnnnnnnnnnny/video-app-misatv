@@ -424,6 +424,20 @@ class SettingsPageState extends State<SettingsPage> {
                                     );
                                   },
                                 ),
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('允许拖动小窗'),
+                                subtitle: const Text(
+                                  '小窗模式下按住画面即可拖动窗口；关闭时只有顶栏能拖',
+                                ),
+                                value:
+                                    app.playerSettings.miniWindowDragAnywhere,
+                                onChanged: (value) => app.setPlayerSettings(
+                                  app.playerSettings.copyWith(
+                                    miniWindowDragAnywhere: value,
+                                  ),
+                                ),
+                              ),
                               _ActionRow(
                                 icon: Icons.image_outlined,
                                 title: 'TMDB 封面',
