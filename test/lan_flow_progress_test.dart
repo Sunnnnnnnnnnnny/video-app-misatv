@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/lan/flow_payload.dart';
-import 'package:kniephos/services/lan/lan_server.dart';
-import 'package:kniephos/services/sync/sync_bundle.dart';
+import 'package:juju/services/lan/flow_payload.dart';
+import 'package:juju/services/lan/lan_server.dart';
+import 'package:juju/services/sync/sync_bundle.dart';
 
 /// 流转端点：推送方既收 `/flow`，也收接收方回传的 `/flow-progress`。
 void main() {

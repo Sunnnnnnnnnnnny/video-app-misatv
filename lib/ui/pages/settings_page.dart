@@ -675,8 +675,7 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                               ),
                               SwitchListTile.adaptive(
-                                value:
-                                    app.playerSettings.chromeOnMouseMove,
+                                value: app.playerSettings.chromeOnMouseMove,
                                 onChanged: (v) => app.setPlayerSettings(
                                   app.playerSettings.copyWith(
                                     chromeOnMouseMove: v,

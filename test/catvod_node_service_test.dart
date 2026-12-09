@@ -209,7 +209,7 @@ http.createServer((req, res) => {
       markTestSkipped('测试机未安装 Node.js');
       return;
     }
-    final root = await Directory.systemTemp.createTemp('kniephos-catpaw-test-');
+    final root = await Directory.systemTemp.createTemp('juju-catpaw-test-');
     // 新一代猫源（CatPaw / panzy）：bundle 是 CJS，导出 {start, stop}，**绝不自
     // 启动**，而且只认 DEV_HTTP_PORT / DEV_HTTP_HOST（不读 PORT）。宿主必须
     // require 之后调用 start()，否则服务永远不 listen —— 表现为导入一直转圈。
