@@ -362,6 +362,8 @@ class _DetailPageState extends State<DetailPage> {
     // 可选增强（哔哩）不拦：没 Cookie 也能播 360P / 480P，只是画质低。
     final hint = driveHintFromFlag(flag);
     if (allowLogin &&
+        !(site.isJarSpider &&
+            app.sourceService.jar.supportsWindowsNativePlaybackScan(flag)) &&
         hint != null &&
         hint.supported &&
         !hint.optional &&
@@ -451,6 +453,10 @@ class _DetailPageState extends State<DetailPage> {
           : detail.name.trim();
       if (name.isEmpty) return;
       cancelled = true;
+      if (site.isJarSpider &&
+          app.sourceService.jar.supportsWindowsNativePlaybackScan(flag)) {
+        unawaited(app.sourceService.jar.stopPlayback());
+      }
       removeGate();
       _search(name);
     }
@@ -471,6 +477,10 @@ class _DetailPageState extends State<DetailPage> {
       if (cancelled) return;
       cancelled = true;
       stopped = true;
+      if (site.isJarSpider &&
+          app.sourceService.jar.supportsWindowsNativePlaybackScan(flag)) {
+        unawaited(app.sourceService.jar.stopPlayback());
+      }
       _opening = false;
       cancelHintTimer?.cancel();
       removeGate();
@@ -507,6 +517,11 @@ class _DetailPageState extends State<DetailPage> {
         isCancelled: () => stopped,
       ).timeout(timeout);
     } on TimeoutException {
+      if (!cancelled &&
+          site.isJarSpider &&
+          app.sourceService.jar.supportsWindowsNativePlaybackScan(flag)) {
+        unawaited(app.sourceService.jar.stopPlayback());
+      }
       showError(
         '加载超时',
         '资源加载超过 ${timeout.inMinutes >= 2 ? '${timeout.inMinutes} 分钟' : '${timeout.inSeconds} 秒'}'

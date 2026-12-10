@@ -12,10 +12,20 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.view.View;
+import android.widget.EditText;
+
+import com.kniephos.uibridge.UiBridge;
+import com.kniephos.uibridge.ViewTree;
 
 /**
  * 桌面版 Spider 运行器 —— 等效 DexClassLoader 的宿主侧。
@@ -24,7 +34,7 @@ import java.util.concurrent.TimeUnit;
  *   常驻:   SpiderHost --serve <spiderJar>[;<jar2>...]
  * 结果 JSON 打到 stdout；错误/日志走 stderr。
  *
- * ★ JuJu fork 说明（2026-10-27，自 stubs.jar 内 SpiderRunner 源码复制）：
+ * ★ Kniephos fork 说明（2026-10-27，自 stubs.jar 内 SpiderRunner 源码复制）：
  *   唯一改动 = `serve()` 的请求**在主线程顺序执行**，不再提交 WORKERS 线程池。
  *   实证：池化线程上执行时，加固壳家族（wex / AiNew*）的 detailContent 会拿到空
  *   站点基址（okhttp `Expected URL scheme 'http' or 'https' but no colon was found`），
@@ -43,6 +53,9 @@ import java.util.concurrent.TimeUnit;
  *   读到 EOF 或 "quit" 行退出。
  */
 public class SpiderHost {
+
+  /** Serializes a dialog's show event against a fast dismiss from another spider thread. */
+  private static final Object DIALOG_EVENT_LOCK = new Object();
 
   /** ★ 宿主代理实际绑定端口（ensureHostProxy 后生效；信封 `pp` 字段上报给宿主） */
   private static int hostProxyPort = -1;
@@ -90,6 +103,10 @@ public class SpiderHost {
   }
 
   public static void main(String[] args) {
+    if (Boolean.getBoolean("misatv.spider.playbackScanDialogs")) {
+      // Initialize the desktop stub's main-loop identity before playerContent runs on a worker.
+      android.os.Looper.getMainLooper();
+    }
     // 站源载荷（尤其加固壳）可能自己调用 System.exit 杀死宿主。
     // 在加载任何 spider jar 之前安装守卫：宿主自己的退出照常放行，
     // 载荷发起的退出只让本次 RPC 失败，进程继续服务后续请求。
@@ -101,6 +118,36 @@ public class SpiderHost {
     //   结果与信封一律走 realOut（stderr 由宿主消费，既防管道写满也保留 SpiderLog 诊断）。
     PrintStream realOut = System.out;
     System.setOut(System.err);
+    // 配置中心原生对话框：show / dismiss 时把视图树序列化后作为事件推给 Dart。
+    // hold 与一次性模式也要注册（serve 模式会在 serve() 里再注册一次，无害）。
+    final com.google.gson.Gson mainGson = new com.google.gson.Gson();
+    UiBridge.setListener(new UiBridge.Listener() {
+      @Override public void onDialogShown(Dialog dialog) {
+        synchronized (DIALOG_EVENT_LOCK) {
+          try {
+            emitEvent(realOut, mainGson, ViewTree.serialize(dialog));
+          } catch (Throwable t) {
+            System.err.println("[SpiderHost] 对话框序列化失败: " + t);
+          }
+        }
+      }
+      @Override public void onDialogDismissed(Dialog dialog) {
+        synchronized (DIALOG_EVENT_LOCK) {
+          try {
+            String id = ViewTree.idOf(dialog);
+            if (!id.isEmpty()) {
+              LinkedHashMap<String, Object> ev = new LinkedHashMap<>();
+              ev.put("ev", "dialogDismissed");
+              ev.put("id", id);
+              emitEvent(realOut, mainGson, ev);
+              ViewTree.unregister(id);
+            }
+          } catch (Throwable t) {
+            System.err.println("[SpiderHost] 对话框关闭事件失败: " + t);
+          }
+        }
+      }
+    });
     int code = 0;
     try {
       // ★ 常驻模式：--serve <jars;...>（环境只初始化一次，服务多请求）
@@ -109,7 +156,7 @@ public class SpiderHost {
         return; // serve 靠 EOF / quit 自然返回，不 System.exit（保持 JVM 退出码 0）
       }
       if (args.length < 3) throw new IllegalArgumentException("usage: SpiderHost <jars;...> <className> <method> [args...]");
-      // ★ JuJu fork：--hold <jars;...> <className> <method> [args...]
+      // ★ Kniephos fork：--hold <jars;...> <className> <method> [args...]
       //   打完结果后**不退出**（挂住 JVM，让壳内自解链服务 / 宿主代理活着），
       //   直到 stdin EOF 或收到 quit 行。播放链路必须走这条：网盘取流地址是
       //   `http://127.0.0.1:<shellPort>/chunk?...`（壳自己的多线程取流服务）
@@ -123,15 +170,52 @@ public class SpiderHost {
       String[] jars = args[0].split(";");
       Env env = setupEnv(jars);
       bindHostProxyLoader(env.cl);
-      String result = dispatch(env, args[1], args[2],
-          args.length > 3 ? Arrays.copyOfRange(args, 3, args.length) : new String[0], null);
-      realOut.println(result == null ? "" : result);
-      realOut.flush();
+      String[] invocation = args.length > 3 ? Arrays.copyOfRange(args, 3, args.length) : new String[0];
+      boolean interactivePlayback = hold
+          && "playerContent".equals(args[2])
+          && Boolean.getBoolean("misatv.spider.playbackScanDialogs");
+      String result;
+      if (interactivePlayback) {
+        // Keep stdin available while playerContent waits for a scan. UI commands sent by
+        // Flutter have to reach the original Android Dialog before the spider can return.
+        final String callClass = args[1];
+        final String callMethod = args[2];
+        // The shell's site instance is initialized on the host thread; only playerContent
+        // moves to a worker, matching the original scan path and preserving init thread state.
+        final Object spider = newSpider(env, callClass, invocation);
+        Future<String> call = WORKERS.submit(() -> dispatchMethod(spider, callMethod, invocation));
+        Thread commands = new Thread(() -> readHoldCommands(mainGson), "misatv-playback-ui");
+        commands.setDaemon(true);
+        commands.start();
+        try {
+          result = call.get();
+        } catch (ExecutionException e) {
+          throw unwrap(e.getCause() == null ? e : e.getCause());
+        }
+        synchronized (realOut) {
+          realOut.println(result == null ? "" : result);
+          realOut.flush();
+        }
+        // The reader thread owns stdin from now on. Keep this process alive so playback can
+        // still send a later cancel or quit command after playerContent has returned.
+        new CountDownLatch(1).await();
+        return;
+      } else {
+        result = "alistLogin".equals(args[2])
+            ? AListLoginBridge.setup(newSpider(env, args[1], invocation), realOut)
+            : dispatch(env, args[1], args[2], invocation, null);
+      }
+      synchronized (realOut) {
+        realOut.println(result == null ? "" : result);
+        realOut.flush();
+      }
       if (hold) {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
         String line;
         while ((line = in.readLine()) != null) {
-          if ("quit".equals(line.trim())) break;
+          String t = line.trim();
+          if ("quit".equals(t)) break;
+          handleHoldCommand(t, mainGson);
         }
         System.exit(0); // 宿主已放手（播放结束/应用退出）；壳内守护线程不保证自然结束
       }
@@ -260,6 +344,35 @@ public class SpiderHost {
     final Env env = setupEnv(jars);
     bindHostProxyLoader(env.cl);
     final com.google.gson.Gson gson = new com.google.gson.Gson();
+    // 配置中心的原生对话框：show 时把视图树序列化后作为事件推给 Dart（Flutter 渲染），
+    // 用户点击 / 输入经 stdin 的 cmd 命令回到这里。
+    UiBridge.setListener(new UiBridge.Listener() {
+      @Override public void onDialogShown(Dialog dialog) {
+        synchronized (DIALOG_EVENT_LOCK) {
+          try {
+            emitEvent(realOut, gson, ViewTree.serialize(dialog));
+          } catch (Throwable t) {
+            System.err.println("[SpiderHost] 对话框序列化失败: " + t);
+          }
+        }
+      }
+      @Override public void onDialogDismissed(Dialog dialog) {
+        synchronized (DIALOG_EVENT_LOCK) {
+          try {
+            String id = ViewTree.idOf(dialog);
+            if (!id.isEmpty()) {
+              LinkedHashMap<String, Object> ev = new LinkedHashMap<>();
+              ev.put("ev", "dialogDismissed");
+              ev.put("id", id);
+              emitEvent(realOut, gson, ev);
+              ViewTree.unregister(id);
+            }
+          } catch (Throwable t) {
+            System.err.println("[SpiderHost] 对话框关闭事件失败: " + t);
+          }
+        }
+      }
+    });
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
     String line;
     while ((line = in.readLine()) != null) {
@@ -270,8 +383,19 @@ public class SpiderHost {
       String cls = "";
       String method = "";
       String[] args = new String[0];
+      com.google.gson.JsonObject req;
       try {
-        com.google.gson.JsonObject req = gson.fromJson(t, com.google.gson.JsonObject.class);
+        req = gson.fromJson(t, com.google.gson.JsonObject.class);
+      } catch (Throwable t0) {
+        writeEnvelope(realOut, gson, reqId, false, "bad request: " + t0);
+        continue;
+      }
+      // UI 命令（点击 / 输入 / 按钮 / 关闭）：不是蜘蛛方法调用，直接处理。
+      if (req != null && req.has("cmd")) {
+        handleUiCommand(req);
+        continue;
+      }
+      try {
         reqId = req.has("id") ? req.get("id").getAsString() : "";
         cls = req.get("className").getAsString();
         method = req.get("method").getAsString();
@@ -302,7 +426,7 @@ public class SpiderHost {
         writeEnvelope(realOut, gson, reqId, err.isEmpty(), err);
         continue;
       }
-// ★ JuJu fork：主线程顺序执行（见类注释）。原实现为 WORKERS.submit(new Runnable(){…})，
+// ★ Kniephos fork：主线程顺序执行（见类注释）。原实现为 WORKERS.submit(new Runnable(){…})，
       //   池化线程上加固壳家族解析不出站点基址。
       boolean ok = false;
       String data = "";
@@ -347,6 +471,76 @@ public class SpiderHost {
       realOut.println(s);
       realOut.flush();
     }
+  }
+
+  /** 主动事件行（无 id 请求对应）：对话框显示 / 关闭等，Dart 侧按 "ev" 字段识别。 */
+  private static void emitEvent(PrintStream realOut, com.google.gson.Gson gson, Map<String, Object> event) {
+    String s = gson.toJson(event);
+    synchronized (realOut) {
+      realOut.println(s);
+      realOut.flush();
+    }
+  }
+
+  /** 处理 Flutter 回传的 UI 命令：点击节点 / 输入文本 / 点对话框按钮 / 关闭对话框。 */
+  private static void handleUiCommand(com.google.gson.JsonObject req) {
+    try {
+      String cmd = req.get("cmd").getAsString();
+      String dlg = req.has("dlg") && !req.get("dlg").isJsonNull() ? req.get("dlg").getAsString() : "";
+      if ("click".equals(cmd)) {
+        View v = ViewTree.node(req.get("node").getAsString());
+        if (v != null) v.performClick();
+      } else if ("input".equals(cmd)) {
+        View v = ViewTree.node(req.get("node").getAsString());
+        if (v instanceof EditText) {
+          ((EditText) v).setText(req.has("text") && !req.get("text").isJsonNull() ? req.get("text").getAsString() : "");
+        }
+      } else if ("check".equals(cmd)) {
+        View v = ViewTree.node(req.get("node").getAsString());
+        if (v instanceof android.widget.CompoundButton) {
+          ((android.widget.CompoundButton) v).setChecked(req.get("checked").getAsBoolean());
+        }
+      } else if ("button".equals(cmd)) {
+        Dialog d = ViewTree.dialog(dlg);
+        if (d instanceof AlertDialog) {
+          ((AlertDialog) d).clickButton(req.get("which").getAsInt());
+        }
+      } else if ("dismiss".equals(cmd)) {
+        Dialog d = ViewTree.dialog(dlg);
+        if (d != null) d.dismiss();
+      } else if ("cancel".equals(cmd)) {
+        Dialog d = ViewTree.dialog(dlg);
+        if (d != null) d.cancel();
+      }
+    } catch (Throwable t) {
+      System.err.println("[SpiderHost] UI 命令处理失败: " + t);
+    }
+  }
+
+  private static void handleHoldCommand(String line, com.google.gson.Gson gson) {
+    if (line == null || line.trim().isEmpty()) return;
+    try {
+      com.google.gson.JsonObject cmd = gson.fromJson(line.trim(), com.google.gson.JsonObject.class);
+      if (cmd != null && cmd.has("cmd")) handleUiCommand(cmd);
+    } catch (Throwable ignored) {
+      // Unknown stdin lines are ignored for backward compatibility with the hold protocol.
+    }
+  }
+
+  private static void readHoldCommands(com.google.gson.Gson gson) {
+    try {
+      BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
+      String line;
+      while ((line = in.readLine()) != null) {
+        if ("quit".equals(line.trim())) break;
+        handleHoldCommand(line, gson);
+      }
+    } catch (Throwable t) {
+      System.err.println("[SpiderHost] stdin 命令读取失败: " + t);
+    }
+    // EOF and quit both mean the owner released this hold process. This also interrupts a
+    // playerContent thread that is still waiting for the scan dialog to be canceled.
+    System.exit(0);
   }
 
   /**
@@ -528,7 +722,8 @@ public class SpiderHost {
       urls.add(patchedDir.toURI().toURL());
     }
     for (String j : jars) urls.add(new File(j).toURI().toURL());
-    URLClassLoader cl = new URLClassLoader(urls.toArray(new URL[0]), SpiderHost.class.getClassLoader());
+    URLClassLoader cl = AListLoginBridge.loader(
+        urls.toArray(new URL[0]), SpiderHost.class.getClassLoader());
     // 反射/ServiceLoader/蜘蛛后台线程都需要看到私有 jar，而非仅 stubs/libs。
     Thread.currentThread().setContextClassLoader(cl);
     if (nativeJar != null && patchedDir != null) {
@@ -536,9 +731,16 @@ public class SpiderHost {
       armNativeBridge(nativeJar, cl);
     }
     if (dynamicJar != null && patchedDir != null) {
-      Class<?> facade = Class.forName("com.winbox.nativebridge.NativeBridgeMain");
-      facade.getMethod("arm", File.class, File.class, ClassLoader.class).invoke(null, dynamicJar,
-          new File(System.getProperty("tvbox.native.work"), dynamicJar.getName()), cl);
+      try {
+        Class<?> facade = Class.forName("com.winbox.nativebridge.NativeBridgeMain");
+        facade.getMethod("arm", File.class, File.class, ClassLoader.class).invoke(null, dynamicJar,
+            new File(System.getProperty("tvbox.native.work"), dynamicJar.getName()), cl);
+      } catch (Throwable t) {
+        // ★ 动态原生库的 arm 失败（如「jar 内没有可用的 ARM .so」）不能让整个 setupEnv 挂掉：
+        //   否则连不需要 native 的调用（配置中心 action / 对话框）都起不来。按无桥降级继续，
+        //   真正用到 native 的调用（取流）会在运行期各自失败。
+        System.err.println("[native-bridge] 动态原生库 arm 失败，按无桥降级: " + unwrap(t));
+      }
     }
 
     // 沙箱数据根（防蜘蛛清理缓存目录）
@@ -1005,6 +1207,13 @@ public class SpiderHost {
    * 写不进去（别的壳、字段被改名）就算了：该方法所有异常静默，绝不影响正常调用。
    */
   private static void skipDriveLoginGuard(Object sp, String flag) {
+    boolean playbackScan = Boolean.getBoolean("misatv.spider.playbackScanDialogs");
+    if (playbackScan && flag != null
+        && flag.matches("(?i).*(夸父|夸克|quark).*") ) {
+      // These lines perform their own scan-state polling. Preserve their route marker so
+      // playerContent can request a QR instead of silently skipping the authorization.
+      return;
+    }
     try {
       // ★ 关键：真实实现（WoGG）与 `Cloud_quark` 在**不同的 ClassLoader** 里 ——
       //   WoGG 来自 converted jar，Cloud_quark 来自 `-Dtvbox.shellShimClasses` 指向的
@@ -1057,7 +1266,11 @@ public class SpiderHost {
         "com.github.catvod.spider.Cloud_baidu",
       };
       String[] fields = {"N", "G4", "N", "N", "N"};
+      boolean ucSmartScan = playbackScan && flag != null
+          && flag.matches("(?i).*(优汐|UC).*智.*");
       for (int i = 0; i < owners.length; i++) {
+        // The UC smart line uses a route change to trigger its second device authorization.
+        if (ucSmartScan && owners[i].endsWith(".Cloud_uc")) continue;
         for (ClassLoader cl : loaders) {
           if (cl == null) continue;
           try {
@@ -1080,6 +1293,10 @@ public class SpiderHost {
 
   /** 方法分发（一次性/常驻共用）。rest[0]=ext(init 已消费)，real args 从 rest[1:] 取值。 */
   private static String dispatchMethod(Object sp, String method, String[] rest) throws Exception {
+    return AListLoginBridge.invoke(sp, () -> callSpiderMethod(sp, method, rest));
+  }
+
+  private static String callSpiderMethod(Object sp, String method, String[] rest) throws Exception {
     String[] r = rest.length > 0 ? Arrays.copyOfRange(rest, 1, rest.length) : new String[0];
     if ("homeContent".equals(method)) {
       return (String) sp.getClass().getMethod("homeContent", boolean.class).invoke(sp, true);

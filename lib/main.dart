@@ -37,6 +37,7 @@ import 'services/source_service.dart';
 import 'services/torrent/torrent_play.dart';
 import 'state/app_state.dart';
 import 'services/subtitle/subtitle_package_store.dart';
+import 'ui/widgets/drive_web_login_dialog.dart';
 
 /// Crashlytics 是否已就绪（Firebase 已初始化）。
 ///
@@ -393,6 +394,11 @@ Future<void> _bootstrap(
     onClosed: state.reloadUserDataFromStore,
   );
 
+  if (rootBuilder == null &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.windows) {
+    installSpiderDriveLogin();
+  }
   runApp(JuJuApp(state: state, rootBuilder: rootBuilder));
   // 首帧之后才初始化托盘 / 老板键：此时窗口与消息循环都已就绪，
   // 原生托盘 API 才能安全调用（原因见上面 `bossKey` 处的注释）。

@@ -124,9 +124,74 @@ class JarSpiderHost {
 
   final List<String> _errors = [];
   final JvmStderrFilter _stderrFilter = JvmStderrFilter();
+  final List<Map<String, dynamic>> _pendingEvents = [];
   StreamSubscription<String>? _errSub;
+  StreamSubscription<String>? _outSub;
   bool _closed = false;
   bool _exited = false;
+  bool _closeNotified = false;
+  void Function()? _onClosed;
+  Completer<String>? _firstResultWaiter;
+  Timer? _firstResultTimer;
+  bool _scanRequestedBeforeFirstResult = false;
+
+  /// 首个非事件行（`SpiderHost --hold` 打完结果后 println 的那一行）。
+  final Completer<String> _result = Completer<String>();
+
+  /// 宿主主动推来的事件（配置中心原生对话框的显示 / 关闭）。
+  void Function(Map<String, dynamic>)? _onEvent;
+  set onClosed(void Function()? handler) {
+    _onClosed = handler;
+    if (_closeNotified && handler != null) {
+      _onClosed = null;
+      try {
+        handler();
+      } catch (_) {}
+    }
+  }
+
+  set onEvent(void Function(Map<String, dynamic>)? handler) {
+    if (_closed || _exited || _closeNotified) {
+      _onEvent = null;
+      _pendingEvents.clear();
+      return;
+    }
+    _onEvent = handler;
+    if (handler == null || _pendingEvents.isEmpty) return;
+    final queued = List<Map<String, dynamic>>.of(_pendingEvents);
+    _pendingEvents.clear();
+    for (final event in queued) {
+      try {
+        handler(event);
+      } catch (_) {
+        // Event handler failures must not break stdout result delivery.
+      }
+    }
+  }
+
+  void _dispatchEvent(Map<String, dynamic> event) {
+    final handler = _onEvent;
+    if (handler == null) {
+      if (_pendingEvents.length == 32) _pendingEvents.removeAt(0);
+      _pendingEvents.add(event);
+      return;
+    }
+    try {
+      handler(event);
+    } catch (_) {
+      // Event handler failures must not break stdout result delivery.
+    }
+  }
+
+  void _notifyClosed() {
+    if (_closeNotified) return;
+    _closeNotified = true;
+    final handler = _onClosed;
+    _onClosed = null;
+    try {
+      handler?.call();
+    } catch (_) {}
+  }
 
   /// 宿主代理实际端口（`-Dtvbox.proxy.port`；壳返回的 `do=pan` / `do=proxy` 地址要按它对齐）。
   int proxyPort = 0;
@@ -138,12 +203,6 @@ class JarSpiderHost {
 
   /// stderr 尾部（诊断用）。
   String get errorTail => _errors.join('\n');
-
-  /// 宿主主动推来的事件（配置中心原生对话框的显示 / 关闭）。
-  ///
-  /// 1fee1b3 的 stub 桥才接线（`_onLine` 把带 `ev` 的 stdout 行转给它）；
-  /// 在此之前没有事件会到达这里，JarDialogSession 只会走空闲收尾并回落。
-  void Function(Map<String, dynamic> event)? onEvent;
 
   /// 拉起一个常驻进程并完成**第一次（也是唯一一次）**调用，返回结果 JSON 文本。
   ///
@@ -168,12 +227,19 @@ class JarSpiderHost {
         host._errors.add(out);
       }
     }, onError: (Object _) {});
+    // stdout 常驻订阅：首个非事件行作为结果，带 `ev` 的行转给 onEvent
+    // （扫码/配置中心对话框在结果前后异步弹出，必须继续读）。
+    host._outSub = host._stdout.listen(host._onLine, onError: (Object _) {});
     unawaited(
       process.exitCode.then((_) {
         host._exited = true;
+        host._notifyClosed();
         for (final out in host._stderrFilter.flush()) {
           if (host._errors.length > 60) host._errors.removeAt(0);
           host._errors.add(out);
+        }
+        if (!host._result.isCompleted) {
+          host._result.completeError(StateError('常驻取流进程无输出（可能已崩溃）'));
         }
       }, onError: (Object _) {}),
     );
@@ -182,24 +248,75 @@ class JarSpiderHost {
     return host;
   }
 
+  void _onLine(String line) {
+    final text = line.trim();
+    if (text.isEmpty) return;
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(text);
+    } catch (_) {
+      decoded = null;
+    }
+    if (decoded is Map && decoded['ev'] != null) {
+      _dispatchEvent(Map<String, dynamic>.from(decoded));
+      return;
+    }
+    if (!_result.isCompleted) _result.complete(text);
+  }
+
   /// 读第一行结果（`SpiderHost --hold` 在挂住之前会先 println + flush）。
   Future<String> firstResult(Duration timeout) async {
+    final waiter = Completer<String>();
+    _firstResultWaiter = waiter;
+    _result.future.then<void>(
+      (value) {
+        if (!waiter.isCompleted) waiter.complete(value);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!waiter.isCompleted) waiter.completeError(error, stack);
+      },
+    );
+    _armFirstResultTimeout(
+      _scanRequestedBeforeFirstResult ? const Duration(minutes: 2) : timeout,
+    );
     try {
-      final line = await _stdout.first.timeout(timeout);
-      return line.trim();
+      return await waiter.future;
     } on TimeoutException {
       await close();
       throw TimeoutException('常驻取流进程超时未返回');
     } on StateError {
       await close();
       throw StateError('常驻取流进程无输出（可能已崩溃）');
+    } finally {
+      _firstResultTimer?.cancel();
+      _firstResultTimer = null;
+      if (identical(_firstResultWaiter, waiter)) _firstResultWaiter = null;
     }
+  }
+
+  /// QR 在 `playerContent` 结果前弹出时，保留足够的扫码时间，即使它靠近常规超时。
+  void extendFirstResultTimeout(Duration timeout) {
+    if (_result.isCompleted) return;
+    if (_firstResultWaiter == null) {
+      _scanRequestedBeforeFirstResult = true;
+      return;
+    }
+    _armFirstResultTimeout(timeout);
+  }
+
+  void _armFirstResultTimeout(Duration timeout) {
+    final waiter = _firstResultWaiter;
+    if (waiter == null || waiter.isCompleted) return;
+    _firstResultTimer?.cancel();
+    _firstResultTimer = Timer(timeout, () {
+      if (!waiter.isCompleted) {
+        waiter.completeError(TimeoutException('常驻取流进程超时未返回'));
+      }
+    });
   }
 
   /// 向宿主发一条 UI 命令（点击节点 / 输入文本 / 点对话框按钮 / 关闭对话框）。
   ///
-  /// 1fee1b3 的 stub 桥才会在宿主侧接住这些命令；在此之前命令发出后无响应，
-  /// 调用方从 dialogDismissed / 超时感知。
   Future<void> sendUiCommand(Map<String, dynamic> command) async {
     if (!alive) return;
     try {
@@ -214,6 +331,7 @@ class JarSpiderHost {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _notifyClosed();
     try {
       _stdin.writeln('quit');
       await _stdin.flush().timeout(const Duration(seconds: 2));
@@ -228,6 +346,7 @@ class JarSpiderHost {
         _process.kill();
       } catch (_) {}
     }
+    await _outSub?.cancel();
     await _errSub?.cancel();
   }
 
@@ -237,6 +356,7 @@ class JarSpiderHost {
   Future<void> killNow() async {
     if (_closed) return;
     _closed = true;
+    _notifyClosed();
     try {
       _stdin.writeln('quit');
       await _stdin.flush().timeout(const Duration(milliseconds: 300));
@@ -249,6 +369,9 @@ class JarSpiderHost {
     } catch (_) {}
     // 取消流订阅必须带超时：JVM 被 kill 后管道仍可能挂着未读完的数据，
     // 无超时的 cancel() 会永远等下去，把「开始退出清理」卡死在这里。
+    try {
+      await _outSub?.cancel().timeout(const Duration(milliseconds: 500));
+    } catch (_) {}
     try {
       await _errSub?.cancel().timeout(const Duration(milliseconds: 500));
     } catch (_) {}
