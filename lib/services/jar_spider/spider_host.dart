@@ -139,6 +139,12 @@ class JarSpiderHost {
   /// stderr 尾部（诊断用）。
   String get errorTail => _errors.join('\n');
 
+  /// 宿主主动推来的事件（配置中心原生对话框的显示 / 关闭）。
+  ///
+  /// 1fee1b3 的 stub 桥才接线（`_onLine` 把带 `ev` 的 stdout 行转给它）；
+  /// 在此之前没有事件会到达这里，JarDialogSession 只会走空闲收尾并回落。
+  void Function(Map<String, dynamic> event)? onEvent;
+
   /// 拉起一个常驻进程并完成**第一次（也是唯一一次）**调用，返回结果 JSON 文本。
   ///
   /// [argv] 由调用方组装（含 `--hold`），这里只负责管道与生命周期。
@@ -187,6 +193,20 @@ class JarSpiderHost {
     } on StateError {
       await close();
       throw StateError('常驻取流进程无输出（可能已崩溃）');
+    }
+  }
+
+  /// 向宿主发一条 UI 命令（点击节点 / 输入文本 / 点对话框按钮 / 关闭对话框）。
+  ///
+  /// 1fee1b3 的 stub 桥才会在宿主侧接住这些命令；在此之前命令发出后无响应，
+  /// 调用方从 dialogDismissed / 超时感知。
+  Future<void> sendUiCommand(Map<String, dynamic> command) async {
+    if (!alive) return;
+    try {
+      _stdin.writeln(jsonEncode(command));
+      await _stdin.flush();
+    } catch (_) {
+      // 进程已退出：命令丢弃，调用方从 dialogDismissed / 超时感知。
     }
   }
 

@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../core/logging/app_log.dart';
 import '../models/site_config.dart';
 import '../models/spider_action.dart';
 import '../models/vod.dart';
+import '../services/jar_spider_service.dart';
+import '../services/movie_parser.dart';
 import '../state/app_state.dart';
 import 'widgets/spider_action_web_page.dart';
+import 'widgets/spider_dialog_view.dart';
 
 /// 条目是「源自己的配置中心」时按原生方式处理，不进详情页：
 ///
@@ -38,6 +44,16 @@ Future<bool> tryHandleSpiderAction(BuildContext context, VodItem item) async {
 
   final action = item.action.trim();
   if (action.isEmpty) return false;
+  // jar 源（aowu / wex 等）配置中心是原生 Android 对话框：
+  //   · 安卓 / TV：蜘蛛自己弹（TVBox / FongMi 语义），宿主只调一次 action；
+  //   · 桌面：原生对话框起不来，走常驻对话框会话，由 stub 捕获视图树 → Flutter 渲染
+  //     → 用户操作回传宿主。返回 web 的仍走内置浏览器。
+  if (site.isJarSpider) {
+    if (Platform.isAndroid) {
+      return _handleAndroidNativeAction(context, app, site, action, item);
+    }
+    return _handleJarDialogAction(context, app, site, action, item);
+  }
   final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await app.sourceService.action(site, action);
   final msg = result.msg.trim();
@@ -48,6 +64,120 @@ Future<bool> tryHandleSpiderAction(BuildContext context, VodItem item) async {
   if (web == null) return msg.isNotEmpty;
   if (!context.mounted) return true;
   final title = item.name.trim();
+  await openSpiderActionWeb(
+    context,
+    web,
+    title: title.isEmpty ? '配置中心' : title,
+  );
+  return true;
+}
+
+/// jar 源配置中心（安卓 / TV）：按 TVBox / FongMi 的做法只调一次 `action`，
+/// 对话框由蜘蛛自己弹 —— 宿主不渲染、不接管。
+///
+/// 返回 false 表示蜘蛛没实现 `action` / 调用抛错 / 什么都没弹出来，调用方回落自建
+/// 面板；返回 true 表示原生对话框（或 web / msg）已经处理完这次点击。
+Future<bool> _handleAndroidNativeAction(
+  BuildContext context,
+  AppState app,
+  SourceBean site,
+  String action,
+  VodItem item,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final title = item.name.trim();
+  final JarActionOutcome outcome;
+  try {
+    outcome = await app.sourceService.jar.actionOutcome(site, action);
+  } catch (error) {
+    // 蜘蛛加载 / 调用失败：一律回落自绘面板，别让点击变成静默失败。
+    AppLog.w('spider-action', '安卓原生 action 失败 key=${site.key}：$error');
+    return false;
+  }
+  final parsed = MovieParser.parseSpiderAction(outcome.text);
+  final msg = parsed.msg.trim();
+  if (msg.isNotEmpty) {
+    messenger?.showSnackBar(SnackBar(content: Text(msg)));
+  }
+  final web = parsed.web;
+  if (web != null) {
+    if (!context.mounted) return true;
+    await openSpiderActionWeb(
+      context,
+      web,
+      title: title.isEmpty ? '配置中心' : title,
+    );
+    return true;
+  }
+  // 原生对话框已经弹出来就算处理完了；什么都没弹（蜘蛛没实现 action，或拿不到
+  // Activity 弹不出来）才回落自绘面板，避免原生框和自绘面板叠在一起。
+  AppLog.i(
+    'spider-action',
+    '安卓原生 action key=${site.key} action=$action '
+        'hasAction=${outcome.hasAction} dialogShown=${outcome.dialogShown} '
+        'activity=${outcome.activityAvailable}',
+  );
+  return outcome.hasAction && outcome.dialogShown;
+}
+
+/// jar 源配置中心：先看 action 是否返回 web（原生链路），没有就渲染它弹出的原生对话框。
+///
+/// 返回 false 表示既没有 web 也没有对话框（源没实现），调用方回落自建面板。
+Future<bool> _handleJarDialogAction(
+  BuildContext context,
+  AppState app,
+  SourceBean site,
+  String action,
+  VodItem item,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final title = item.name.trim();
+  // 1) 先试常驻对话框会话（aowu / wex 的原生弹窗）。
+  try {
+    final session = await app.sourceService.jar.actionDialogSession(
+      site,
+      action,
+    );
+    try {
+      final parsed = MovieParser.parseSpiderAction(session.resultText);
+      final web = parsed.web;
+      if (web != null) {
+        if (!context.mounted) return true;
+        await openSpiderActionWeb(
+          context,
+          web,
+          title: title.isEmpty ? '配置中心' : title,
+        );
+        return true;
+      }
+      var shown = false;
+      await for (final dialog in session.dialogs) {
+        if (!context.mounted) break;
+        await showSpiderDialog(context, dialog, session);
+        shown = true;
+      }
+      if (shown) return true;
+      // 没弹框：对话框在后台线程构建，缺方法 / 抛异常会落到宿主 stderr。
+      AppLog.w(
+        'spider-action',
+        'jar 对话框未弹出 key=${site.key} action=$action '
+            'stderr=${session.errorTail}',
+      );
+    } finally {
+      await session.close();
+    }
+  } catch (error) {
+    AppLog.w('spider-action', 'jar 对话框会话失败 key=${site.key}：$error');
+  }
+  // 2) 回退一次性 action：原生 web 链路 / msg；都没有才回落自建面板。
+  final result = await app.sourceService.action(site, action);
+  final msg = result.msg.trim();
+  if (msg.isNotEmpty) {
+    messenger?.showSnackBar(SnackBar(content: Text(msg)));
+  }
+  final web = result.web;
+  if (web == null) return msg.isNotEmpty;
+  if (!context.mounted) return true;
   await openSpiderActionWeb(
     context,
     web,
