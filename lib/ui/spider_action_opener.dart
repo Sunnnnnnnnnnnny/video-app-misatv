@@ -38,9 +38,23 @@ Future<bool> tryHandleSpiderAction(BuildContext context, VodItem item) async {
         context,
         SpiderWeb(url: direct ?? config.url, mode: 'view'),
       );
+      // 页面里登录的网盘写进了猫源自己的 `default.db.json`：导回 App（→ SpiderEnv
+      // → jar 源），并重启猫源进程让它按新配置重新加载 —— bundle 可能把配置缓存在
+      // 内存里，不重启的话「猫源配的 → 猫源自己播放」仍然读到旧配置。
+      final catId = Uri.tryParse(site.api)?.host.trim() ?? '';
+      if (catId.isNotEmpty) {
+        await app.importCatCookies(catId);
+        await app.sourceService.js.restartCat(catId);
+      }
       return true;
     }
   }
+
+  // 桌面（Windows / mac）不显示 TVBox 源的原生配置中心：aowu / wex 的原生 Android
+  // 对话框在桌面起不来（stub 桥未重编，jar 还是旧版）。桌面统一回落到宿主自绘的网盘面板
+  // （凭据经 SpiderEnv 同步给蜘蛛）。安卓与 TV 走原生（真机 ARM 原生桥 + 原生对话框可用）。
+  // 注意：猫源（nodecat）的 `/website` 网页在桌面仍要保留，只拦 TVBox 源这一段。
+  if (Platform.isWindows || Platform.isMacOS) return false;
 
   final action = item.action.trim();
   if (action.isEmpty) return false;
