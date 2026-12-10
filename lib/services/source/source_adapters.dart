@@ -1,9 +1,11 @@
 import '../../models/site_config.dart';
+import '../../models/spider_action.dart';
 import '../../models/vod.dart';
 import '../cms_source.dart';
 import '../jar_spider_service.dart';
 import '../js_spider_service.dart';
 import '../kazumi/kazumi_source.dart';
+import '../movie_parser.dart';
 import '../py_spider_service.dart';
 import 'source_adapter.dart';
 
@@ -75,6 +77,10 @@ class JsSourceAdapter extends SourceAdapter {
       js.search(site, keyword);
 
   @override
+  Future<SpiderActionResult> action(SourceBean site, String action) async =>
+      MovieParser.parseSpiderAction(await js.action(site, action));
+
+  @override
   Future<PlayResult?> play(
     SourceBean site,
     String flag,
@@ -114,6 +120,10 @@ class PySourceAdapter extends SourceAdapter {
       py.search(site, keyword);
 
   @override
+  Future<SpiderActionResult> action(SourceBean site, String action) async =>
+      MovieParser.parseSpiderAction(await py.action(site, action));
+
+  @override
   Future<PlayResult?> play(
     SourceBean site,
     String flag,
@@ -151,6 +161,10 @@ class JarSourceAdapter extends SourceAdapter {
   @override
   Future<List<VodItem>> search(SourceBean site, String keyword) =>
       jar.search(site, keyword);
+
+  @override
+  Future<SpiderActionResult> action(SourceBean site, String action) async =>
+      MovieParser.parseSpiderAction(await jar.action(site, action));
 
   @override
   Future<PlayResult?> play(

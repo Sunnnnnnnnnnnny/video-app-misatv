@@ -185,6 +185,13 @@ class PySpiderService {
         host == '0.0.0.0';
   }
 
+  /// 调用蜘蛛的 `action`（TVBox 配置中心 / 扫码登录入口），返回原始 JSON。
+  Future<String> action(SourceBean site, String action) async {
+    final text = await _invoke(site, 'action', [action]);
+    _throwIfError(text);
+    return text;
+  }
+
   // ---------------------------------------------------------------------------
   // 脚本缓存 / 进程调用
   // ---------------------------------------------------------------------------
