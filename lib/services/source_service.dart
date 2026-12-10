@@ -65,9 +65,9 @@ class SourceService {
       return hit.detail;
     }
     final detail = await _adapterFor(site).detail(site, id, name: name);
-    // fork 的 VodDetail 没有 copyWith/detailRequestId（#65 才会补模型层），
-    // 这里直接缓存原 detail，不做 copyWith。
-    final result = detail;
+    // 缓存的 detail 带上本次请求用的 id：续播 / 重进详情时按请求 ID
+    // 查缓存才能命中（VodDetail.copyWith 见 d43d138 #65 模型层）。
+    final result = detail?.copyWith(detailRequestId: id);
     if (result != null) {
       _detailCache[key] = _DetailCacheEntry(result, DateTime.now());
       if (_detailCache.length > _detailCacheMax) {

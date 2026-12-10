@@ -157,6 +157,7 @@ class Episode {
 class VodDetail {
   const VodDetail({
     required this.id,
+    this.detailRequestId = '',
     required this.name,
     this.pic = '',
     this.type = '',
@@ -173,6 +174,10 @@ class VodDetail {
   });
 
   final String id;
+
+  /// ID supplied to the source when requesting detail.
+  final String detailRequestId;
+  String get detailLookupId => detailRequestId.isEmpty ? id : detailRequestId;
   final String name;
   final String pic;
   final String type;
@@ -189,6 +194,24 @@ class VodDetail {
   final List<VodItem> folders;
   final String sourceKey;
 
+  VodDetail copyWith({String? id, String? detailRequestId}) => VodDetail(
+    id: id ?? this.id,
+    detailRequestId: detailRequestId ?? this.detailRequestId,
+    name: name,
+    pic: pic,
+    type: type,
+    year: year,
+    area: area,
+    director: director,
+    actor: actor,
+    des: des,
+    remarks: remarks,
+    flags: flags,
+    episodes: episodes,
+    folders: folders,
+    sourceKey: sourceKey,
+  );
+
   List<Episode> episodeList(String flag) {
     if (episodes.containsKey(flag)) return episodes[flag]!;
     if (episodes.isNotEmpty) return episodes.values.first;
@@ -200,6 +223,7 @@ class VodDetail {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (detailRequestId.isNotEmpty) 'detailRequestId': detailRequestId,
     'name': name,
     'pic': pic,
     'type': type,
@@ -233,6 +257,7 @@ class VodDetail {
     }
     return VodDetail(
       id: (json['id'] ?? '').toString(),
+      detailRequestId: (json['detailRequestId'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
       pic: (json['pic'] ?? '').toString(),
       type: (json['type'] ?? '').toString(),
