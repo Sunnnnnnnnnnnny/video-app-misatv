@@ -379,7 +379,6 @@ class SearchService {
               }
               rethrow;
             }
-            }
           }
           breaker.recordSuccess(healthKey);
           // 熔断只管失败；「成功但 0 条」单独记账，长期零结果的源后续会被跳过。
