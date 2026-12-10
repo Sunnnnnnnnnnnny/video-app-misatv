@@ -175,6 +175,8 @@ Future<void> _bootstrap(
   // 崩溃上报：未配置 Firebase 时静默关闭，不阻塞启动。
   await _initCrashReporting();
   AppLog.i('app', '日志目录: ${AppLog.directory}');
+  // 构建标记：排查「改了没生效」时，用它确认 APK 到底是不是含最新改动的这一版。
+  AppLog.i('app', '构建标记: aowu-bridge-2026-12-10b');
 
   // 沉浸 Hero 的可选字体包：后台恢复已安装字体，不阻塞首屏。
   unawaited(HeroFontService.instance.init());
