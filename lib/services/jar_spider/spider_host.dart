@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../core/platform/process_job.dart';
+import '../../core/utils/async_serial_queue.dart';
 
 /// 折叠 JVM stderr 里的 Java 堆栈，并给重复异常降频。
 ///
@@ -134,6 +135,17 @@ class JarSpiderHost {
   Completer<String>? _firstResultWaiter;
   Timer? _firstResultTimer;
   bool _scanRequestedBeforeFirstResult = false;
+  final AsyncSerialQueue _playAgainQueue = AsyncSerialQueue();
+  final Map<String, Completer<String>> _playbackResults = {};
+  int _playbackRequestSequence = 0;
+  String? _activePlaybackRequest;
+  Timer? _playbackResultTimer;
+
+  /// True after this process emitted an image dialog while resolving playback.
+  bool usedScanDialog = false;
+
+  /// Updated by the current playback attempt before it sends `playAgain`.
+  void Function()? onPlaybackUserCancel;
 
   /// 首个非事件行（`SpiderHost --hold` 打完结果后 println 的那一行）。
   final Completer<String> _result = Completer<String>();
@@ -186,6 +198,15 @@ class JarSpiderHost {
   void _notifyClosed() {
     if (_closeNotified) return;
     _closeNotified = true;
+    _playbackResultTimer?.cancel();
+    _playbackResultTimer = null;
+    for (final waiter in _playbackResults.values) {
+      if (!waiter.isCompleted) {
+        waiter.completeError(StateError('常驻取流进程已关闭'));
+      }
+    }
+    _playbackResults.clear();
+    _activePlaybackRequest = null;
     final handler = _onClosed;
     _onClosed = null;
     try {
@@ -258,7 +279,12 @@ class JarSpiderHost {
       decoded = null;
     }
     if (decoded is Map && decoded['ev'] != null) {
-      _dispatchEvent(Map<String, dynamic>.from(decoded));
+      final event = Map<String, dynamic>.from(decoded);
+      if (event['ev'] == 'playResult') {
+        _completePlaybackResult(event);
+      } else {
+        _dispatchEvent(event);
+      }
       return;
     }
     if (!_result.isCompleted) _result.complete(text);
@@ -313,6 +339,74 @@ class JarSpiderHost {
         waiter.completeError(TimeoutException('常驻取流进程超时未返回'));
       }
     });
+  }
+
+  /// Requests another episode from this authenticated spider instance.
+  /// Requests are serialized both here and in the native playback worker.
+  Future<String> playAgain(List<String> args, {required Duration timeout}) =>
+      _playAgainQueue.run(() async {
+        if (!alive) throw StateError('常驻取流进程已关闭');
+        final id = 'play-${++_playbackRequestSequence}';
+        final waiter = Completer<String>();
+        _playbackResults[id] = waiter;
+        _activePlaybackRequest = id;
+        _armPlaybackResultTimeout(id, timeout);
+        final write = Future<void>.sync(() {
+          _stdin.writeln(
+            jsonEncode({'cmd': 'playAgain', 'id': id, 'args': args}),
+          );
+          return _stdin.flush().timeout(const Duration(seconds: 2));
+        });
+        try {
+          final values = await Future.wait<Object?>([
+            waiter.future,
+            write,
+          ], eagerError: true);
+          return values.first as String;
+        } on TimeoutException {
+          // A timed-out call may still be using the source object; discard the JVM so a
+          // later episode cannot overlap that request.
+          await killNow();
+          throw TimeoutException('常驻取流进程超时未返回');
+        } finally {
+          _playbackResultTimer?.cancel();
+          _playbackResultTimer = null;
+          _playbackResults.remove(id);
+          if (_activePlaybackRequest == id) _activePlaybackRequest = null;
+        }
+      });
+
+  void extendPlaybackResultTimeout(Duration timeout) {
+    final id = _activePlaybackRequest;
+    if (id != null) _armPlaybackResultTimeout(id, timeout);
+  }
+
+  void markScanDialogUsed() => usedScanDialog = true;
+
+  void _armPlaybackResultTimeout(String id, Duration timeout) {
+    final waiter = _playbackResults[id];
+    if (waiter == null || waiter.isCompleted) return;
+    _playbackResultTimer?.cancel();
+    _playbackResultTimer = Timer(timeout, () {
+      if (!waiter.isCompleted) {
+        waiter.completeError(TimeoutException('常驻取流进程超时未返回'));
+      }
+    });
+  }
+
+  void _completePlaybackResult(Map<String, dynamic> event) {
+    final id = (event['id'] ?? '').toString();
+    final waiter = _playbackResults[id];
+    if (waiter == null || waiter.isCompleted) return;
+    if (_activePlaybackRequest == id) {
+      _playbackResultTimer?.cancel();
+      _playbackResultTimer = null;
+    }
+    if (event['ok'] == true) {
+      waiter.complete('${event['data'] ?? ''}');
+    } else {
+      waiter.completeError(StateError('${event['data'] ?? '播放失败'}'));
+    }
   }
 
   /// 向宿主发一条 UI 命令（点击节点 / 输入文本 / 点对话框按钮 / 关闭对话框）。

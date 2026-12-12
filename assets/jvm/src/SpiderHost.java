@@ -183,8 +183,10 @@ public class SpiderHost {
         // The shell's site instance is initialized on the host thread; only playerContent
         // moves to a worker, matching the original scan path and preserving init thread state.
         final Object spider = newSpider(env, callClass, invocation);
-        Future<String> call = WORKERS.submit(() -> dispatchMethod(spider, callMethod, invocation));
-        Thread commands = new Thread(() -> readHoldCommands(mainGson), "misatv-playback-ui");
+        Future<String> call = PLAYBACK_WORKER.submit(() -> dispatchMethod(spider, callMethod, invocation));
+        PlaybackHoldSession playback = new PlaybackHoldSession(spider, invocation);
+        Thread commands = new Thread(
+            () -> readHoldCommands(mainGson, realOut, playback), "misatv-playback-ui");
         commands.setDaemon(true);
         commands.start();
         try {
@@ -459,6 +461,16 @@ public class SpiderHost {
         }
       });
 
+  /** Keeps one scanned spider instance on one worker while episodes switch. */
+  private static final java.util.concurrent.ExecutorService PLAYBACK_WORKER =
+      java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        @Override public Thread newThread(Runnable r) {
+          Thread th = new Thread(r, "misatv-playback-call");
+          th.setDaemon(true);
+          return th;
+        }
+      });
+
   /** 单行信封（多线程并发写同一 stdout → 必须同步，避免两行交错成半个 JSON） */
   private static void writeEnvelope(PrintStream realOut, com.google.gson.Gson gson, String id, boolean ok, String data) {
     LinkedHashMap<String, Object> out = new LinkedHashMap<String, Object>();
@@ -527,19 +539,78 @@ public class SpiderHost {
     }
   }
 
-  private static void readHoldCommands(com.google.gson.Gson gson) {
+  private static final class PlaybackHoldSession {
+    final Object spider;
+    final String ext;
+
+    PlaybackHoldSession(Object spider, String[] initialArgs) {
+      this.spider = spider;
+      this.ext = initialArgs.length > 0 && initialArgs[0] != null ? initialArgs[0] : "";
+    }
+  }
+
+  private static void handleHoldCommand(
+      String line,
+      com.google.gson.Gson gson,
+      PrintStream realOut,
+      PlaybackHoldSession playback) {
+    if (line == null || line.trim().isEmpty()) return;
+    try {
+      com.google.gson.JsonObject cmd = gson.fromJson(line.trim(), com.google.gson.JsonObject.class);
+      if (cmd == null || !cmd.has("cmd")) return;
+      String name = cmd.get("cmd").getAsString();
+      if (!"playAgain".equals(name) || playback == null) {
+        handleUiCommand(cmd);
+        return;
+      }
+      String id = cmd.has("id") && !cmd.get("id").isJsonNull()
+          ? cmd.get("id").getAsString() : "";
+      com.google.gson.JsonArray args = cmd.has("args") && cmd.get("args").isJsonArray()
+          ? cmd.getAsJsonArray("args") : new com.google.gson.JsonArray();
+      final String[] invocation = new String[args.size() + 1];
+      invocation[0] = playback.ext;
+      for (int i = 0; i < args.size(); i++) {
+        invocation[i + 1] = args.get(i).isJsonNull() ? "" : args.get(i).getAsString();
+      }
+      PLAYBACK_WORKER.execute(() -> {
+        boolean ok = false;
+        String data = "";
+        try {
+          data = dispatchMethod(playback.spider, "playerContent", invocation);
+          ok = true;
+        } catch (Throwable t) {
+          Throwable cause = unwrap(t);
+          data = cause.getClass().getName() + ": " + cause.getMessage();
+          StackTraceElement[] st = cause.getStackTrace();
+          for (int i = 0; i < Math.min(4, st.length); i++) {
+            System.err.println("    at " + st[i]);
+          }
+        }
+        LinkedHashMap<String, Object> event = new LinkedHashMap<String, Object>();
+        event.put("ev", "playResult");
+        event.put("id", id);
+        event.put("ok", ok);
+        event.put("data", data == null ? "" : data);
+        emitEvent(realOut, gson, event);
+      });
+    } catch (Throwable ignored) {
+      // Unknown stdin lines are ignored for backward compatibility with --hold.
+    }
+  }
+
+  private static void readHoldCommands(
+      com.google.gson.Gson gson, PrintStream realOut, PlaybackHoldSession playback) {
     try {
       BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
       String line;
       while ((line = in.readLine()) != null) {
         if ("quit".equals(line.trim())) break;
-        handleHoldCommand(line, gson);
+        handleHoldCommand(line, gson, realOut, playback);
       }
     } catch (Throwable t) {
       System.err.println("[SpiderHost] stdin 命令读取失败: " + t);
     }
-    // EOF and quit both mean the owner released this hold process. This also interrupts a
-    // playerContent thread that is still waiting for the scan dialog to be canceled.
+    // EOF and quit release the cached authenticated spider and its local playback services.
     System.exit(0);
   }
 

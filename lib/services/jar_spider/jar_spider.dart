@@ -15,6 +15,7 @@ import '../../core/platform/process_job.dart';
 import '../../core/net/doh_client_io.dart';
 import '../../core/net/proxy_runtime.dart';
 import '../../core/net/url_utils.dart';
+import '../../core/utils/async_serial_queue.dart';
 import '../../core/utils/file_url.dart';
 import '../../models/site_config.dart';
 import '../../models/spider_dialog.dart';
@@ -197,8 +198,14 @@ class JarSpiderService {
   /// 正在为播放而常驻的取流进程（壳内自解链 / 多线程取流服务就在它内存里）。
   JarSpiderHost? _playHost;
   JarSpiderHost? _pendingPlayHost;
+  JarSpiderHost? _scanHost;
+  JarSpiderHost? _pendingScanHost;
+  String? _scanSourceKey;
   Timer? _playReaper;
+  Timer? _scanReaper;
   _PlaybackScanAttempt? _activePlaybackScanAttempt;
+  final AsyncSerialQueue _playQueue = AsyncSerialQueue();
+  int _playQueueGeneration = 0;
 
   /// 播放回退专用的 serve host（唯一 pool key，播放结束后直接关闭）。
   JarServeHost? _playServeHost;
@@ -984,91 +991,188 @@ class JarSpiderService {
   bool supportsWindowsNativePlaybackScan(String flag) =>
       _usesWindowsNativePlaybackScan(flag);
 
+  String _playbackScanSourceKey(SourceBean site) {
+    final ext = enrichSpiderExt(site.ext, driveTokens?.call() ?? const {});
+    return '${site.key}\u0000${site.api}\u0000${_jarUrlOf(site)}\u0000$ext';
+  }
+
   Future<PlayResult?> play(
     SourceBean site,
     String flag,
     String id, {
     List<String> vipFlags = const [],
     bool retryAuth = true,
+  }) {
+    final sourceKey = _playbackScanSourceKey(site);
+    final scanRequest = _usesWindowsNativePlaybackScan(flag);
+    final previous = _activePlaybackScanAttempt;
+    final serialize =
+        scanRequest ||
+        (previous?.interactiveScan ?? false) ||
+        _scanHost != null ||
+        _pendingScanHost != null;
+    if (previous != null && (previous.sourceKey != sourceKey || !serialize)) {
+      if (previous.sourceKey != sourceKey) _playQueueGeneration++;
+      previous.cancelled = true;
+      unawaited(_cancelPendingPlayback(previous));
+    }
+    final generation = _playQueueGeneration;
+    Future<PlayResult?> run() {
+      if (generation != _playQueueGeneration) {
+        return Future.value(PlayResult(url: '', flag: flag, message: '播放已取消'));
+      }
+      return _playNow(site, flag, id, vipFlags: vipFlags, retryAuth: retryAuth);
+    }
+
+    return serialize ? _playQueue.run(run) : run();
+  }
+
+  Future<void> _cancelPendingPlayback(_PlaybackScanAttempt attempt) async {
+    if (!identical(_activePlaybackScanAttempt, attempt)) return;
+    final scan = _pendingScanHost;
+    if (scan != null) {
+      await _releaseScanHost(expected: scan);
+      return;
+    }
+    final host = _pendingPlayHost;
+    if (host != null && identical(_pendingPlayHost, host)) {
+      _pendingPlayHost = null;
+      if (identical(_playHost, host)) _playHost = null;
+      await host.close();
+    }
+  }
+
+  Future<PlayResult?> _playNow(
+    SourceBean site,
+    String flag,
+    String id, {
+    List<String> vipFlags = const [],
+    bool retryAuth = true,
   }) async {
-    final scanAttempt = _PlaybackScanAttempt();
-    _activePlaybackScanAttempt?.cancelled = true;
+    final interactiveScan = _usesWindowsNativePlaybackScan(flag);
+    final sourceKey = _playbackScanSourceKey(site);
+    final scanAttempt = _PlaybackScanAttempt(
+      sourceKey: sourceKey,
+      interactiveScan: interactiveScan,
+    );
     _activePlaybackScanAttempt = scanAttempt;
     await _releasePlayHost();
     if (scanAttempt.cancelled) {
       return PlayResult(url: '', flag: flag, message: '播放已取消');
     }
-    _nativeDriveFailed = false;
-    final interactiveScan = _usesWindowsNativePlaybackScan(flag);
-    if (site.api.toLowerCase().contains('hmys')) {
-      final hymsUrl = await _hymsNative?.resolve(id);
-      if (scanAttempt.cancelled) {
-        return PlayResult(url: '', flag: flag, message: '播放已取消');
-      }
-      if (hymsUrl != null) {
-        AppLog.i('jar', '海绵原生两段取链成功 url=${shorten(hymsUrl, 140)}');
-        return PlayResult(
-          url: hymsUrl,
-          flag: flag,
-          headers: const {'Accept': '*/*', 'User-Agent': 'Mozi'},
-        );
-      }
+    final oldScanHost = _scanHost;
+    if (oldScanHost != null &&
+        (!oldScanHost.alive || _scanSourceKey != sourceKey)) {
+      await _releaseScanHost(expected: oldScanHost);
     }
-    // 播放地址本身就是百度 / UC 分享（含 FTY 描述符）：先走原生「免转存」取链，
-    // 绕开 jar 侧依赖 App「do=pan」路由的地址（桌面端没有该路由）。
-    final native = await _resolveNativeDrivePlay(flag, id);
     if (scanAttempt.cancelled) {
       return PlayResult(url: '', flag: flag, message: '播放已取消');
     }
-    if (native != null) return native;
-    // 已知这只蜘蛛的 playerContent 不处理 CDN 挑战：直接走专用 serve host，
-    // 不再先起一只必然失败的 --hold 进程。
-    if (!interactiveScan && _servePlaySites.contains(site.key)) {
-      final preferred = await _playViaServe(site, flag, id, vipFlags);
+    String? reusedText;
+    if (interactiveScan) {
+      final cached = _scanHost;
+      if (cached != null && cached.alive && _scanSourceKey == sourceKey) {
+        _scanReaper?.cancel();
+        _scanReaper = null;
+        _pendingScanHost = cached;
+        cached.onPlaybackUserCancel = () => scanAttempt.cancelled = true;
+        try {
+          reusedText = await cached.playAgain([
+            flag,
+            id,
+            vipFlags.join(','),
+          ], timeout: Duration(seconds: site.timeout + 120));
+          if (scanAttempt.cancelled) {
+            await _releasePlayHostForAttempt(scanAttempt);
+            return PlayResult(url: '', flag: flag, message: '扫码授权已取消');
+          }
+          _playHost = cached;
+          _pendingScanHost = null;
+          AppLog.i('jar', '复用已扫码授权的蜘蛛进程 pid=${cached.pid} source=${site.key}');
+        } catch (error) {
+          if (scanAttempt.cancelled) {
+            await _releasePlayHostForAttempt(scanAttempt);
+            return PlayResult(url: '', flag: flag, message: '扫码授权已取消');
+          }
+          AppLog.w('jar', '已扫码蜘蛛续播失败，关闭会话并重新启动：$error');
+          _pendingScanHost = null;
+          await _releaseScanHost(expected: cached);
+        }
+      }
+    }
+    _nativeDriveFailed = false;
+    var text = reusedText ?? '';
+    if (reusedText == null) {
+      if (site.api.toLowerCase().contains('hmys')) {
+        final hymsUrl = await _hymsNative?.resolve(id);
+        if (scanAttempt.cancelled) {
+          return PlayResult(url: '', flag: flag, message: '播放已取消');
+        }
+        if (hymsUrl != null) {
+          AppLog.i('jar', '海绵原生两段取链成功 url=${shorten(hymsUrl, 140)}');
+          return PlayResult(
+            url: hymsUrl,
+            flag: flag,
+            headers: const {'Accept': '*/*', 'User-Agent': 'Mozi'},
+          );
+        }
+      }
+      // 播放地址本身就是百度 / UC 分享（含 FTY 描述符）：先走原生「免转存」取链，
+      // 绕开 jar 侧依赖 App「do=pan」路由的地址（桌面端没有该路由）。
+      final native = await _resolveNativeDrivePlay(flag, id);
       if (scanAttempt.cancelled) {
         return PlayResult(url: '', flag: flag, message: '播放已取消');
       }
-      if (preferred != null) return preferred;
-    }
-    // ★ 原生免转存失败后（已绑定凭据但分享参数 / 登录态不对），优先复用
-    //   **浏览池里已经预热好的** serve host 再试一次。
-    //
-    //   实测（2026-11-17 12:29 / 12:33）原生 `-7` 失败后直接走 `--hold`：
-    //     12:29:10 失败 → 12:29:18 hold 就绪（8.0s）→ resolve 9179ms
-    //     12:33:10 失败 → 12:33:19 hold 就绪（9.0s）→ resolve 10251ms
-    //   而启动预热「预热完成 玩偶」留下的 serve host 一直在，取一次
-    //   playerContent 只要 1~3 秒 —— 用户点百度线路时就是这 8 秒白等。
-    //
-    //   只在这一种情形下插入这条快速路径：它的 `playerContent` 与 `--hold` 走
-    //   同一个 SpiderPool 实例语义，拿到的地址形态一致，属于「可能成功、失败也
-    //   不比原来慢」的重试。
-    if (!interactiveScan && _nativeDriveFailed) {
-      final warm = await _playViaServe(
+      if (native != null) return native;
+      // 已知这只蜘蛛的 playerContent 不处理 CDN 挑战：直接走专用 serve host，
+      // 不再先起一只必然失败的 --hold 进程。
+      if (!interactiveScan && _servePlaySites.contains(site.key)) {
+        final preferred = await _playViaServe(site, flag, id, vipFlags);
+        if (scanAttempt.cancelled) {
+          return PlayResult(url: '', flag: flag, message: '播放已取消');
+        }
+        if (preferred != null) return preferred;
+      }
+      // ★ 原生免转存失败后（已绑定凭据但分享参数 / 登录态不对），优先复用
+      //   **浏览池里已经预热好的** serve host 再试一次。
+      //
+      //   实测（2026-11-17 12:29 / 12:33）原生 `-7` 失败后直接走 `--hold`：
+      //     12:29:10 失败 → 12:29:18 hold 就绪（8.0s）→ resolve 9179ms
+      //     12:33:10 失败 → 12:33:19 hold 就绪（9.0s）→ resolve 10251ms
+      //   而启动预热「预热完成 玩偶」留下的 serve host 一直在，取一次
+      //   playerContent 只要 1~3 秒 —— 用户点百度线路时就是这 8 秒白等。
+      //
+      //   只在这一种情形下插入这条快速路径：它的 `playerContent` 与 `--hold` 走
+      //   同一个 SpiderPool 实例语义，拿到的地址形态一致，属于「可能成功、失败也
+      //   不比原来慢」的重试。
+      if (!interactiveScan && _nativeDriveFailed) {
+        final warm = await _playViaServe(
+          site,
+          flag,
+          id,
+          vipFlags,
+          reuseWarm: true,
+        );
+        if (scanAttempt.cancelled) {
+          return PlayResult(url: '', flag: flag, message: '播放已取消');
+        }
+        if (warm != null) {
+          AppLog.i('jar', '原生免转存失败后复用预热 serve host 取链成功 ${site.key}');
+          return warm;
+        }
+        AppLog.i('jar', '预热 serve host 也未取到，退回 --hold ${site.key}');
+      }
+      // 加固壳的取流地址指向**这个 JVM 自己**（壳内多线程取流服务 / 宿主代理），
+      // 所以播放必须在「打完结果后不退出」的常驻进程里跑。
+      text = await _invokePlay(
         site,
         flag,
         id,
         vipFlags,
-        reuseWarm: true,
+        retryAuth: retryAuth,
+        scanAttempt: scanAttempt,
       );
-      if (scanAttempt.cancelled) {
-        return PlayResult(url: '', flag: flag, message: '播放已取消');
-      }
-      if (warm != null) {
-        AppLog.i('jar', '原生免转存失败后复用预热 serve host 取链成功 ${site.key}');
-        return warm;
-      }
-      AppLog.i('jar', '预热 serve host 也未取到，退回 --hold ${site.key}');
     }
-    // 加固壳的取流地址指向**这个 JVM 自己**（壳内多线程取流服务 / 宿主代理），
-    // 所以播放必须在「打完结果后不退出」的常驻进程里跑。
-    var text = await _invokePlay(
-      site,
-      flag,
-      id,
-      vipFlags,
-      retryAuth: retryAuth,
-      scanAttempt: scanAttempt,
-    );
     var result = normalizeSpiderPlay(text, flag);
     if (scanAttempt.cancelled) {
       await _releasePlayHostForAttempt(scanAttempt);
@@ -1142,6 +1246,9 @@ class JarSpiderService {
       );
     }
     final host = _playHost;
+    if (host != null && result.url.isNotEmpty && host.usedScanDialog) {
+      await _rememberPlaybackScanHost(host, sourceKey);
+    }
     if (text.trim().isEmpty) {
       await _releasePlayHostForAttempt(scanAttempt);
       return null;
@@ -1631,6 +1738,7 @@ class JarSpiderService {
 
   /// 播放结束/切集时释放常驻取流进程（应用退出时 stdin 关闭，子进程也会自行退出）。
   Future<void> stopPlayback() {
+    _playQueueGeneration++;
     _activePlaybackScanAttempt?.cancelled = true;
     return _releasePlayHost();
   }
@@ -1814,6 +1922,10 @@ class JarSpiderService {
   void holdPlaybackForExternal() {
     if (_playHost == null && _playServeHost == null) return;
     _playReaper?.cancel();
+    if (_playHost != null && identical(_playHost, _scanHost)) {
+      _playReaper = null;
+      return;
+    }
     _playReaper = Timer(const Duration(hours: 6), () {
       unawaited(_releasePlayHost());
     });
@@ -1832,13 +1944,21 @@ class JarSpiderService {
 
   /// 应用退出：直接结束常驻取流 / 浏览进程，不等 JVM 自己退。
   Future<void> shutdown() async {
+    _playQueueGeneration++;
     _activePlaybackScanAttempt?.cancelled = true;
     _playReaper?.cancel();
     _playReaper = null;
+    _scanReaper?.cancel();
+    _scanReaper = null;
     final host = _playHost;
     _playHost = null;
     final pendingHost = _pendingPlayHost;
     _pendingPlayHost = null;
+    final scanHost = _scanHost;
+    _scanHost = null;
+    _scanSourceKey = null;
+    final pendingScanHost = _pendingScanHost;
+    _pendingScanHost = null;
     final playServe = _playServeHost;
     _playServeHost = null;
     _playServeKey = null;
@@ -1857,17 +1977,70 @@ class JarSpiderService {
       if (host != null) host.killNow(),
       if (pendingHost != null && !identical(pendingHost, host))
         pendingHost.killNow(),
+      if (scanHost != null && !identical(scanHost, host)) scanHost.killNow(),
+      if (pendingScanHost != null &&
+          !identical(pendingScanHost, host) &&
+          !identical(pendingScanHost, scanHost))
+        pendingScanHost.killNow(),
       for (final item in hosts) item.killNow(),
     ]);
   }
 
   void _keepPlayHost(JarSpiderHost host) {
     _playReaper?.cancel();
+    _playReaper = null;
+    _playHost = host;
+    if (identical(host, _scanHost)) return;
     // 兜底：播放器异常未回调时，最多留 2 小时
     _playReaper = Timer(const Duration(hours: 2), () {
       unawaited(_releasePlayHost());
     });
-    _playHost = host;
+  }
+
+  Future<void> _rememberPlaybackScanHost(
+    JarSpiderHost host,
+    String sourceKey,
+  ) async {
+    if (!host.alive || !host.usedScanDialog) return;
+    final previous = _scanHost;
+    _scanReaper?.cancel();
+    _scanReaper = null;
+    _scanHost = host;
+    _scanSourceKey = sourceKey;
+    if (previous != null && !identical(previous, host)) {
+      await previous.close();
+    }
+  }
+
+  void _scheduleScanHostReaper(JarSpiderHost host) {
+    if (!identical(_scanHost, host) ||
+        identical(_playHost, host) ||
+        identical(_pendingScanHost, host)) {
+      return;
+    }
+    _scanReaper?.cancel();
+    _scanReaper = Timer(const Duration(hours: 2), () {
+      unawaited(_releaseScanHost(expected: host));
+    });
+  }
+
+  Future<void> _releaseScanHost({JarSpiderHost? expected}) async {
+    final host = _scanHost;
+    if (host == null || (expected != null && !identical(host, expected))) {
+      return;
+    }
+    _scanReaper?.cancel();
+    _scanReaper = null;
+    _scanHost = null;
+    _scanSourceKey = null;
+    if (identical(_playHost, host)) {
+      _playReaper?.cancel();
+      _playReaper = null;
+      _playHost = null;
+    }
+    if (identical(_pendingScanHost, host)) _pendingScanHost = null;
+    if (identical(_pendingPlayHost, host)) _pendingPlayHost = null;
+    await host.close();
   }
 
   /// 回退到 serve host 取流成功后 pin 住它：壳内取流服务就在这只 JVM 里，
@@ -1913,22 +2086,43 @@ class JarSpiderService {
     await host.close();
   }
 
-  Future<void> _releasePlayHost() async {
+  Future<void> _releasePlayHost({bool preserveScanHost = true}) async {
     _playReaper?.cancel();
     _playReaper = null;
     final host = _playHost;
     _playHost = null;
     final pendingHost = _pendingPlayHost;
     _pendingPlayHost = null;
+    final pendingScanHost = _pendingScanHost;
+    _pendingScanHost = null;
     final playServe = _playServeHost;
     final playServeKey = _playServeKey;
     final playServeBorrowed = _playServeBorrowed;
     _playServeHost = null;
     _playServeKey = null;
     _playServeBorrowed = false;
-    await host?.close();
-    if (pendingHost != null && !identical(pendingHost, host)) {
+    if (pendingScanHost != null) {
+      await _releaseScanHost(expected: pendingScanHost);
+    }
+    if (host != null && identical(host, _scanHost) && preserveScanHost) {
+      _scheduleScanHostReaper(host);
+    } else if (host != null) {
+      if (identical(host, _scanHost)) {
+        await _releaseScanHost(expected: host);
+      } else {
+        await host.close();
+      }
+    }
+    if (pendingHost != null &&
+        !identical(pendingHost, host) &&
+        !identical(pendingHost, pendingScanHost)) {
       await pendingHost.close();
+    }
+    if (pendingScanHost == null &&
+        host != null &&
+        identical(host, _scanHost) &&
+        !preserveScanHost) {
+      await _releaseScanHost(expected: host);
     }
     await _disposePlayServeHost(playServe, playServeKey, playServeBorrowed);
   }
@@ -1937,7 +2131,7 @@ class JarSpiderService {
     if (attempt != null && !identical(_activePlaybackScanAttempt, attempt)) {
       return;
     }
-    await _releasePlayHost();
+    await _releasePlayHost(preserveScanHost: !(attempt?.cancelled ?? false));
   }
 
   /// 播放结果里的「缺少网盘凭据 / 网盘接口失效」提示 → provider（已绑定才重试）。
@@ -1987,8 +2181,10 @@ class JarSpiderService {
   /// 网盘凭据变更后重置蜘蛛进程：常驻 JVM 的 prefs 种子只在启动时读一次，
   /// 不换进程就会一直用「绑定前」的空值（表现：已登录仍提示去配置中心）。
   Future<void> _resetForDriveChange() async {
+    _playQueueGeneration++;
     AppLog.i('jar', '网盘凭据变更：释放常驻取流/浏览进程');
-    await _releasePlayHost();
+    await _releasePlayHost(preserveScanHost: false);
+    await _releaseScanHost();
     for (final key in _servePools.keys.toList()) {
       await _closeServePool(key);
     }
@@ -4712,10 +4908,8 @@ class JarSpiderService {
       }
       if (playbackScanDialogs) {
         _pendingPlayHost = host;
-        final dialogs = _JarPlaybackDialogBridge(
-          host,
-          onUserCancel: () => scanAttempt.cancelled = true,
-        );
+        host.onPlaybackUserCancel = () => scanAttempt.cancelled = true;
+        final dialogs = _JarPlaybackDialogBridge(host);
         host.onEvent = dialogs.onEvent;
         host.onClosed = dialogs.close;
       }
@@ -5552,14 +5746,20 @@ class JarActionOutcome {
 }
 
 class _PlaybackScanAttempt {
+  _PlaybackScanAttempt({
+    required this.sourceKey,
+    required this.interactiveScan,
+  });
+
+  final String sourceKey;
+  final bool interactiveScan;
   bool cancelled = false;
 }
 
 class _JarPlaybackDialogBridge {
-  _JarPlaybackDialogBridge(this._host, {this.onUserCancel});
+  _JarPlaybackDialogBridge(this._host);
 
   final JarSpiderHost _host;
-  final void Function()? onUserCancel;
   final Map<String, Completer<void>> _dismissals = {};
   Future<void> _presentationTail = Future<void>.value();
   bool _closed = false;
@@ -5580,11 +5780,14 @@ class _JarPlaybackDialogBridge {
         unawaited(_host.sendUiCommand({'cmd': 'dismiss', 'dlg': dialog.id}));
         return;
       }
+      _host.markScanDialogUsed();
       _host.extendFirstResultTimeout(const Duration(minutes: 2));
+      _host.extendPlaybackResultTimeout(const Duration(minutes: 2));
       final dismissed = Completer<void>();
       _dismissals[dialog.id] = dismissed;
       final presenter = _spiderPlaybackDialogPresenter;
       if (presenter == null) {
+        _host.onPlaybackUserCancel?.call();
         unawaited(_host.sendUiCommand({'cmd': 'cancel', 'dlg': dialog.id}));
         dismissed.complete();
         return;
@@ -5595,16 +5798,13 @@ class _JarPlaybackDialogBridge {
             if (_closed || !_host.alive || dismissed.isCompleted) return;
             await presenter(
               dialog,
-              _JarPlaybackDialogHost(
-                _host,
-                dialog.id,
-                onUserCancel: onUserCancel,
-              ),
+              _JarPlaybackDialogHost(_host, dialog.id),
               dismissed.future,
             );
           })
           .catchError((Object error, StackTrace stack) {
             AppLog.w('jar', '播放授权对话框显示失败：$error');
+            _host.onPlaybackUserCancel?.call();
             unawaited(_host.sendUiCommand({'cmd': 'cancel', 'dlg': dialog.id}));
           });
       return;
@@ -5627,11 +5827,10 @@ class _JarPlaybackDialogBridge {
 }
 
 class _JarPlaybackDialogHost implements SpiderDialogHost {
-  _JarPlaybackDialogHost(this._host, this._dialogId, {this.onUserCancel});
+  _JarPlaybackDialogHost(this._host, this._dialogId);
 
   final JarSpiderHost _host;
   final String _dialogId;
-  final void Function()? onUserCancel;
   bool _cancelSent = false;
 
   @override
@@ -5657,7 +5856,7 @@ class _JarPlaybackDialogHost implements SpiderDialogHost {
   Future<void> cancel(String dialogId) {
     if (dialogId != _dialogId || _cancelSent) return Future<void>.value();
     _cancelSent = true;
-    onUserCancel?.call();
+    _host.onPlaybackUserCancel?.call();
     return _send({'cmd': 'cancel', 'dlg': _dialogId});
   }
 
