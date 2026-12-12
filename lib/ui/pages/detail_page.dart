@@ -422,6 +422,28 @@ class _DetailPageState extends State<DetailPage> {
     final config = app.config;
     if (config == null) return;
 
+    // The standalone player owns a separate Flutter isolate and its own
+    // JarSpiderService. Start playback there so the first QR authorization and
+    // later episode switches share that same authenticated JVM.
+    if (site.isJarSpider &&
+        app.sourceService.jar.supportsWindowsNativePlaybackScan(flag) &&
+        shouldUseStandalonePlayer(app)) {
+      await openVodPlayer(
+        context,
+        app,
+        PlayerSession(
+          detail: detail,
+          site: site,
+          flag: flag,
+          episodeIndex: index,
+          episodes: episodes,
+          startPositionMs: startMs,
+        ),
+        rootNavigator: true,
+      );
+      return;
+    }
+
     var cancelled = false;
     var stopped = false;
     final gate = ValueNotifier<_PlayGateState>(const _PlayGateState.loading());
