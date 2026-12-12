@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/models/user_data.dart';
-import 'package:kniephos/models/vod.dart';
-import 'package:kniephos/services/drive/drive_guest.dart';
-import 'package:kniephos/services/drive/quark_guest.dart';
-import 'package:kniephos/services/drive/uc_guest.dart';
+import 'package:juju/models/user_data.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/drive/drive_guest.dart';
+import 'package:juju/services/drive/quark_guest.dart';
+import 'package:juju/services/drive/uc_guest.dart';
 
 GuestResponse _json(Map<String, Object?> body) => GuestResponse(
   status: 200,
