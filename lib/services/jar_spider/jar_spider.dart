@@ -4896,10 +4896,12 @@ class JarSpiderService {
     if (scanAttempt?.cancelled ?? false) {
       throw SourceException('播放已取消');
     }
+    final environment = _spiderUtf8Environment(argv, [ext, ...args]);
     try {
       final host = await JarSpiderHost.start(
         java: java,
         argv: argv,
+        environment: environment,
         timeout: timeout,
       );
       if (scanAttempt?.cancelled ?? false) {
@@ -5349,6 +5351,9 @@ class JarSpiderService {
     required String jvmDir,
     List<String> extraProps = const [],
   }) async {
+    final useHost = extraProps.any(
+      (prop) => prop.startsWith('-Dmisatv.spider.credentialsDir='),
+    );
     final argv = <String>[
       '-noverify',
       '-Xms16m',
@@ -5377,7 +5382,7 @@ class JarSpiderService {
       ...ProxyRuntime.instance.jvmProps,
       '-cp',
       classpath.join(';'),
-      'SpiderRunner',
+      useHost ? 'SpiderHost' : 'SpiderRunner',
       jar,
       className,
       method,
@@ -5385,8 +5390,16 @@ class JarSpiderService {
       ...args,
     ];
     argv.insert(0, await _jvmErrorFile());
+    final environment = useHost
+        ? _spiderUtf8Environment(argv, [ext, ...args])
+        : null;
     try {
-      final result = await _runProcess(java, argv, timeout: timeout);
+      final result = await _runProcess(
+        java,
+        argv,
+        timeout: timeout,
+        environment: environment,
+      );
       final stdoutText = result.stdout.trim();
       if (result.timedOut) {
         AppLog.e('jar', '一次性进程超时 class=$className method=$method');
@@ -5416,6 +5429,23 @@ class JarSpiderService {
     } on ProcessException catch (e) {
       throw SourceException('JVM 启动失败：${e.message}');
     }
+  }
+
+  Map<String, String>? _spiderUtf8Environment(
+    List<String> argv,
+    List<String> invocation,
+  ) {
+    if (!Platform.isWindows) return null;
+    // Windows JDK 17 decodes argv using the native code page. Send a lossless
+    // copy of Unicode arguments while keeping argv compatible with older JARs.
+    final environment = <String, String>{
+      for (final (index, arg) in invocation.indexed)
+        if (arg.codeUnits.any((unit) => unit > 0x7f))
+          'MISATV_SPIDER_UTF8_ARG_$index': base64Encode(utf8.encode(arg)),
+    };
+    if (environment.isEmpty) return null;
+    argv.insert(0, '-Dmisatv.spider.utf8Args=true');
+    return environment;
   }
 
   Future<List<String>> _proxyProps(String jarPath) async {
@@ -5451,8 +5481,9 @@ class JarSpiderService {
     String exe,
     List<String> args, {
     required Duration timeout,
+    Map<String, String>? environment,
   }) async {
-    final proc = await Process.start(exe, args);
+    final proc = await Process.start(exe, args, environment: environment);
     final outFuture = proc.stdout.transform(utf8.decoder).join();
     final errFuture = proc.stderr.transform(utf8.decoder).join();
     // d2j / dex 修复 / 一次性 SpiderRunner 都属于内部运行时：应用崩溃时
