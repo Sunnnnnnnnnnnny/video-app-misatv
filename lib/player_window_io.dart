@@ -91,6 +91,8 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
     driveTokens: driveTokens,
   );
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
+  sourceService.jar.guestDriveEnabled = () =>
+      state.playerSettings.driveGuestLinks;
   await state.init(playerWindow: true);
   driveSeed.addAll(state.driveLocalSeed);
   state.addListener(
@@ -121,6 +123,7 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
     davAuth: (id) => state.davService.authHeader(id),
     jvmProxyPort: () => sourceService.jar.activeHostProxyPort,
     catVodPort: (id) => NodeCatVodService.shared.ensurePort(id),
+    guestDriveEnabled: () => state.playerSettings.driveGuestLinks,
     externalEpisodeResolver: externalPlaylist.resolveEpisode,
   );
   ProxyRules.relayBase = () => LocalRelay.instance.baseUrl;

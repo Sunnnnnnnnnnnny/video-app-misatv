@@ -176,8 +176,8 @@ Future<void> _bootstrap(
   await _initCrashReporting();
   AppLog.i('app', '日志目录: ${AppLog.directory}');
   // 构建标记：排查「改了没生效」时，用它确认 APK 到底是不是含最新改动的这一版。
-  AppLog.i('app', '构建标记: aowu-bridge-2026-12-10f');
-  AppLog.i('app', '构建特性: 壳本地代理不再被改写 + 备注网址开配置页');
+  AppLog.i('app', '构建标记: aowu-bridge-2026-12-10g');
+  AppLog.i('app', '构建特性: 网盘免登录直链 + 安卓SurfaceView + Windows全屏瞬切');
 
   // 沉浸 Hero 的可选字体包：后台恢复已安装字体，不阻塞首屏。
   unawaited(HeroFontService.instance.init());
@@ -218,6 +218,9 @@ Future<void> _bootstrap(
   );
   // 播放失败时由 AppState 按需刷新网盘会话（夸克 `/member` 补发新 `__puus`）。
   sourceService.jar.refreshDriveSession = state.refreshDriveSession;
+  // 网盘「免登录直链」开关（设置页）：开启后未绑账号时走游客取链。
+  sourceService.jar.guestDriveEnabled = () =>
+      state.playerSettings.driveGuestLinks;
   // init() 内部每一步已有独立兜底；这里再兜一层：即使 init() 中途抛错，
   // 也要降级启动（空订阅、直连播放），而不是卡在开屏。
   try {
@@ -325,6 +328,7 @@ Future<void> _bootstrap(
         cacheDir: () => p.join(support, 'cache', 'stream'),
         cacheEnabled: () => state.playerSettings.streamCache,
         cacheLimitMb: () => state.playerSettings.streamCacheMb,
+        guestDriveEnabled: () => state.playerSettings.driveGuestLinks,
         externalEpisodeResolver: externalPlaylist.resolveEpisode,
       );
     } catch (e) {

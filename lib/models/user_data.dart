@@ -375,6 +375,7 @@ class PlayerSettings {
     this.bossKey = kUnsetBossKey,
     this.useFfmpeg = true,
     this.miniWindowDragAnywhere = false,
+    this.driveGuestLinks = false,
   });
   final double speed;
   final bool autoPlayNext;
@@ -438,6 +439,12 @@ class PlayerSettings {
   /// `off` = 关闭。
   final String bossKey;
 
+  /// 网盘「免登录直链」（默认关，用户在功能页手动开启）。
+  ///
+  /// 开启后，没有绑定夸克 / UC 账号时也能解析分享并播放（游客态取链，
+  /// 只读分享、不转存）。游客直链限速更狠且随时可能失效，所以默认关闭。
+  final bool driveGuestLinks;
+
   String get defaultCustomPlayerPathValue =>
       defaultCustomPlayerPath(defaultPlayer);
 
@@ -472,6 +479,7 @@ class PlayerSettings {
     String? tmdbReadToken,
     String? bossKey,
     bool? useFfmpeg,
+    bool? driveGuestLinks,
   }) => PlayerSettings(
     speed: speed ?? this.speed,
     useFfmpeg: useFfmpeg ?? this.useFfmpeg,
@@ -504,6 +512,7 @@ class PlayerSettings {
     tmdbApiKey: tmdbApiKey ?? this.tmdbApiKey,
     tmdbReadToken: tmdbReadToken ?? this.tmdbReadToken,
     bossKey: normalizeBossKey(bossKey ?? this.bossKey),
+    driveGuestLinks: driveGuestLinks ?? this.driveGuestLinks,
   );
 
   /// m3u8 去广告（默认关；只在点播清单上生效）。
@@ -587,6 +596,7 @@ class PlayerSettings {
     'tmdbApiKey': tmdbApiKey,
     'tmdbReadToken': tmdbReadToken,
     'bossKey': bossKey,
+    'driveGuestLinks': driveGuestLinks,
   };
 
   factory PlayerSettings.fromJson(Map<String, dynamic> j) {
@@ -646,6 +656,8 @@ class PlayerSettings {
       tmdbApiKey: (j['tmdbApiKey'] ?? '').toString().trim(),
       tmdbReadToken: (j['tmdbReadToken'] ?? '').toString().trim(),
       bossKey: normalizeBossKey((j['bossKey'] ?? '').toString()),
+      // 旧配置没有这一项：保持关闭，由用户在功能页显式开启。
+      driveGuestLinks: (j['driveGuestLinks'] as bool?) ?? false,
     );
   }
 }

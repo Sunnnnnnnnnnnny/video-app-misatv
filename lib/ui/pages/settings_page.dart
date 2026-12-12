@@ -349,6 +349,30 @@ class SettingsPageState extends State<SettingsPage> {
                                     '${app.davService.servers.length} 个服务器',
                                 onTap: () => _openDavServers(context),
                               ),
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: theme.colorScheme.outlineVariant
+                                    .withValues(alpha: 0.35),
+                              ),
+                              // fork 适配：上游的开关在功能页（fork 已删），改放这里，
+                              // 否则 driveGuestLinks 默认关且无处开启，整条游客取链
+                              // 就是死代码。
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('网盘免登录直链'),
+                                subtitle: const Text(
+                                  '没绑定夸克 / UC 账号时，用游客身份直接解析分享并播放；'
+                                  '只读分享，不转存、不写入网盘。游客直链限速更狠，'
+                                  '大文件容易缓冲；已绑定账号时仍优先走账号链路',
+                                ),
+                                value: app.playerSettings.driveGuestLinks,
+                                onChanged: (value) => app.setPlayerSettings(
+                                  app.playerSettings.copyWith(
+                                    driveGuestLinks: value,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
