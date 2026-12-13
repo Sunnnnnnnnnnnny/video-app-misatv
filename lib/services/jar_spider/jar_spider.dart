@@ -28,6 +28,7 @@ import '../drive/quark_guest.dart';
 import '../drive/quark_native.dart';
 import '../drive/uc_guest.dart';
 import '../drive/uc_native.dart';
+import '../bundled_runtime.dart';
 import '../runtime_extension.dart';
 import '../jvm/arm_bridge_runtime.dart';
 import '../relay/local_relay.dart';
@@ -3286,6 +3287,22 @@ class JarSpiderService {
   // 进程调用
   // ---------------------------------------------------------------------------
 
+  /// Windows 凭据桥（DPAPI）与蜘蛛配置持久化需要 JNA；随包 unidbg 里有一份，
+  /// 没有随包运行时时回落到 ArmBridge 下载的 jar。找不到返回 null（内存配置）。
+  /// （上游名为 _alistJna，fork 已删 AList 登录，改名 _jnaJar。）
+  Future<String?> _jnaJar() async {
+    final bundled = BundledRuntime.locate('unidbg');
+    if (bundled != null) {
+      final jna = File(p.join(bundled.path, 'jna-5.10.0.jar'));
+      if (await jna.exists() && await jna.length() > 1024) return jna.path;
+    }
+    final jars = await ArmBridgeRuntime.instance.jarPaths();
+    for (final jar in jars) {
+      if (p.basename(jar).startsWith('jna-')) return jar;
+    }
+    return null;
+  }
+
   Future<List<String>> _baseShims(String jvmDir) async {
     final shims = p.join(jvmDir, 'shims');
     final libs = Directory(p.join(jvmDir, 'libs'))
@@ -3295,7 +3312,14 @@ class JarSpiderService {
         .map((f) => f.path)
         .toList();
     final asm = p.join(jvmDir, 'd2j', 'asm-9.5.jar');
-    final jna = Platform.isWindows ? await _alistJna() : null;
+    String? jna;
+    if (Platform.isWindows) {
+      try {
+        jna = await _jnaJar();
+      } on FileSystemException {
+        AppLog.w('jar', '无法读取 JNA，继续使用内存配置');
+      }
+    }
     return [
       // 纯 Java GoProxy 影子类：让壳的 Go 代理 /health 通过（ARM Go .so 桌面不加载）。
       p.join(shims, 'go-proxy-shim.jar'),
@@ -5921,11 +5945,13 @@ class _JarDialogHost implements SpiderDialogHost {
       _send({'cmd': 'dismiss', 'dlg': dialogId});
 
   @override
-  Future<void> cancel(String dialogId) {
-    if (dialogId != _dialogId || _cancelSent) return Future<void>.value();
+  Future<void> cancel(String dialogId) async {
+    if (dialogId != _dialogId || _cancelSent) return;
     _cancelSent = true;
 
-    return _send({'cmd': 'cancel', 'dlg': _dialogId});
+    await _send({'cmd': 'cancel', 'dlg': _dialogId});
+    // Older hosts only support dismiss. New hosts already removed the ID.
+    await dismiss(_dialogId);
   }
 
   Future<void> _send(Map<String, dynamic> command) =>
@@ -6022,8 +6048,9 @@ class JarDialogSession {
       if (dialog.id.isEmpty || _dismissals.containsKey(dialog.id)) return;
       _idleTimer?.cancel();
       if (reloadLoginList != null) {
-        _revision++;
         if (dialog.image.isNotEmpty) {
+          // A plain success message must not invalidate a pending refresh.
+          _revision++;
           _scanIds.add(dialog.id);
         } else if (dialog.tree != null) {
           _loginList ??= dialog;
