@@ -468,19 +468,12 @@ class JarSpiderAndroidService extends JarSpiderService {
           final more = MovieParser.parseJson(extra);
           final extraItems = MovieParser.toItems(more.movie, site.key);
           if (extraItems.isNotEmpty) {
-            final merged = [...items];
-            final seen = merged.map((e) => '${e.name}|${e.action}').toSet();
-            var added = 0;
-            for (final item in extraItems) {
-              if (seen.add('${item.name}|${item.action}')) {
-                merged.add(item);
-                added++;
-              }
-            }
-            items = merged;
+            final before = items.length;
+            items = mergeHomeItems(items, extraItems);
             AppLog.i(
               'jar',
-              'homeVideoContent 合并 key=${site.key} 新增=$added 合计=${items.length}',
+              'homeVideoContent 合并 key=${site.key} '
+                  '新增=${items.length - before} 合计=${items.length}',
             );
           }
         }

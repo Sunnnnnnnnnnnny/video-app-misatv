@@ -41,6 +41,20 @@ import 'spider_failure.dart';
 import 'spider_host.dart';
 export 'jar_spider_android.dart';
 
+/// 首页条目去重合并：把 `homeVideoContent` 的条目并进 `homeContent` 的条目，
+/// 按「名字 + action」去重，别丢项（有的蜘蛛把配置入口放在 homeVideoContent）。
+///
+/// 桌面与安卓共用同一份逻辑，避免同一蜘蛛源两端首页条目不一致。
+/// 保持 [base] 原有顺序，新增条目按 [extra] 顺序追加；返回新列表。
+List<VodItem> mergeHomeItems(List<VodItem> base, List<VodItem> extra) {
+  final merged = [...base];
+  final seen = merged.map((e) => '${e.name}|${e.action}').toSet();
+  for (final item in extra) {
+    if (seen.add('${item.name}|${item.action}')) merged.add(item);
+  }
+  return merged;
+}
+
 /// 下载到的内容 md5 与订阅声明不一致（通常是 CDN 回了错误页），可重连重试。
 class _JarChecksumException implements Exception {
   const _JarChecksumException(this.message);
@@ -584,17 +598,54 @@ class JarSpiderService {
     _throwIfError(text);
     final body = MovieParser.parseJson(text);
     var items = MovieParser.toItems(body.movie, site.key);
-    final classes = body.classes;
-    if (items.isEmpty) {
-      final extra = await _invokeWithAowuFallback(
-        site,
-        'homeVideoContent',
-        const [],
-      );
-      if (extra.trim().isNotEmpty) {
-        final more = MovieParser.parseJson(extra);
-        final extraItems = MovieParser.toItems(more.movie, site.key);
-        if (extraItems.isNotEmpty) items = extraItems;
+    var classes = body.classes;
+    if (classes.isEmpty) {
+      // 没有分类：要么蜘蛛 homeContent(true) 只回筛选，要么回了非 JSON / 空。
+      // 再按 false 要一次，有的蜘蛛只在 filter=false 时才回分类（与安卓对齐）。
+      try {
+        final alt = await _invokeWithAowuFallback(site, 'homeContent', const [
+          'false',
+        ]);
+        final altBody = MovieParser.parseJson(alt);
+        if (altBody.classes.isNotEmpty) {
+          classes = altBody.classes;
+          if (items.isEmpty) {
+            items = MovieParser.toItems(altBody.movie, site.key);
+          }
+          AppLog.i(
+            'jar',
+            'homeContent(false) 补到分类 key=${site.key} classes=${classes.length}',
+          );
+        }
+      } catch (e) {
+        AppLog.w('jar', 'homeContent(false) 失败 key=${site.key}：$e');
+      }
+    }
+    if (classes.isEmpty || items.isEmpty) {
+      // 没有分类（或没有条目）时再问一次 `homeVideoContent`：有的蜘蛛把配置入口
+      // 放在那里。和 homeContent 的条目按「名字 + action」去重合并，别丢项
+      // （与安卓对齐；之前桌面只在条目为空时才问、且直接替换，首页会少项）。
+      try {
+        final extra = await _invokeWithAowuFallback(
+          site,
+          'homeVideoContent',
+          const [],
+        );
+        if (extra.trim().isNotEmpty) {
+          final more = MovieParser.parseJson(extra);
+          final extraItems = MovieParser.toItems(more.movie, site.key);
+          if (extraItems.isNotEmpty) {
+            final before = items.length;
+            items = mergeHomeItems(items, extraItems);
+            AppLog.i(
+              'jar',
+              'homeVideoContent 合并 key=${site.key} '
+                  '新增=${items.length - before} 合计=${items.length}',
+            );
+          }
+        }
+      } catch (e) {
+        AppLog.w('jar', 'homeVideoContent 失败 key=${site.key}：$e');
       }
     }
     if (items.isEmpty && classes.isNotEmpty) {
