@@ -164,7 +164,7 @@ void main() {
     ];
     await a.renameProfile('p1', '我的订阅');
     await a.syncViaWebDav(serverId: savedA.id);
-    expect(files['/dav/MisaTV/sync.json'], contains('我的订阅'));
+    expect(files['/dav/聚剧/sync.json'], contains('我的订阅'));
 
     // 另一台设备只有同链接的自动名档案，且没有第二条链接：改名生效、不导入。
     SharedPreferences.setMockInitialValues({});

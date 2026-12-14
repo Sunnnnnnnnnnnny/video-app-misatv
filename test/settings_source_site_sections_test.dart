@@ -267,8 +267,10 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
     await tester.pumpAndSettle();
-    expect(find.text('重命名订阅配置'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '源A改名');
+    // 编辑弹窗（名称 + 订阅地址，上游合并后重命名改为编辑）：第一个
+    // 输入框是名称，地址不改时保存只改名、不触发刷新。
+    expect(find.text('编辑订阅配置'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '源A改名');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 

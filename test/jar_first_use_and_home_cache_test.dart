@@ -145,8 +145,14 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, null);
-    if (await supportDir.exists()) {
-      await supportDir.delete(recursive: true);
+    // Windows CI 上临时目录里可能还有文件被占用（日志/缓存句柄未释放），
+    // 删除失败不该让测试本身判负：尽力删，删不掉交给系统临时目录回收。
+    try {
+      if (await supportDir.exists()) {
+        await supportDir.delete(recursive: true);
+      }
+    } on FileSystemException {
+      // 忽略：清理失败不影响断言结果。
     }
   });
 
@@ -190,7 +196,9 @@ void main() {
     Future<File> artifactFile() async {
       final dir = Directory('${supportDir.path}/jvm_cache/converted')
         ..createSync(recursive: true);
-      return File('${dir.path}/$md5.v1.jar');
+      // 产物名带转换修订号（jar_spider.dart 的 _convertedRev，现为 2；
+      // 修订号变更时这里要跟着改）。
+      return File('${dir.path}/$md5.v2.jar');
     }
 
     test('产物不存在时 false，存在且 >1KB 时 true，<=1KB 不算', () async {
