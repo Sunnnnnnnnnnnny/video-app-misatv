@@ -87,25 +87,35 @@ action 全链路：`action()` 配置中心与扫码登录、安卓原生对话�
 
 ## 5. 提交记录
 
-分支 `selective/upstream-features` 相对 v3.0.7（`a8ddc88`）共 46 个提交：五批合并 42 个（`11e76b5`…`1babadf`，逐批清单见 §2 与各批 selective-merge 记录）+ 发版 4 个：
+分支 `selective/upstream-features` 相对 v3.0.7（`a8ddc88`）共 51 个提交：五批合并 42 个（`11e76b5`…`1babadf`，逐批清单见 §2 与各批 selective-merge 记录）+ 发版 9 个：
 
 - `06870b1` — fix(desktop): 桌面代理改写对齐安卓宿主契约判断，嗷呜多线程代理不再改写。
 - `850f9ec` — fix(desktop): 桌面首页回落对齐安卓（homeContent(false) 重试 + homeVideoContent 去重合并）。
 - `fed2268` — docs: 修正 spider_action_opener 过期注释（jar 已于 12-11 重编）。
 - `eedb80f` — docs(v3.0.5): 带入开发日志（原本地 main `59e278e`，未推送）。
-- 发版提交（版本号 + CHANGELOG + 本日志）随 tag v3.0.8 一起，SHA 见 §7 发版补记。
+- `76ad006` — release: v3.0.8（版本号 3.0.8+28 + CHANGELOG + 本日志）。首个 tag 指向它，后因 CI 暴露问题（见 §6）tag 移到 `a1f9f40`。
+- `ed5f626` — style: dart format backup_section.dart（12-10 合并带入的格式违规，CI 格式检查抓到）。
+- `96a5217` — fix(release): kAppVersion 跟升 3.0.8（发版提交漏改常量，守护测试抓到）。
+- `2c72051` — fix(ui): 网盘配置小块高度放宽，修底部 2.2px 溢出。
+- `a1f9f40` — test: 更新上游合并后过期的测试期望（编辑弹窗标题 / WebDAV 路径 / 转换产物修订号 / tearDown 清理容错）。**tag v3.0.8 最终指向此提交**，main 与分支同在此处（本补记提交在其后）。
 
 ## 6. CI 记录
 
 - 2026-12-12 测试包构建：run 48918687300（分支 `1babadf`），安卓构建 success，约 9 分钟；签名为 release keystore、arm64-only、16KB 对齐、Node/Python 运行时、CatVod 宿主类过 R8 均通过。产物 `JuJu-android-v3.0.7-arm64`（artifact 84,028,012 字节，APK 85,199,337 字节）。
-- 发版 CI（tag v3.0.8 触发：建 Release + 安卓 + Windows）：本日志提交时尚未跑，结果发版后补记到 §7。
+- 2026-12-14 发版 CI 过程（tag 先指 `76ad006`，后移 `a1f9f40`）：
+  - `release-tag.yml` run 49261684184 **失败**：仓库 secret `RELEASE_PAT` 已失效，`gh release create` 返回 401 Bad credentials。改为用 API 直接建 Release（效果相同：release:published 触发双构建）。**待办：用户在仓库 Settings → Secrets 里刷新 RELEASE_PAT**，否则下次打 tag 还会同样失败。
+  - 安卓构建首跑 run 49261835757 失败：Gradle 解析不到 `kotlin-stdlib:2.2.21`（plugins.gradle.org 临时故障，与本次代码无关），重跑后 success。
+  - `build.yml` push run 49261679152：Windows job success；analyze+test 在格式检查失败（`backup_section.dart` 一处，12-10 合并带入、分支从未跑过完整 CI 故一直未暴露），`ed5f626` 修复。
+  - 格式修复后 push run 49263584401：格式/analyze/Windows 过，单测 1310 过 / 2 跳过 / **7 失败**：2 个是 `kAppVersion` 漏升（`96a5217` 修）、1 个网盘小块真实溢出（`2c72051` 修）、4 个合并后过期测试期望（`a1f9f40` 修）。新写的 `jar_proxy_url_test` / `jar_home_merge_test` 全部通过。
+  - 修复后 push run 49269624497（`a1f9f40`）：**全部 success**（analyze+test + Windows）。
+  - 因首版双包内含 `kAppVersion=3.0.7`（设置页显示错版本、更新检查会循环提示），且下载链接尚未发出，删除首版 Release 与 tag，在 `a1f9f40` 重建。重建后 release 构建：安卓 run 49271389648 success，Windows run 49271389656 success（含 analyze+test）。
 
 ## 7. 验证结果
 
 ### 7.1 本地
 
 - `flutter analyze`：No issues found（42 提交时点与发版小修后各验一次）。
-- `flutter test`：**本地跑不起来**（native assets 构建失败，本机缺系统库，与 v3.0.4–v3.0.7 同一环境限制；无 Android SDK、无模拟器）。新单测代码过 analyze，逻辑正确性由 CI 裁决。
+- `flutter test`：发版时发现**本地已能跑**（此前记录的 native assets 缺库问题不再复现）。全量 1315 过 / 2 跳过 / 2 失败，2 个失败是 `runtime_direct_test` 的 JVM 用例（仅支持 Windows/macOS，Linux 本机必然失败，CI Windows 上通过）。7 个 CI 失败用例本地逐个复现修复后，受影响 6 个测试文件 47 个用例全过。
 - 分支推送校验（12-12）：远程 42 个提交 SHA 与本地逐一一致，compare ahead_by=42，最终 tree SHA 与本地 HEAD 一致。
 
 ### 7.2 真机
@@ -114,7 +124,11 @@ action 全链路：`action()` 配置中心与扫码登录、安卓原生对话�
 
 ### 7.3 发版
 
-- 待发版完成后补记（Release 链接、双包大小与直链验证、CI run 编号），方式同 v3.0.7 的 `a8ddc88` 补记提交。
+- 2026-12-14 19:03 CST 重建 Release（首版 18:09 建、因包内版本常量问题删除重建，过程见 §6）：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.0.8 ，tag 指向 `a1f9f40`，main 与分支同步快进到同一提交（本补记在其后）。
+- 双包已挂 Release 且直链 HTTP 200 验证（2026-12-14 19:12 CST）：
+  - 安卓 `JuJu-android-v3.0.8-arm64.apk`，85,174,089 字节：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.8/JuJu-android-v3.0.8-arm64.apk
+  - Windows `JuJu-windows-v3.0.8-x64.zip`，212,473,554 字节：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/download/v3.0.8/JuJu-windows-v3.0.8-x64.zip
+- 包名均带版本号 3.0.8（用户硬性要求）。安卓包为 release keystore 签名（CI 校验步骤通过）。
 
 ## 8. 测试清单
 
