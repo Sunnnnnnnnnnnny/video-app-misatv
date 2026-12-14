@@ -139,8 +139,7 @@ Widget dataBackupSection(
                   await AppLog.openDirectory();
                 },
         ),
-        if (!kIsWeb &&
-            defaultTargetPlatform == TargetPlatform.android) ...[
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
           const SizedBox(height: 8),
           _ActionRow(
             icon: Icons.share_rounded,
@@ -154,16 +153,13 @@ Widget dataBackupSection(
                       if (!context.mounted) return;
                       if (sent == false) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('暂无可发送的日志文件'),
-                          ),
+                          const SnackBar(content: Text('暂无可发送的日志文件')),
                         );
                       }
                     } catch (e) {
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('发送日志失败：$e')),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('发送日志失败：$e')));
                     }
                   },
           ),
