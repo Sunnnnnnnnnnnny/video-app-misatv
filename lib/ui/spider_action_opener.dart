@@ -51,7 +51,9 @@ Future<bool> tryHandleSpiderAction(BuildContext context, VodItem item) async {
   }
 
   // 桌面（Windows / mac）不显示 TVBox 源的原生配置中心：aowu / wex 的原生 Android
-  // 对话框在桌面起不来（stub 桥未重编，jar 还是旧版）。桌面统一回落到宿主自绘的网盘面板
+  // 对话框在桌面起不来（桌面 stub 桥的 Java 侧未做；spider-host.jar 已于
+  // 2026-12-11 重编并含 action() 分支，缺的是原生对话框桥接）。桌面统一回落到
+  // 宿主自绘的网盘面板
   // （凭据经 SpiderEnv 同步给蜘蛛）。安卓与 TV 走原生（真机 ARM 原生桥 + 原生对话框可用）。
   // 注意：猫源（nodecat）的 `/website` 网页在桌面仍要保留，只拦 TVBox 源这一段。
   if (Platform.isWindows || Platform.isMacOS) return false;
