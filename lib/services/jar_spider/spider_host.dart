@@ -533,13 +533,46 @@ int? hostProxyPortOf(String line) {
   return int.tryParse(match.group(0) ?? '');
 }
 
+/// 是否为**宿主代理契约**地址：CatVod 的 `/proxy?do=…` 或 `/proxy/<do>/…`，
+/// 这类地址要交给宿主代理 → 蜘蛛的 `proxy(Map)`。
+///
+/// 壳自己起的本地取流服务不是宿主契约，必须原样保留：wex 的 `/chunk`、
+/// `/_catvod_owner/…`，以及嗷呜系壳自己的多线程代理
+/// `/proxy?url=…&thread=…&remove=…` —— 把它改写到宿主代理端口，蜘蛛的
+/// `proxy()` 收到不认识的参数，播放器直接「invalid or unsupported media」
+/// （安卓端实测就是这么坏的，桌面端同理）。
+///
+/// 只判路径与查询串的契约形态，不判 host —— 调用方各自先确认是本机地址。
+/// 不走 [Uri] 解析：壳会吐 `127.0.0.1:-1` 这类非法端口，手动切路径更稳。
+bool isHostProxyUrl(String url) {
+  final schemeEnd = url.indexOf('://');
+  final rest = schemeEnd >= 0 ? url.substring(schemeEnd + 3) : url;
+  final slash = rest.indexOf('/');
+  if (slash < 0) return false;
+  var pathAndQuery = rest.substring(slash);
+  final fragment = pathAndQuery.indexOf('#');
+  if (fragment >= 0) pathAndQuery = pathAndQuery.substring(0, fragment);
+  final q = pathAndQuery.indexOf('?');
+  final path = q >= 0 ? pathAndQuery.substring(0, q) : pathAndQuery;
+  if (path.startsWith('/proxy/')) return true;
+  if (path != '/proxy' || q < 0) return false;
+  return pathAndQuery
+      .substring(q + 1)
+      .split('&')
+      .any((kv) => kv == 'do' || kv.startsWith('do='));
+}
+
 /// 把加固壳返回的本机地址对齐到**当前** JVM 的端口。
 ///
 /// 壳会按 `-Dtvbox.proxy.entry` 拼地址（旧版 Electron 宿主是 `http://127.0.0.1:9978/proxy/<port>`）；
 /// 我们让入口直接指向 JVM 自己（`http://127.0.0.1:<port>/proxy`），但壳自己也可能吐出
 /// 9978 / `-1` 这类「宿主端口」形态 —— 这里统一改写到本 JVM，否则播放器打过去是 ECONNREFUSED。
+///
+/// 只改写宿主代理契约地址（[isHostProxyUrl]）；壳自己的本地代理（嗷呜多线程
+/// `/proxy?url=…&thread=…` 等）原样保留，与安卓端 `_rewriteLocalProxy` 对齐。
 String rewriteLocalProxy(String url, int proxyPort) {
   if (proxyPort <= 0 || url.isEmpty) return url;
+  if (!isHostProxyUrl(url)) return url;
   final match = RegExp(
     r'^(https?://(?:127\.0\.0\.1|localhost)):(-?\d+)(/proxy/\d+|/proxy)?',
   ).firstMatch(url);

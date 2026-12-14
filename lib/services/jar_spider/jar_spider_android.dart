@@ -16,6 +16,7 @@ import '../movie_parser.dart';
 import '../play_result_parser.dart';
 import 'jar_spider.dart';
 import 'spider_env.dart';
+import 'spider_host.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/net/app_http.dart';
 
@@ -378,19 +379,12 @@ class JarSpiderAndroidService extends JarSpiderService {
     if (uri == null) return url;
     final host = uri.host.toLowerCase();
     if (host != '127.0.0.1' && host != 'localhost') return url;
-    // 只接管**宿主代理契约**的地址（对齐桌面端 spider_host.rewriteLocalProxy）：
-    // CatVod 的 `/proxy?do=…` 或 `/proxy/<do>/…`，这些要交给进程内代理 → 蜘蛛的
-    // `proxy(Map)`。
-    //
-    // 壳自己起的本地取流服务必须原样保留：wex 的 `/chunk`、`/_catvod_owner/…`，
-    // 以及**嗷呜系壳自己的多线程代理 `/proxy?url=…&thread=…&remove=…`** —— 它不是
-    // 宿主代理契约，改写过去蜘蛛的 `proxy()` 收到不认识的参数，播放器直接
-    // 「invalid or unsupported media」（实测就是这么坏的）。
-    final path = uri.path;
-    final isHostProxy = path == '/proxy'
-        ? uri.queryParameters.containsKey('do')
-        : path.startsWith('/proxy/');
-    if (!isHostProxy) return url;
+    // 只接管**宿主代理契约**的地址（与桌面端 spider_host.rewriteLocalProxy 共用
+    // isHostProxyUrl 判断）：CatVod 的 `/proxy?do=…` 或 `/proxy/<do>/…`，这些要
+    // 交给进程内代理 → 蜘蛛的 `proxy(Map)`。壳自己起的本地取流服务（wex 的
+    // `/chunk`、嗷呜多线程 `/proxy?url=…&thread=…`）原样保留，改写过去播放器
+    // 直接「invalid or unsupported media」（实测就是这么坏的）。
+    if (!isHostProxyUrl(url)) return url;
     return uri.replace(host: '127.0.0.1', port: proxyPort).toString();
   }
 

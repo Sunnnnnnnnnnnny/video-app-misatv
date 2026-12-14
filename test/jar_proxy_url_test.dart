@@ -69,6 +69,54 @@ void main() {
         'http://127.0.0.1:-1/proxy?do=play',
       );
     });
+
+    test('嗷呜多线程代理（无 do=）不接管，原样保留', () {
+      // 壳自己的本地多线程取流：改写到 JVM 端口后蜘蛛 proxy() 不认识
+      // url/thread 参数，播放器报 invalid or unsupported media。
+      expect(
+        rewriteLocalProxy(
+          'http://127.0.0.1:-1/proxy?url=https%3A%2F%2Fcdn.example%2Fa.m3u8&thread=4',
+          port,
+        ),
+        'http://127.0.0.1:-1/proxy?url=https%3A%2F%2Fcdn.example%2Fa.m3u8&thread=4',
+      );
+      expect(
+        rewriteLocalProxy(
+          'http://127.0.0.1:9978/proxy?url=x&thread=4&remove=1',
+          port,
+        ),
+        'http://127.0.0.1:9978/proxy?url=x&thread=4&remove=1',
+      );
+      // 裸 /proxy（无 do=）也不是宿主契约。
+      expect(
+        rewriteLocalProxy('http://127.0.0.1:9978/proxy', port),
+        'http://127.0.0.1:9978/proxy',
+      );
+    });
+  });
+
+  group('isHostProxyUrl', () {
+    test('宿主契约形态认得出', () {
+      expect(isHostProxyUrl('http://127.0.0.1:-1/proxy?do=pan&x=1'), isTrue);
+      expect(isHostProxyUrl('http://127.0.0.1:9978/proxy?do'), isTrue);
+      expect(isHostProxyUrl('http://127.0.0.1:9978/proxy/pan/abc'), isTrue);
+      expect(
+        isHostProxyUrl('http://127.0.0.1:9978/proxy/18888?do=proxy'),
+        isTrue,
+      );
+    });
+
+    test('壳自己的本地服务不误判', () {
+      expect(
+        isHostProxyUrl('http://127.0.0.1:30000/proxy?url=x&thread=4'),
+        isFalse,
+      );
+      expect(isHostProxyUrl('http://127.0.0.1:-1/chunk?id=1'), isFalse);
+      expect(isHostProxyUrl('http://127.0.0.1:9978/proxy'), isFalse);
+      expect(isHostProxyUrl('http://127.0.0.1:9978/proxy?undo=1'), isFalse);
+      expect(isHostProxyUrl('http://127.0.0.1:9978/'), isFalse);
+      expect(isHostProxyUrl(''), isFalse);
+    });
   });
 
   group('isSpiderJarBytes', () {
