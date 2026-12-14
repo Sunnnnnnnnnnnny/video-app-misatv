@@ -455,7 +455,9 @@ class _DriveConfigPanelState extends State<DriveConfigPanel> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 2.4,
+              // 2.4 时小块高度装不下上下内边距 + 两行文字（390 宽溢出
+              // 2.2px，drive_config_item_test 守护），放宽到 2.1。
+              childAspectRatio: 2.1,
               children: [
                 for (final provider in providers)
                   _DriveAccountTile(
