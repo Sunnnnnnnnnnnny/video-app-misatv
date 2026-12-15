@@ -60,8 +60,26 @@ function Get-Cached([string]$Url, [string]$Name) {
         return $file
     }
     Write-Host "[*] downloading $Name" -ForegroundColor Cyan
-    Invoke-WebRequest -Uri $Url -OutFile $file -UseBasicParsing -TimeoutSec 900
-    if ((Get-Item $file).Length -lt 1024) { throw "download too small: $Url" }
+    # 大文件下载在 CI 上偶发中途断连（ResponseEnded，v3.1.0 发版时
+    # JDK 包连断两次）：优先 curl.exe 自带重试，没有 curl 再手动重试。
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    $ok = $false
+    for ($attempt = 1; $attempt -le 4 -and -not $ok; $attempt++) {
+        if (Test-Path $file) { Remove-Item $file -Force }
+        try {
+            if ($curl) {
+                & curl.exe -L --fail --retry 3 --retry-all-errors --connect-timeout 30 -o $file $Url
+                if ($LASTEXITCODE -ne 0) { throw "curl exit $LASTEXITCODE" }
+            } else {
+                Invoke-WebRequest -Uri $Url -OutFile $file -UseBasicParsing -TimeoutSec 900
+            }
+            $ok = (Test-Path $file) -and ((Get-Item $file).Length -gt 1024)
+        } catch {
+            Write-Host "[!] download attempt $attempt failed: $($_.Exception.Message)" -ForegroundColor Yellow
+            if ($attempt -lt 4) { Start-Sleep -Seconds (10 * $attempt) }
+        }
+    }
+    if (-not $ok) { throw "download failed after retries: $Url" }
     return $file
 }
 
