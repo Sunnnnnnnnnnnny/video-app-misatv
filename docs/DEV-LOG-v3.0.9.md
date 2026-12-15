@@ -58,7 +58,18 @@ v3.0.8 发版次日，用户问 GitHub 上有没有好用的源。调研头部�
   深查 5/25 的结论一致，是网络问题不是源的问题）。
 - JAR 站播放待真机验（本机验不了）。用户装新版后需删旧订阅、重新
   导入默认源才能看到 qist（内置源不自动导入）。
-- flutter analyze 与单测结果见发版补记（发版后补）。
+- flutter analyze 干净；本地单测 builtin_sources（8 个）与
+  app_version/update_service（24 个）全过。
+- 发版补记（2026-12-15）：推送走 REST API 复制提交，2 个提交
+  （`9374822` 新增 qist、`2d39a98` 版本与记录）SHA 与本地一致，
+  main 与 `selective/upstream-features` 同步到 `2d39a98`，tag v3.0.9
+  指向 `2d39a98`。push CI run 49483376547 全绿（analyze+test +
+  Windows）。release-tag.yml 如预期失败（RELEASE_PAT 失效），
+  Release 改用 API 创建，release 事件触发双构建：安卓 run 49484984129、
+  Windows run 49484984060 均 success。双包已挂 Release 并验直链
+  HTTP 200：`JuJu-android-v3.0.9-arm64.apk` 85,173,515 字节，
+  `JuJu-windows-v3.0.9-x64.zip` 212,472,849 字节。
+  Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.0.9
 
 ## 5. 发版方式
 
