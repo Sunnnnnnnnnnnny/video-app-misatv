@@ -1,7 +1,7 @@
 name: juju
 description: "流光 — 只看剧集、电影、综艺的点播播放器（自用）"
 publish_to: 'none'
-version: 3.0.9+29
+version: 3.1.0+30
 
 environment:
   sdk: ^3.13.7
