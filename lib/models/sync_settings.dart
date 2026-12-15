@@ -84,7 +84,7 @@ class SyncSettings {
 
   /// 远端路径归一：补前导 `/`，去尾部 `/`。
   ///
-  /// 首段是中文应用名「聚剧」时折算成 ASCII 的 `JuJu`，与默认路径
+  /// 首段是旧应用名「聚剧」（v3.1.0 改名流光，远端目录名保留）时折算成 ASCII 的 `JuJu`，与默认路径
   /// [defaultRemotePath] 保持同一文件：两台设备无论哪边填的是中文名，
   /// 都同步到同一个远端文件，不会各写各的。
   static String normalizeRemotePath(String raw) {

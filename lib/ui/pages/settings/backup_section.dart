@@ -31,7 +31,7 @@ Widget dataBackupSection(
           _ActionRow(
             icon: Icons.settings_backup_restore_rounded,
             title: '导入设置备份',
-            subtitle: '支持 聚剧 备份与旧版 Win-Box 备份',
+            subtitle: '支持 流光 / 旧版聚剧备份与 Win-Box 备份',
             onTap: () => _restoreBackup(context),
           ),
           const Divider(height: 24),

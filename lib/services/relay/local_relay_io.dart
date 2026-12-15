@@ -669,7 +669,7 @@ class LocalRelay {
       if (path.startsWith('/nodecat/')) {
         return await _handleCatVod(request);
       }
-      if (path == '/') return await _text(res, 200, '聚剧 local relay');
+      if (path == '/') return await _text(res, 200, '流光 local relay');
       return await _text(res, 404, 'not found');
     } catch (e, s) {
       AppLog.e('relay', '$path 处理失败', e, s);

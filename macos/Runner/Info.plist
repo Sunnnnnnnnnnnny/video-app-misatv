@@ -15,7 +15,7 @@
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundleDisplayName</key>
-	<string>聚剧</string>
+	<string>流光</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -30,7 +30,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<!-- 聚剧 的用户源大量是明文 http://（源站接口、m3u8、直播清单），
+	<!-- 流光 的用户源大量是明文 http://（源站接口、m3u8、直播清单），
 	     而 ATS 默认拒绝所有非 https 请求，不开这项表现为「订阅能导入但列表全空」、
 	     「直播一个台都播不了」。本地中继 http://127.0.0.1:9978 也依赖它。
 	     NSAllowsArbitraryLoadsInWebContent 用于网盘扫码登录的 WKWebView。 -->

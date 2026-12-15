@@ -102,7 +102,7 @@ class MainActivity : FlutterActivity() {
                 }
             )
             if (isSpiderThread) {
-                Log.e("聚剧", "Intercepted uncaught spider thread crash on ${thread.name}", throwable)
+                Log.e("流光", "Intercepted uncaught spider thread crash on ${thread.name}", throwable)
             } else {
                 prev?.uncaughtException(thread, throwable)
             }

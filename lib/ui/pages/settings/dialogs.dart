@@ -1059,7 +1059,7 @@ Future<void> _pickDefaultPlayer(BuildContext context, AppState app) async {
               _DefaultPlayerTile(
                 icon: Icons.desktop_windows_outlined,
                 title: '内置播放器',
-                subtitle: '聚剧 内置 fvp 内核',
+                subtitle: '流光 内置 fvp 内核',
                 selected:
                     normalizeDefaultPlayer(current) == kDefaultPlayerBuiltin,
                 onTap: () => Navigator.of(ctx).pop(kDefaultPlayerBuiltin),

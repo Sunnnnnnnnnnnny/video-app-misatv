@@ -111,7 +111,7 @@ void main() {
   test('挑资产：Windows 只选 Windows 包，不跨平台回退', () {
     expect(
       UpdateService.pickAsset([
-        asset('聚剧.apk'),
+        asset('流光.apk'),
         asset('JuJu-0.9.1-linux.zip'),
         asset('JuJu-0.9.1-windows-x64.zip'),
       ], platform: TargetPlatform.windows)?.name,

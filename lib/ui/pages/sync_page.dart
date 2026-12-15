@@ -383,7 +383,7 @@ class _SyncPageState extends State<SyncPage> {
             icon: Icons.devices_rounded,
             children: [
               Text(
-                '在播放器里点「流转」，选择同一局域网的另一台 聚剧，'
+                '在播放器里点「流转」，选择同一局域网的另一台 流光，'
                 '就能把正在看的这一集推过去接着播。',
                 style: theme.textTheme.bodySmall?.copyWith(height: 1.6),
               ),

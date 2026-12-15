@@ -42,7 +42,7 @@ class BackupData {
     // 直接选了 user-config.json 的情况（外层可能是 JsonStore 的字符串包裹）。
     final userConfig = _decodeUserConfig(map['user-config'] ?? map);
     if (userConfig != null) return _fromUserConfig(userConfig, sourceUrl: '');
-    throw const FormatException('不是 聚剧 或 Win-Box 的设置备份文件');
+    throw const FormatException('不是 流光（旧版聚剧）或 Win-Box 的设置备份文件');
   }
 
   static Map<String, dynamic> _fromWinBox(Map<String, dynamic> map) {

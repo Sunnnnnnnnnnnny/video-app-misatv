@@ -1,8 +1,8 @@
-# 聚剧（JuJu）
+# 流光（Liuguang）
 
-**聚剧：只看剧集、电影、综艺的点播播放器，自用。**
+**流光：只看剧集、电影、综艺的点播播放器，自用。**（原名聚剧，v3.1.0 改名并换新图标）
 
-多源聚合点播：内置 13 个剧集 / 电影 / 综艺点播源，聚合搜索、换源集数不变、进度断点续看。没有直播，没有电视台。
+多源聚合点播：内置 14 个剧集 / 电影 / 综艺点播源，聚合搜索、换源集数不变、进度断点续看。没有直播，没有电视台。
 
 ## 下载
 
@@ -10,10 +10,10 @@
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| Windows x64 | `JuJu-windows-v2.0.0-x64.zip` | 解压即用（绿色版，数据在解压目录的 `userdata` 里） |
-| Android arm64 | `JuJu-android-v2.0.0-arm64.apk` | 直接安装；首次安装需允许“安装未知应用” |
+| Windows x64 | `Liuguang-windows-v3.1.0-x64.zip` | 解压即用（绿色版，数据在解压目录的 `userdata` 里） |
+| Android arm64 | `Liuguang-android-v3.1.0-arm64.apk` | 直接安装；首次安装需允许“安装未知应用” |
 
-> 包名里带版本号（`v2.0.0`）：每次发版都换新包名，下载时认准版本号，别下到旧版。
+> 包名里带版本号（`v3.1.0`）：每次发版都换新包名，下载时认准版本号，别下到旧版。
 
 ## 支持平台
 
@@ -23,7 +23,7 @@
 
 ## 功能
 
-- **13 个内置点播源**：剧集 / 电影 / 综艺（见 `assets/builtin-sources.json`），首次使用在设置 → 导入点「导入默认源」手动导入；导入逐条上报进度，失败的源名逐条列出，不静默跳过。
+- **14 个内置点播源**：剧集 / 电影 / 综艺（见 `assets/builtin-sources.json`），首次使用在设置 → 导入点「导入默认源」手动导入；导入逐条上报进度，失败的源名逐条列出，不静默跳过。
 - **内置源自动更新**：每 6 小时静默回源一次（设置 → 内置源可关）；另有「立即检查更新」手动触发。
 - **发现新源**：设置 → 内置源 → 发现新源，从追剧清单里找新的 TVBox 配置，逐条校验后由你确认导入。
 - **聚合搜索**：多源并发流式返回，CMS / JS / PY / JAR 各自独立并发，按名称 + 年份去重并标注来源。
@@ -122,7 +122,7 @@ flutter build windows --release
 flutter build apk --release --target-platform android-arm64
 ```
 
-发布流程：打 tag `v*` 就会自动建 Release（`.github/workflows/release-tag.yml`），随后 Windows 与 Android 构建把带版本号的包挂到该 Release 上。包名必须带版本号（如 `JuJu-windows-v2.0.0-x64.zip`、`JuJu-android-v2.0.0-arm64.apk`），CI 里直接按 `pubspec.yaml` 的版本生成。每次提交与修改都要写清记录，方便回溯（见 [CHANGELOG.md](CHANGELOG.md)）。
+发布流程：打 tag `v*` 就会自动建 Release（`.github/workflows/release-tag.yml`），随后 Windows 与 Android 构建把带版本号的包挂到该 Release 上。包名必须带版本号（如 `Liuguang-windows-v3.1.0-x64.zip`、`Liuguang-android-v3.1.0-arm64.apk`），CI 里直接按 `pubspec.yaml` 的版本生成。每次提交与修改都要写清记录，方便回溯（见 [CHANGELOG.md](CHANGELOG.md)）。
 
 建 Release 需要仓库 secret `RELEASE_PAT`：对本仓库有 Contents: Read and write 权限的 fine-grained PAT（classic PAT 用 `repo` scope 也可），在仓库 Settings → Secrets and variables → Actions 里添加，值只填 token 本身。必须用 PAT 而不用 `GITHUB_TOKEN`——GitHub 不让 `GITHUB_TOKEN` 触发其他工作流，用它建的 Release 永远不会触发构建、包挂不上来；缺失 secret 时 `release-tag` 工作流会直接失败并提示补 secret，而不是静默建出空 Release。
 

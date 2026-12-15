@@ -20,7 +20,7 @@ class UpdateDownloadCancelled implements Exception {
 class UpdateInstallPermissionRequired implements Exception {
   const UpdateInstallPermissionRequired();
   @override
-  String toString() => '请允许 聚剧 安装未知应用，然后返回重试';
+  String toString() => '请允许 流光 安装未知应用，然后返回重试';
 }
 
 /// 应用内更新下载：支持断点续传、大小与 SHA-256 校验。
@@ -154,7 +154,7 @@ class UpdateDownloader {
 
   static String _safeName(String assetName, String version) {
     final raw = assetName.trim().isEmpty
-        ? 'JuJu-$version.zip'
+        ? 'Liuguang-$version.zip'
         : assetName.trim();
     return raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
   }

@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.zip.ZipFile
 
 /**
- * Android 版「jar / DEX 蜘蛛」运行器 —— 直接落地 聚剧 桌面端 dex2jar + JRE + unidbg 的
+ * Android 版「jar / DEX 蜘蛛」运行器 —— 直接落地 流光 桌面端 dex2jar + JRE + unidbg 的
  * 安卓等价实现。
  *
  * 桌面端：下载 JRE17 → dex2jar 把 .dex 转成 .class jar → 用外部 JVM 进程(spider-host.jar)

@@ -48,7 +48,7 @@ class AppTitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        '聚剧',
+                        '流光',
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.2,

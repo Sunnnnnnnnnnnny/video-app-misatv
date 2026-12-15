@@ -430,7 +430,7 @@ class MpvExtension {
     if (exe.isEmpty) {
       throw const MpvException('MPV 扩展尚未安装');
     }
-    final args = <String>['--force-window=yes', '--title=聚剧 · Yaozhi MPV'];
+    final args = <String>['--force-window=yes', '--title=流光 · Yaozhi MPV'];
     if (startSeconds > 0) args.add('--start=$startSeconds');
     if (headers.isNotEmpty) {
       final fields = headers.entries

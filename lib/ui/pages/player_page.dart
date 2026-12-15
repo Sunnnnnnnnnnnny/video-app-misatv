@@ -4053,7 +4053,7 @@ class _PlayerPageState extends State<PlayerPage>
                                           ),
                                         ),
                                 ),
-                                // 设备流转：把这一集推给局域网内另一台 聚剧。
+                                // 设备流转：把这一集推给局域网内另一台 流光。
                                 if (!_live)
                                   TextButton.icon(
                                     onPressed: _flowToDevice,

@@ -168,13 +168,13 @@ void main() {
     }
   });
 
-  group('builtin-sources.json v3.0.9', () {
+  group('builtin-sources.json v3.1.0', () {
     test('清单是 VOD-only 的唯一事实来源：14 条、无直播字段', () {
       final data = jsonDecode(
         File('assets/builtin-sources.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      expect(data['version'], '3.0.9');
-      expect(data['app'], '聚剧');
+      expect(data['version'], '3.1.0');
+      expect(data['app'], '流光');
       final sources = data['sources'] as List;
       expect(sources.length, 14);
       for (final entry in sources) {
@@ -193,7 +193,7 @@ void main() {
     });
 
     test('BuiltinSources.load 与清单版本一致', () async {
-      expect(kBuiltinSourcesVersion, '3.0.9');
+      expect(kBuiltinSourcesVersion, '3.1.0');
       final entries = await BuiltinSources.load();
       expect(entries.length, 14);
       expect(BuiltinSources.importableTvbox(entries).length, 14);

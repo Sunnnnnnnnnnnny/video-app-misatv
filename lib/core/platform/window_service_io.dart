@@ -158,7 +158,7 @@ Future<void> setupDesktopWindow({Size? size}) async {
     size: await _startupWindowSize(size),
     minimumSize: const Size(_minWindowWidth, _minWindowHeight),
     center: true,
-    title: '聚剧',
+    title: '流光',
     titleBarStyle: hasCustomWindowChrome
         ? TitleBarStyle.hidden
         : TitleBarStyle.normal,

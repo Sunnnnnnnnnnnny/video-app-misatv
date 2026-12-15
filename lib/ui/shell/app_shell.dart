@@ -184,7 +184,7 @@ class _Sidebar extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(10, 2, 10, 18),
             child: Text(
-              '聚剧',
+              '流光',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
@@ -401,7 +401,7 @@ class _EulaDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '欢迎使用 聚剧。开始使用前，请阅读并同意以下条款：',
+                '欢迎使用 流光。开始使用前，请阅读并同意以下条款：',
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
               ),
               const SizedBox(height: 12),

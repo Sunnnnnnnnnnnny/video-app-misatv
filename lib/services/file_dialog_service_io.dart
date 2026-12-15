@@ -30,7 +30,7 @@ class FileDialogService {
   );
   static const pyType = XTypeGroup(label: 'Python 蜘蛛', extensions: ['py']);
   static const backupType = XTypeGroup(
-    label: '聚剧 / Win-Box 备份',
+    label: '流光 / Win-Box 备份',
     extensions: ['json'],
   );
   static const zipType = XTypeGroup(label: '本地包（ZIP）', extensions: ['zip']);

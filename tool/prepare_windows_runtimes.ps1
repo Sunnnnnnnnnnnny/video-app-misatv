@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    聚剧 - 准备随包的 Windows 运行时（JRE / dex2jar / Maven 依赖 / Python / unidbg）。
+    流光 - 准备随包的 Windows 运行时（JRE / dex2jar / Maven 依赖 / Python / unidbg）。
 
 .DESCRIPTION
     把原本运行期按需下载的运行时改成构建期准备、随包分发。产物放在仓库根的 runtime/，
-    由打包步骤拷到 JuJu.exe 旁边；App 启动后优先用随包运行时，找不到才回落旧下载逻辑。
+    由打包步骤拷到 Liuguang.exe 旁边；App 启动后优先用随包运行时，找不到才回落旧下载逻辑。
 
     JRE 用 jlink 裁剪（模块清单参考 xiugou-tv 的 create_minimal_jre.ps1，GPL-3.0），
     其余运行时按原样随包——它们无法在本机验证裁剪后是否仍可用，见各段注释。

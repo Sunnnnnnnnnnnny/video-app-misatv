@@ -95,7 +95,7 @@ class _ImportRowsState extends State<_ImportRows> {
           title: '导入默认源',
           subtitle: _importingDefaults
               ? _importDefaultsProgress
-              : '导入聚剧内置的点播源订阅',
+              : '导入流光内置的点播源订阅',
           trailing: _importingDefaults
               ? const SizedBox(
                   width: 20,

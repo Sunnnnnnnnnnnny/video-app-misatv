@@ -353,6 +353,7 @@ class SpiderEnv {
         continue;
       }
       // quark / uc 的登录判定是「三字段均非空」→ 保留旧文件里的真实昵称/会员态，缺省占位。
+      // 占位昵称沿用旧名「聚剧」：改名流光后也不动，避免网盘侧当成新设备。
       var nickname = '聚剧';
       var memberType = '1';
       var userId = '';

@@ -50,7 +50,7 @@ class AppLog {
         const Duration(seconds: 2),
         (_) => unawaited(flush()),
       );
-      i('app', '===== 聚剧 启动 =====');
+      i('app', '===== 流光 启动 =====');
       i('app', '数据目录: ${p.dirname(dir.path)}');
       i(
         'app',

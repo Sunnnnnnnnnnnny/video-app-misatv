@@ -1333,7 +1333,7 @@ class SettingsPageState extends State<SettingsPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       const Text(
-                                        '聚剧',
+                                        '流光',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 14,

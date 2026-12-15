@@ -20,7 +20,7 @@ void main() {
       expect(text, contains('[I][test] hello'));
       expect(text, contains('[E][test] boom'));
       expect(text, contains('bad state'));
-      expect(text, contains('===== 聚剧 启动 ====='));
+      expect(text, contains('===== 流光 启动 ====='));
     } finally {
       await AppLog.dispose();
       tmp.deleteSync(recursive: true);

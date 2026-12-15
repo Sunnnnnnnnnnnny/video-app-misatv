@@ -1,8 +1,8 @@
 
-# Generates the full icon set for 聚剧 from one square PNG source.
+# Generates the full icon set for 流光 (Liuguang) from one square PNG source.
 # Usage: pwsh -File tool/make_icons.ps1 -Source <icon.png>
 param(
-  [string]$Source = "docs/icon/juju-icon-1024.png"
+  [string]$Source = "docs/icon/liuguang-icon-1024.png"
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing

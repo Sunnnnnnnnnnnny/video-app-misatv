@@ -91,7 +91,7 @@ class JuJuApp extends StatelessWidget {
         builder: (context, _) {
           final seed = state.accentColor;
           return MaterialApp(
-            title: '聚剧',
+            title: '流光',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.build(seed, Brightness.light),
             darkTheme: AppTheme.build(seed, Brightness.dark),

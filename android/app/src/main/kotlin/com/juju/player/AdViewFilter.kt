@@ -35,7 +35,7 @@ internal object AdViewFilter {
             if (child.visibility != View.GONE && isAdChild(child)) {
                 // 保留 addView 路径和后续 removeView 的生命周期，只让广告不可见。
                 child.visibility = View.GONE
-                Log.d("聚剧", "Blocked spider ad view: ${child.javaClass.name}")
+                Log.d("流光", "Blocked spider ad view: ${child.javaClass.name}")
             }
         }
     }
