@@ -1,6 +1,6 @@
 {
-  "version": "3.0.1",
-  "updated_at": "2026-12-06",
+  "version": "3.0.9",
+  "updated_at": "2026-12-15",
   "app": "聚剧",
   "note": "只含剧集/电影/综艺点播源，无任何直播源。",
   "sources": [
@@ -124,6 +124,16 @@
       "url": "https://szyyds.cn/tv/x.json",
       "priority": 3,
       "note": "来自 awesome-zhuiju-free：TVBox 配置四星"
+    },
+    {
+      "id": "qist-jsm",
+      "name": "qist",
+      "category": "vod",
+      "type": "tvbox-json",
+      "url": "https://raw.githubusercontent.com/qist/tvbox/master/jsm.json",
+      "priority": 1,
+      "note": "qist/tvbox 的 jsm 合集（152 站），仓库每日 bot 自动更新源与 spider.jar；配置里的 lives 直播组导入时照常过滤",
+      "repo": "https://github.com/qist/tvbox"
     }
   ]
 }

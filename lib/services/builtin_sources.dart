@@ -23,7 +23,9 @@ const kBuiltinSourcesAsset = 'assets/builtin-sources.json';
 /// 内置源清单版本（与 assets/builtin-sources.json 里的 version 对齐）。
 /// v2.0.0（2026-12-05）：只留剧集/电影/综艺点播源，无任何直播源；
 /// 清单是内置源的唯一事实来源（single source of truth）。
-const kBuiltinSourcesVersion = '3.0.1';
+/// v3.0.9（2026-12-15）：新增 qist（qist/tvbox 的 jsm 合集，每日
+/// bot 自动维护），清单从 13 条变 14 条。
+const kBuiltinSourcesVersion = '3.0.9';
 
 class BuiltinSourceEntry {
   const BuiltinSourceEntry({

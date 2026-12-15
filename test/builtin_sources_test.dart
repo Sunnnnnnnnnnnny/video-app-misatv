@@ -82,7 +82,7 @@ String _siteConfig(String key) => jsonEncode({
   ],
 });
 
-/// 从随包清单读 13 条内置源的地址（测试不走网络，也不硬编码 URL 表）。
+/// 从随包清单读 14 条内置源的地址（测试不走网络，也不硬编码 URL 表）。
 List<Map<String, dynamic>> _builtinSourcesFromFile() {
   final data = jsonDecode(
     File('assets/builtin-sources.json').readAsStringSync(),
@@ -168,15 +168,15 @@ void main() {
     }
   });
 
-  group('builtin-sources.json v3.0.1', () {
-    test('清单是 VOD-only 的唯一事实来源：13 条、无直播字段', () {
+  group('builtin-sources.json v3.0.9', () {
+    test('清单是 VOD-only 的唯一事实来源：14 条、无直播字段', () {
       final data = jsonDecode(
         File('assets/builtin-sources.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      expect(data['version'], '3.0.1');
+      expect(data['version'], '3.0.9');
       expect(data['app'], '聚剧');
       final sources = data['sources'] as List;
-      expect(sources.length, 13);
+      expect(sources.length, 14);
       for (final entry in sources) {
         final e = Map<String, dynamic>.from(entry as Map);
         expect(e['category'], 'vod');
@@ -193,13 +193,15 @@ void main() {
     });
 
     test('BuiltinSources.load 与清单版本一致', () async {
-      expect(kBuiltinSourcesVersion, '3.0.1');
+      expect(kBuiltinSourcesVersion, '3.0.9');
       final entries = await BuiltinSources.load();
-      expect(entries.length, 13);
-      expect(BuiltinSources.importableTvbox(entries).length, 13);
+      expect(entries.length, 14);
+      expect(BuiltinSources.importableTvbox(entries).length, 14);
       // 导入进度初始文案用的总数与 importDefaultSources 里的 total 同源。
-      expect(await BuiltinSources.importableCount(), 13);
+      expect(await BuiltinSources.importableCount(), 14);
       expect(entries.map((e) => e.name), contains('王二小'));
+      // v3.0.9 新增 qist（qist/tvbox jsm，每日 bot 自动维护）。
+      expect(entries.map((e) => e.name), contains('qist'));
     });
   });
 
@@ -215,17 +217,17 @@ void main() {
             progress.add('$current/$total:$name'),
       );
 
-      expect(result.total, 13);
-      expect(result.imported, 12);
+      expect(result.total, 14);
+      expect(result.imported, 13);
       expect(result.skipped, 0);
       // 王二小（上游 #45/#53 已知易失败）必须出现在失败名单里，
       // 不能静默跳过。
       expect(result.failed, 1);
       expect(result.failedNames, ['王二小']);
-      expect(progress.length, 13);
-      expect(progress.first, '1/13:ccdyd CatVod 0821');
-      expect(progress.last, '13/13:小马');
-      expect(app.profiles.length, 13);
+      expect(progress.length, 14);
+      expect(progress.first, '1/14:ccdyd CatVod 0821');
+      expect(progress.last, '14/14:qist');
+      expect(app.profiles.length, 14);
     });
 
     test('第二遍全部跳过（按订阅地址 + 多仓仓库地址去重），失败仍上报', () async {
@@ -237,9 +239,9 @@ void main() {
         app.importFromUrl,
       );
 
-      expect(second.total, 13);
+      expect(second.total, 14);
       expect(second.imported, 0);
-      expect(second.skipped, 12);
+      expect(second.skipped, 13);
       expect(second.failed, 1);
       expect(second.failedNames, ['王二小']);
     });
