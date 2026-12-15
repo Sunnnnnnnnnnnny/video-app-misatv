@@ -70,8 +70,24 @@ v3.0.9 发版当天，用户嫌「聚剧」太俗，要求改名 + 换图标。�
 ## 5. 验证状态（如实）
 
 - 图标母图、adaptive 圆形遮罩、legacy 圆形遮罩预览已目检，光带完整。
-- flutter analyze 与相关单测结果见发版补记。
+- flutter analyze 干净（本地单测被本机缺 GTK 开发包挡住，靠 CI 验证）。
 - 真机桌面图标、覆盖升级后数据完好，待用户装上确认。
+- 发版补记（2026-12-15）：推送走 REST API 复制提交，改名与版本
+  2 个提交（`0c019c5`、`a5c8631`）SHA 与本地一致。push CI 首跑
+  analyze+test 过、Windows 构建挂在准备随包运行时：改名改了
+  `prepare_windows_runtimes.ps1` 注释，运行时缓存 key
+  （hashFiles）随之变化、483MB 缓存未命中，CI 全量重下时华为镜像
+  JDK 大文件下载中途断连（ResponseEnded）连失败两次。处理：
+  下载函数加 curl 重试（`72d8524`），并把缓存 key 钉回旧值命中
+  已有缓存（`63cfb2a`，脚本注释里写明下载地址变更时手动换 key）。
+  之后 push CI run 49497776467 全绿。tag v3.1.0 指向 `63cfb2a`，
+  main 与 `selective/upstream-features` 同步。release-tag.yml
+  如预期失败（RELEASE_PAT 失效），Release 用 API 创建，release
+  事件触发双构建：安卓 run 49500088547、Windows run 49500088530
+  均 success。双包已挂 Release 并验直链 HTTP 200：
+  `Liuguang-android-v3.1.0-arm64.apk` 85,246,850 字节，
+  `Liuguang-windows-v3.1.0-x64.zip` 212,474,139 字节。
+  Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.1.0
 
 ## 6. 发版方式
 
