@@ -139,7 +139,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .rtcache
-          key: runtime-cache-${{ hashFiles('tool/prepare_windows_runtimes.ps1') }}
+          # key 钉死为旧脚本 hashFiles 值：脚本改注释/重试逻辑不该让
+          # 483MB 运行时缓存失效后全量重下（v3.1.0 改名时踩过，华为镜像
+          # 大文件下载在 CI 上连断）。脚本里下载地址/版本变了再手动换 key 后缀。
+          key: runtime-cache-5ec9e73c246373a836bfcd9f1097ac149dba5fb619c3c698409722ba51922caa
 
       # 把原本运行期按需下载的 JRE / dex2jar / 宿主库 / Python / unidbg 改成
       # 构建期准备、随包分发：用户首次用 jar / .py 蜘蛛不再需要下载 150MB+。
