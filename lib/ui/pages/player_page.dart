@@ -14,6 +14,7 @@ import '../../app.dart';
 import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import 'player/chrome_auto_hide.dart';
+import 'player/chrome_visibility.dart';
 import 'player/seek_gesture.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/logging/log_redact.dart';
@@ -3450,11 +3451,8 @@ class _PlayerPageState extends State<PlayerPage>
                   // 按会穿过控制层（Stack 空处不占点击）落到下面的手势层，单击
                   // 唤出/收起不变；控制栏收起时 IgnorePointer 让点按全部穿过。
                   Positioned.fill(
-                    child: AnimatedOpacity(
-                      opacity: _controls ? 1 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      child: IgnorePointer(
-                        ignoring: !_controls,
+                    child: PlayerChromeVisibility(
+                      visible: _controls,
                         child: Stack(
                           children: [
                             _topBar(context),
@@ -3504,7 +3502,6 @@ class _PlayerPageState extends State<PlayerPage>
                             _bottomBar(context),
                           ],
                         ),
-                      ),
                     ),
                   ),
                 ],
