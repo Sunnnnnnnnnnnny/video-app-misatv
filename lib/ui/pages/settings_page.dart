@@ -713,6 +713,19 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                               ),
                               SwitchListTile.adaptive(
+                                value: app.playerSettings.doubleTapPlayback,
+                                onChanged: (v) => app.setPlayerSettings(
+                                  app.playerSettings.copyWith(
+                                    doubleTapPlayback: v,
+                                  ),
+                                ),
+                                title: const Text('双击画面暂停或继续'),
+                                subtitle: const Text(
+                                  '适用于内置点播播放器，关闭时双击切换全屏',
+                                ),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              SwitchListTile.adaptive(
                                 value: app.playerSettings.chromeOnMouseMove,
                                 onChanged: (v) => app.setPlayerSettings(
                                   app.playerSettings.copyWith(

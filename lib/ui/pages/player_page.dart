@@ -3272,14 +3272,16 @@ class _PlayerPageState extends State<PlayerPage>
                 fit: StackFit.expand,
                 children: [
                   GestureDetector(
-                    // 单击切换控制栏；双击全屏。二者由 Flutter 手势仲裁区分：
+                    // 单击切换控制栏；双击执行设定动作（暂停/继续或全屏）。二者由 Flutter 手势仲裁区分：
                     // 双击判定窗口内的第二次点击会取消 onTap，因此快速双击不会
                     // 顺带把控制栏切一下。
                     // opaque：加载中/无控制栏时子级（进度圈、弹幕层）不吸收点击，
                     // 默认的 deferToChild 会导致单击落空、无法唤出控制栏返回。
                     behavior: HitTestBehavior.opaque,
                     onTap: _toggleControls,
-                    onDoubleTap: () => unawaited(_toggleFullscreen()),
+                    onDoubleTap: !_live && _app.playerSettings.doubleTapPlayback
+                        ? _togglePlay
+                        : () => unawaited(_toggleFullscreen()),
                     // 手机：画面任意位置左右滑动 = 拖动进度（松手后 seek）。
                     onHorizontalDragStart: _isMobile ? _onSeekDragStart : null,
                     onHorizontalDragUpdate: _isMobile
