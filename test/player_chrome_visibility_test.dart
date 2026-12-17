@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 
 void main() {
   testWidgets('Windows 反复显隐保留控件语义节点，隐藏时不接收点击', (tester) async {
-    final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
     var taps = 0;
     Future<void> show(bool visible) async {
       await tester.pumpWidget(
