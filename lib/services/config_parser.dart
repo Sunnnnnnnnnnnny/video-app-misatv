@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
@@ -174,6 +175,63 @@ class ConfigParser {
     if (code >= 0x61 && code <= 0x66) return code - 0x61 + 10;
     if (code >= 0x41 && code <= 0x46) return code - 0x41 + 10;
     return -1;
+  }
+
+  /// 苹果 CMS 采集接口直接返回影片页。只保存站点定义，不能把当天的
+  /// 影片列表当订阅快照，否则每次刷新都会产生无意义的历史版本。
+  static String decodeUrlSubscription(String raw, String url) {
+    final body = decodePayload(raw);
+    if (!body.contains('"list"') || !body.trimLeft().startsWith('{')) {
+      return body;
+    }
+    final api = normalizeHostUrl(url);
+    final uri = Uri.tryParse(api);
+    if (uri == null ||
+        !['http', 'https'].contains(uri.scheme) ||
+        uri.host.isEmpty) {
+      return body;
+    }
+    final dynamic root;
+    try {
+      root = jsonDecode(body);
+    } on FormatException {
+      return body;
+    }
+    const configKeys = ['sites', 'lives', 'live', 'urls', 'storeHouse'];
+    if (root is! Map ||
+        configKeys.any(root.containsKey) ||
+        (root.containsKey('code') && root['code'].toString() != '1')) {
+      return body;
+    }
+    final list = root['list'];
+    final classes = root['class'];
+    if (list is! List) return body;
+    final hasClasses =
+        classes is List &&
+        classes.any(
+          (c) => c is Map && c['type_id'] != null && c['type_name'] is String,
+        );
+    final hasVideos = list.any(
+      (v) => v is Map && v['vod_id'] != null && v['vod_name'] is String,
+    );
+    final isVodApi = RegExp(
+      r'/provide/vod/?$',
+      caseSensitive: false,
+    ).hasMatch(uri.path);
+    if (!isVodApi && !hasClasses) return body;
+    if (!hasVideos && !(isVodApi && hasClasses && list.isEmpty)) {
+      return body;
+    }
+    return jsonEncode({
+      'sites': [
+        {
+          'key': 'cms_${crypto.sha256.convert(utf8.encode(api))}',
+          'name': uri.host,
+          'type': 1,
+          'api': api,
+        },
+      ],
+    });
   }
 
   /// 把订阅 JSON 解析挪到后台 isolate：大订阅（几百个源）在主 isolate 同步

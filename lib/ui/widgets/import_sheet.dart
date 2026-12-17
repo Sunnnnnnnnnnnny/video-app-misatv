@@ -534,7 +534,7 @@ class _ImportSheetState extends State<_ImportSheet>
                                   controller: _url,
                                   keyboardType: TextInputType.url,
                                   decoration: const InputDecoration(
-                                    hintText: 'https://example.com/tvbox.json',
+                                    hintText: 'TVBox 订阅或 CMS 采集接口',
                                     prefixIcon: Icon(Icons.link_rounded),
                                   ),
                                   onSubmitted: (_) => _submit(true),

@@ -1362,7 +1362,7 @@ class AppState extends ChangeNotifier {
     final raw = res.body;
     _ensureTextResponse(raw, res.contentType);
     // 有的订阅把 JSON 包成 base64 / CBC 密文，先解一层再判断形态。
-    final body = ConfigParser.decodePayload(raw);
+    final body = ConfigParser.decodeUrlSubscription(raw, trimmed);
     if (!body.contains('{') && !body.contains('[')) {
       throw AppException('返回内容不是 TVBox 订阅配置（可能是加密、图片或已失效的接口）');
     }
@@ -1681,7 +1681,7 @@ class AppState extends ChangeNotifier {
       final res = await _fetchSubscription(url);
       final raw = res.body;
       _ensureTextResponse(raw, res.contentType);
-      final body = ConfigParser.decodePayload(raw);
+      final body = ConfigParser.decodeUrlSubscription(raw, url);
       if (!body.contains('{') && !body.contains('[')) {
         throw AppException('返回内容不是 TVBox 订阅配置（可能是加密、图片或已失效的接口）');
       }
