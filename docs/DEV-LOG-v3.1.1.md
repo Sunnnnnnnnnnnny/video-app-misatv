@@ -80,7 +80,16 @@
   本机最初因缺 gtk+-3.0/xi dev 包 native assets 构建失败，装
   libgtk-3-dev/libxi-dev 后可跑（VM 环境问题，非代码问题）。
   适配中修掉一处自写测试的 pending timer（history_poster 补图 120ms 节流）。
-- CI 与双包大小、直链验证：发版后补记。
+- CI（GitHub Actions，HEAD `b840326`）：`Liuguang build` push 轮
+  （analyze + test、Build Liuguang Windows）success；Release 创建后
+  `Liuguang build` 与 `Build Android APK` release 轮均 success。
+  `Create Release on tag` 仍因 RELEASE_PAT 过期失败（已知，Release 走
+  API 创建，待 Boss 刷新 RELEASE_PAT）。
+- Release v3.1.1 双包（API 创建，资产已核对存在且直链可下载）：
+  `Liuguang-android-v3.1.1-arm64.apk` 85,266,721 字节（约 81.3 MiB）；
+  `Liuguang-windows-v3.1.1-x64.zip` 212,491,848 字节（约 202.6 MiB）。
+- 远端 main 与 selective/upstream-features 同步到 `b840326`，
+  tag `v3.1.1` 指向同一提交（逐 SHA 核对一致）。
 
 ## 5. 真机待验（A 批以抽查 JS 源站为主）
 
