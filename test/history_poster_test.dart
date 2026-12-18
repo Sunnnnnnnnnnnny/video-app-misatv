@@ -98,5 +98,9 @@ void main() {
     expect(poster.sources.single.$1, item.pic);
     expect(poster.sources.single.$2, isEmpty);
     expect(poster.cacheWidth, 200);
+    // PosterImage 补图 lookup 有 120ms 节流 timer，推进假时钟让它落完，
+    // 否则 testWidgets 结束时报 pending timer。
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 1));
   });
 }

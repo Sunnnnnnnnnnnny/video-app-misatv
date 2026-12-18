@@ -3453,55 +3453,55 @@ class _PlayerPageState extends State<PlayerPage>
                   Positioned.fill(
                     child: PlayerChromeVisibility(
                       visible: _controls,
-                        child: Stack(
-                          children: [
-                            _topBar(context),
-                            if (!_mini)
-                              Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (!_live)
-                                      _roundButton(
-                                        icon: _isMobile
-                                            ? Icons.skip_previous_rounded
-                                            : Icons.replay_10_rounded,
-                                        onTap: _isMobile
-                                            ? (_index > 0
-                                                  ? () => _switchTo(_index - 1)
-                                                  : null)
-                                            : () => _seekBy(
-                                                const Duration(seconds: -10),
-                                              ),
-                                      ),
-                                    if (!_live) const SizedBox(width: 22),
+                      child: Stack(
+                        children: [
+                          _topBar(context),
+                          if (!_mini)
+                            Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!_live)
                                     _roundButton(
-                                      icon: _playing
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      size: 64,
-                                      onTap: _togglePlay,
+                                      icon: _isMobile
+                                          ? Icons.skip_previous_rounded
+                                          : Icons.replay_10_rounded,
+                                      onTap: _isMobile
+                                          ? (_index > 0
+                                                ? () => _switchTo(_index - 1)
+                                                : null)
+                                          : () => _seekBy(
+                                              const Duration(seconds: -10),
+                                            ),
                                     ),
-                                    if (!_live) const SizedBox(width: 22),
-                                    if (!_live)
-                                      _roundButton(
-                                        icon: _isMobile
-                                            ? Icons.skip_next_rounded
-                                            : Icons.forward_10_rounded,
-                                        onTap: _isMobile
-                                            ? (_index + 1 < _episodes.length
-                                                  ? () => _switchTo(_index + 1)
-                                                  : null)
-                                            : () => _seekBy(
-                                                const Duration(seconds: 10),
-                                              ),
-                                      ),
-                                  ],
-                                ),
+                                  if (!_live) const SizedBox(width: 22),
+                                  _roundButton(
+                                    icon: _playing
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 64,
+                                    onTap: _togglePlay,
+                                  ),
+                                  if (!_live) const SizedBox(width: 22),
+                                  if (!_live)
+                                    _roundButton(
+                                      icon: _isMobile
+                                          ? Icons.skip_next_rounded
+                                          : Icons.forward_10_rounded,
+                                      onTap: _isMobile
+                                          ? (_index + 1 < _episodes.length
+                                                ? () => _switchTo(_index + 1)
+                                                : null)
+                                          : () => _seekBy(
+                                              const Duration(seconds: 10),
+                                            ),
+                                    ),
+                                ],
                               ),
-                            _bottomBar(context),
-                          ],
-                        ),
+                            ),
+                          _bottomBar(context),
+                        ],
+                      ),
                     ),
                   ),
                 ],

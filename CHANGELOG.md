@@ -1,5 +1,22 @@
 # 更新日志
 
+## [3.1.1] — 2026-12-18
+
+上游 MisaTV A 批选择性合并（源兼容 + 小修复）：Boss 2026-12-18 放行「A+B 一条龙，分两版发」，本版为 A 批，B 批（桌面扫码桥 + 字幕选单）下一版 v3.2.0。14 个内置源不动，覆盖安装即可。
+
+- **catvod 兼容层恢复 drpy2 dual.js 源（上游 #86，最高优先级）**：源站把一批 JS 源改成 `lib/dual.js` + `export default dual(logic)`、首行 `import {Spider, net} from "catvod"` 后，没有这个虚拟模块的客户端整站报错（豆瓣、茶杯狐、蜻蜓FM、优酷等 JS 源受影响）。补齐 catvod 兼容层语义 + 装载告警/init 错误回传宿主日志，47 条新单测。宿主入口保留本 fork 的 `__jujuInitSpider/__jujuInvoke` 命名。
+- **新式 cat 源 Node runner（上游 4b0368b）**：Dart-host 新式 CatPaw cat 源包调用 `start()` 时注入 `catServerFactory`、`catDartServerPort` 与默认 config，不再因缺宿主注入导入失败。
+- **MacCMS 直链识别 + checksum 修复（上游 #74 两提交）**：订阅地址可直接粘贴苹果 CMS 的 JSON 采集接口（如 `/api.php/provide/vod`），预览/导入/刷新都识别，只存站点定义不存影片快照；catvod checksum 后缀只取路径部分，带 query 不再校验失败。导入层保留本 fork 规则：`lives` 永不导入、直播站过滤（`ConfigParser.isLiveSite`）不变，上游直播列表分支不带入。
+- **JS 豆瓣分类兜底（上游 #78）**：JS 源首页推荐为空时改用豆瓣公开分类兜底，首页不再空白。
+- **播放路径 # keycap 解析（上游 #72）**：TVBox 播放路径里的 `#️⃣` 不再被解析拆坏（只取 text_utils + movie_parser，直播 parser 本 fork 已删不带回）。
+- **海报补图统一（上游 #82）**：新增统一 `PosterImage` 组件——网络海报优先 → 按片名+年份补图 → 去拼音首字母前缀重试 → 内嵌图 → 占位图，保留源图请求头与豆瓣代理；搜索/详情/追片（在追/收藏走 PosterCard）/历史共用同一套，目录源（如小雅）的 Base64 站点图标不再顶替海报。immersive 页本 fork 已删，相关 hunks 丢弃；新文件 import 用 `package:flutter`，不引入 material_ui。
+- **双击暂停/继续设置（上游 #81）**：设置 →「播放行为」新增「双击画面暂停或继续」开关（默认关，关时双击仍切换全屏），按本 fork Apple 风格分组列表落点。
+- **滑动 seek 限幅 + 倍速指示（上游 #87）**：手机横滑整屏最多移动两分钟（以拖动起点为准，防误滑飞远，进度条仍可定位全片）；长按临时倍速改紧凑指示条，不再弹 toast。
+- **Windows 控件 semantics（上游 #70 两提交）**：Windows 播放控件淡入淡出时 semantics 节点保持挂载，隐藏时告知读屏器且不接收点击。
+- **没合的**：#84 直播、#75/#76/#77 TV、#71 push（绑功能 tab，本 fork 不要）；暂缓 #88 material_ui 迁移、#73 下一集预热、#52 WebDAV 分享订阅、#85 跨 profile 收藏源；B 批 #68/#80/#79/#83 下一版。
+- **没动的**：14 个内置源（`assets/builtin-sources.json` 未改，0827/小马/老刘备不删）；选择器只在设置；审计跳过 JAR 站；网盘登录（「网盘账户」+「下载与网盘」）保留；集数保持换源逻辑不动；Apple 视觉风格不被冲掉。
+- **验证状态（如实）**：见开发日志 `docs/DEV-LOG-v3.1.1.md`。真机待抽查：几个 JS 源站（dual.js 格式）能打开、双击开关、横滑 seek 手感。
+
 ## [3.1.0] — 2026-12-15
 
 改名 + 换图标：聚剧改名**流光**（Liuguang），新图标是深炭底上一条蓝紫光带弯成播放键。用户 2026-12-15 选定（「就第三个吧」，四套方案里选流光），嫌原名太俗。覆盖安装即可，数据都在。

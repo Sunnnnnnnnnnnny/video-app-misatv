@@ -556,9 +556,7 @@ void main() {
       final js = newRuntime(modules: _dualLibModules);
       final out = init(js, _dualModule, 'https://example.com/js/douban.js');
       expect(out['ok'], isTrue, reason: '${out['error']}');
-      final pending = js.evaluate(
-        'globalThis.__jujuInvoke("home", [true])',
-      );
+      final pending = js.evaluate('globalThis.__jujuInvoke("home", [true])');
       final resolved = await js.handlePromise(
         pending,
         timeout: const Duration(seconds: 10),
@@ -697,9 +695,7 @@ void main() {
       );
       expect(out['ok'], isTrue, reason: '${out['error']}');
       expect('${out['initError']}', contains('boom'));
-      final pending = js.evaluate(
-        'globalThis.__jujuInvoke("home", [true])',
-      );
+      final pending = js.evaluate('globalThis.__jujuInvoke("home", [true])');
       final resolved = await js.handlePromise(
         pending,
         timeout: const Duration(seconds: 10),
@@ -775,9 +771,7 @@ void main() {
       // 不崩、且仍能调用（此时由 class 分支接管）。
       final second = init(js, _dualModule, 'https://example.com/js/same.js');
       expect(second['ok'], isTrue, reason: '${second['error']}');
-      final pending = js.evaluate(
-        'globalThis.__jujuInvoke("home", [true])',
-      );
+      final pending = js.evaluate('globalThis.__jujuInvoke("home", [true])');
       final resolved = await js.handlePromise(
         pending,
         timeout: const Duration(seconds: 10),
@@ -815,9 +809,7 @@ void main() {
       );
 
       // class 分支下源 home 端到端跑通：logic.homeContent 经 net.fetch 取数。
-      final pending = js.evaluate(
-        'globalThis.__jujuInvoke("home", [true])',
-      );
+      final pending = js.evaluate('globalThis.__jujuInvoke("home", [true])');
       final resolved = await js.handlePromise(
         pending,
         timeout: const Duration(seconds: 10),
