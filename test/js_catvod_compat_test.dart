@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_js/flutter_js.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kniephos/services/js_spider/esm_transform.dart';
-import 'package:kniephos/services/js_spider/js_bootstrap.dart';
+import 'package:juju/services/js_spider/esm_transform.dart';
+import 'package:juju/services/js_spider/js_bootstrap.dart';
 
 /// 新版 drpy2（qist `lib/dual.js`）兼容层回归。
 ///
