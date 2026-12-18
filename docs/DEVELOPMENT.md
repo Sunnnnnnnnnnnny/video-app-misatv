@@ -418,7 +418,7 @@ Windows 发布包的 JRE / dex2jar / Maven 宿主库 / Python 依赖 / Node / un
 `stubs.jar` 原有的 `SharedPreferences` 类和内部类。
 
 重编后运行 `tool/prepare_windows_runtimes.ps1`，脚本会把四个 JAR 从 `assets/jvm/`
-同步到 `runtime/shims/`。发布包须把这一份 `runtime/` 复制到 `MisaTV.exe` 旁。
+同步到 `runtime/shims/`。发布包须把这一份 `runtime/` 复制到 `Liuguang.exe` 旁。
 验证旧安装时，也要检查 exe 旁实际加载的 `runtime/shims/` 与新 JAR 内容一致。
 
 Windows JAR 线路匹配夸克、夸父或 UC「优汐智」，且当前窗口已注册扫码入口时，

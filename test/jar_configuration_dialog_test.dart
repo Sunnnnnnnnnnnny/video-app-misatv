@@ -12,11 +12,13 @@ import 'package:juju/ui/widgets/spider_dialog_view.dart';
 Future<JarSpiderHost> _startHost(String scenario) async {
   // flutter test runs in flutter_tester. Use the Dart SDK of this Flutter checkout.
   final root = Platform.environment['FLUTTER_ROOT'];
+  // fork 适配：上游写死 dart.exe（Windows CI），本机 Linux 用无后缀 dart。
+  final exe = Platform.isWindows ? 'dart.exe' : 'dart';
   final dart = root == null
       ? File(Platform.resolvedExecutable).uri
-            .resolve('../../../dart-sdk/bin/dart.exe')
+            .resolve('../../../dart-sdk/bin/$exe')
             .toFilePath()
-      : '$root/bin/cache/dart-sdk/bin/dart.exe';
+      : '$root/bin/cache/dart-sdk/bin/$exe';
   final host = await JarSpiderHost.start(
     java: dart,
     argv: ['test/fixtures/jar_dialog_host.dart', scenario],

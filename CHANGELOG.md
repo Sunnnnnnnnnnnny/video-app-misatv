@@ -1,5 +1,18 @@
 # 更新日志
 
+## [3.2.0] — 2026-12-18
+
+上游 MisaTV B 批选择性合并（桌面扫码桥 + 字幕选单）：Boss 2026-12-18 放行「A+B 一条龙，分两版发」，A 批已发 v3.1.1，本版为 B 批。14 个内置源不动，覆盖安装即可。桌面（Windows）JAR 蜘蛛扫码从无到有，补齐此前 defer 的桌面 action() 原生对话框桥。
+
+- **Windows JAR 蜘蛛播放扫码授权（上游 #68 四提交）**：播放夸克/夸父、UC 等 JAR 线路时，播放器内显示蜘蛛发起的扫码授权弹窗；收到二维码才延长取流等待；同源换集串行复用已授权 JVM，不重复扫码；独立播放窗口同样能扫。含 Java 桩大补（Activity/Dialog/Bitmap/ViewGroup/ImageView/FrameLayout/SharedPreferences 等）与 UiBridge/ViewTree 恢复。适配：`jar_spider.dart` 保留 fork 代理重写（host-only）与首页兜底 `mergeHomeItems`，AList 登录 fork 已删不带回；`spider_host.dart` 恢复 stdout 事件通道。
+- **Windows 我的云盘 JAR 原生配置扫码（上游 #80 四提交）**：「我的云盘」对支持配置中心的 JAR 源调用蜘蛛自身 action，Flutter 展示账号列表 + 二维码、点击/取消回传；独立 JVM 会话、DPAPI 保存蜘蛛配置跨进程读。`spider_action_opener.dart` 桌面不再 `return false` 回落——Windows 配置中心/QR 登录走原生桥（macOS 仍回落宿主面板）。网盘登录保留规则被加强。
+- **Windows emoji 播放路径修复（上游 #79）**：路径含 🔥 等 Unicode 时 Windows JDK 按系统代码页读命令行参数会变 `??` 导致取链失败；额外传 UTF-8 参数副本由 SpiderHost 恢复，搭 #68 分流点。
+- **桌面内嵌字幕选单 + 中文优先 + 字幕记忆（上游 #83）**：新增 `embedded_subtitle.dart`、`track_language.dart`、`subtitle_menu.dart`、`subtitle_part.dart`；桌面自动按简中 > 繁中 > 其他中文选轨，可手动选/关/加载本地/在线搜；跨集按语言+名称+序号记忆，外挂只恢复原集。适配：新文件 import 用 `package:flutter`（不引入 material_ui）；字幕选单不带上游绑 immersive/TV 的 `player_sheet`，改 fork 底部面板；集数保持换源逻辑（按集名/集号匹配、缺集不回退第 1 集、保留播放位置）未动。
+- **四 jar 重编**：JDK17 重编 `spider-host.jar`（23581→50977）、`stubs.jar`（291074→324041，保留仅类文件 stub 与原 SharedPreferences 类）、`prefs-shim.jar`（1645→8285）、`shell-shim.jar`（8315→8464），替换 `assets/jvm/` 并同步随包 `runtime/shims/`（`prepare_windows_runtimes.ps1` 新增同步段，CI 打包时执行；本机手动同步哈希一致）；`_shimsRev` 17→18，老安装自动刷新兼容层。
+- **没合的**：#84 直播、#75/#76/#77 TV、#71 push；暂缓 #88 material_ui 迁移、#73 下一集预热、#52 WebDAV 分享订阅、#85 跨 profile 收藏源（与 A 批一致）。
+- **没动的**：14 个内置源（`assets/builtin-sources.json` 未改，0827/小马/老刘备不删）；无直播/TV/一起看/功能 tab；选择器只在设置；审计跳过 JAR 站；直播站过滤保留；Apple 视觉风格不被冲掉。
+- **验证状态（如实）**：见开发日志 `docs/DEV-LOG-v3.2.0.md`。Windows 真机待验：夸克/UC 扫码各一次、换集不重复扫、配置中心账号列表、字幕选单中文优先、emoji 路径源取链。
+
 ## [3.1.1] — 2026-12-18
 
 上游 MisaTV A 批选择性合并（源兼容 + 小修复）：Boss 2026-12-18 放行「A+B 一条龙，分两版发」，本版为 A 批，B 批（桌面扫码桥 + 字幕选单）下一版 v3.2.0。14 个内置源不动，覆盖安装即可。
