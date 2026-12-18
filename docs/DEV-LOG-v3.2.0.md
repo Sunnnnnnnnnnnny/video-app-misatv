@@ -125,7 +125,19 @@
   jar_configuration_dialog 的 Windows-only 用例。本批新增
   embedded_subtitle/player_subtitle_choice/jar_configuration_dialog
   首条用例本机真跑通过。
-- CI 与双包大小：见发版补记（本节下追加）。
+- CI（GitHub Actions，HEAD `699a65f`）：`Liuguang build` push 轮
+  （analyze + test、Build Liuguang Windows）success；Release 创建后
+  `Liuguang build` 与 `Build Android APK` release 轮均 success。
+  `Create Release on tag` 仍因 RELEASE_PAT 过期失败（已知，Release 走
+  API 创建，待 Boss 刷新 RELEASE_PAT）。
+- Release v3.2.0 双包（API 创建，资产已核对存在且直链 HEAD 200、
+  Content-Length 与资产大小一致）：
+  `Liuguang-android-v3.2.0-arm64.apk` 85,347,452 字节（约 81.4 MiB）；
+  `Liuguang-windows-v3.2.0-x64.zip` 212,956,258 字节（约 203.1 MiB）。
+  Windows 包比 v3.1.1 大约 464KB，与四 jar 重编增量（约 +70KB 未压缩）
+  及 runtime/shims 新增四 jar 副本相符。
+- 远端 main 与 selective/upstream-features 同步到 `699a65f`，
+  tag `v3.2.0` 指向同一提交（逐 SHA 核对一致）。
 
 ## 6. 真机待验（Windows 为主）
 
