@@ -105,6 +105,23 @@ extension _PlayerPlaybackExt on _PlayerPageState {
                     ),
                     onTap: _showHoldToSpeedRate,
                   ),
+                  item(
+                    icon: Icons.bookmark_border_rounded,
+                    title: '视频书签',
+                    subtitle: _live
+                        ? '直播流无法定位时间轴'
+                        : _ephemeral
+                        ? '临时 / 无痕会话不保存书签'
+                        : '标记当前集的时间点，随时跳回',
+                    onTap: _showBookmarks,
+                  ),
+                  if (_frameCaptureAvailable)
+                    item(
+                      icon: Icons.photo_camera_outlined,
+                      title: '保存当前画面',
+                      subtitle: '把当前帧存为 PNG 到应用支持目录 screenshots 文件夹',
+                      onTap: _captureCurrentFrame,
+                    ),
                   const SizedBox(height: 6),
                   Text(
                     _app.playerSettings.holdToSpeedRate <= 0

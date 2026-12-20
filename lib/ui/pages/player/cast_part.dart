@@ -166,8 +166,15 @@ extension _PlayerCastExt on _PlayerPageState {
     return parts.join(' · ');
   }
 
+  /// 倍速面板（上游 1f69c60 B1 语义）：选档只改本次临时倍速、不写全局；
+  /// 「记住本剧」才落盘按剧记忆，「重置本剧」清掉记忆。全局倍速是没记住
+  /// 的剧的默认值，在设置「播放行为 → 默认播放速度」里改。
   Future<void> _showSpeed() async {
     const rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    final store = PerSeriesSpeedStore(_app.store);
+    final workKey = _workKeyOf(_detail);
+    final remembered = store.speedFor(workKey);
+    String fmtRate(double r) => '${r.toStringAsFixed(r % 1 == 0 ? 0 : 2)}x';
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -178,6 +185,13 @@ extension _PlayerCastExt on _PlayerPageState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('播放速度', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                '本次临时 ${fmtRate(_rate)}'
+                '${remembered == null ? ' · 本剧未记住' : ' · 本剧记忆 ${fmtRate(remembered)}'}',
+                style: Theme.of(ctx).textTheme.bodySmall,
+                key: const Key('speed-summary'),
+              ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -185,20 +199,53 @@ extension _PlayerCastExt on _PlayerPageState {
                 children: [
                   for (final r in rates)
                     ChoiceChip(
+                      key: ValueKey('speed-$r'),
                       label: Text('${r}x'),
                       selected: _rate == r,
                       onSelected: (_) async {
-                        final app = _app;
                         Navigator.of(ctx).pop();
                         // 用户明确调速优先：结束长按临时加速，避免松手回滚覆盖。
                         _cancelHoldRate();
                         _setState(() => _rate = r);
                         await _controller?.setPlaybackSpeed(r);
-                        await app.setPlayerSettings(
-                          app.playerSettings.copyWith(speed: r),
-                        );
                       },
                     ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    key: const Key('speed-remember-series'),
+                    onPressed: () async {
+                      final ok = await store.remember(
+                        workKey,
+                        _rate,
+                        incognito: _ephemeral || _app.playerSettings.incognito,
+                      );
+                      if (!ctx.mounted) return;
+                      Navigator.of(ctx).pop();
+                      _toast(
+                        ok ? '已记住本剧倍速 ${fmtRate(_rate)}' : '临时 / 无痕会话不写入本剧倍速记忆',
+                      );
+                    },
+                    child: const Text('记住本剧'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('speed-reset-series'),
+                    onPressed: () async {
+                      final ok = await store.reset(
+                        workKey,
+                        incognito: _ephemeral || _app.playerSettings.incognito,
+                      );
+                      if (!ctx.mounted) return;
+                      Navigator.of(ctx).pop();
+                      _toast(ok ? '已重置本剧倍速记忆' : '临时 / 无痕会话不修改倍速记忆');
+                    },
+                    child: const Text('重置本剧'),
+                  ),
                 ],
               ),
             ],

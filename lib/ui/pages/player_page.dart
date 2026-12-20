@@ -46,6 +46,8 @@ import '../../services/player/drive_slow_switch.dart';
 import '../../services/player/history_playlist.dart';
 import '../../services/player/network_speed_smoother.dart';
 import '../../services/player/external_players.dart';
+import '../../services/player/frame_capture.dart';
+import '../../services/player/player_assistant_prefs.dart';
 import '../../services/player/skip_segments.dart';
 import '../../services/player/sleep_timer.dart';
 import '../../services/player/track_language.dart';
@@ -72,6 +74,7 @@ import '../widgets/video_download_dialog.dart';
 import '../../state/app_state.dart';
 import '../widgets/drive_login_prompt.dart';
 
+part 'player/assistant_part.dart';
 part 'player/cast_part.dart';
 part 'player/danmaku_part.dart';
 part 'player/download_part.dart';
@@ -221,6 +224,16 @@ class _PlayerPageState extends State<PlayerPage>
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   double _rate = 1.0;
+
+  /// 打开播放器时绑定的订阅 profileId（按剧倍速/书签的作品键维度）：
+  /// 防播放中途切订阅把记忆串写到另一套订阅下。
+  String _sessionProfileId = '';
+
+  /// 书签 id 序号（与微秒时间戳拼唯一 id）。
+  int _bookmarkSeq = 0;
+
+  /// 截图进行中防重入。
+  bool _capturingFrame = false;
   double _volume = 1.0;
   bool _danmakuEnabled = false;
   List<DanmakuLine> _danmaku = const [];
@@ -612,7 +625,9 @@ class _PlayerPageState extends State<PlayerPage>
       pause: _pauseForBossKey,
       resume: _resumeFromBossKey,
     );
-    _rate = _app.playerSettings.speed;
+    _sessionProfileId = _app.activeProfileId ?? '';
+    // 按剧倍速：记住过的剧用记忆值，否则用全局默认倍速。
+    _rate = _initialSeriesRate();
     _fit = normalizePlayerFit(_app.playerSettings.fit);
     _volume = _app.playerSettings.volume.clamp(0.0, 1.0).toDouble();
     if (_volume > 0.001) _lastVolume = _volume;
@@ -1862,6 +1877,8 @@ class _PlayerPageState extends State<PlayerPage>
       _autoErrorHandled = false;
       _position = Duration.zero;
       _duration = Duration.zero;
+      // 换线/换源后按新作品的倍速记忆（没有则全局默认）起播。
+      _rate = _preferredRateForDetail(detail);
       _resetSubtitles();
       _danmaku = const [];
       _allDanmaku = const [];

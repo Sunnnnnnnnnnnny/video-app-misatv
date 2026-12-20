@@ -428,7 +428,15 @@ void main() {
     await tester.scrollUntilVisible(entry, 320, scrollable: scrollable);
     expect(entry, findsOneWidget);
     expect(find.textContaining('松开恢复原倍速'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<double>));
+    // 「播放行为」里还有「默认播放速度」下拉（B1 组新增），按条目定位本项。
+    final tile = find.ancestor(of: entry, matching: find.byType(ListTile));
+    final dropdown = find.descendant(
+      of: tile,
+      matching: find.byType(DropdownButton<double>),
+    );
+    await Scrollable.ensureVisible(tester.element(dropdown), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(dropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('2.5×').last);
     await tester.pumpAndSettle();

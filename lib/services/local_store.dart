@@ -72,6 +72,12 @@ class LocalStore {
   ///
   /// 目的：同一部片子第二次播放时自动载入上次选的那条字幕，不用再搜一遍。
   static const kSubtitleChoice = 'juju.subtitleChoice';
+
+  /// 按剧倍速记忆（上游 1f69c60 B1）：JSON 文档，键为订阅|来源|作品 ID。
+  static const kPerSeriesSpeed = 'juju.perSeriesSpeed';
+
+  /// 视频书签（上游 1f69c60 B1）：JSON 文档，按作品/集隔离。
+  static const kVideoBookmarks = 'juju.videoBookmarks';
   static const kDavServers = 'juju.davServers';
   static const kProxy = 'juju.proxy';
   static const kWindowSize = 'juju.windowSize';
@@ -92,6 +98,12 @@ class LocalStore {
 
   /// 重新从磁盘读取偏好（独立播放器窗口写回的历史/设置同步用）。
   Future<void> reload() => reloadPortablePrefs();
+
+  /// 普通字符串键读写（播放小工具的 JSON 文档走这里，无成员作用域）。
+  String? readString(String key) => _prefs.getString(key);
+
+  Future<bool> writeString(String key, String value) =>
+      _prefs.setString(key, value);
 
   List<ConfigProfile> loadProfiles() {
     final raw = _prefs.getString(kProfiles);

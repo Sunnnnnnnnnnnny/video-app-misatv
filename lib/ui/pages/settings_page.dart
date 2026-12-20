@@ -725,6 +725,41 @@ class SettingsPageState extends State<SettingsPage> {
                               ),
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
+                                title: const Text('默认播放速度'),
+                                subtitle: const Text(
+                                  '没记住倍速的剧按这个速度起播；播放器里选档只改本次，'
+                                  '「记住本剧」才按剧保存',
+                                ),
+                                trailing: DropdownButton<double>(
+                                  value: app.playerSettings.speed,
+                                  underline: const SizedBox.shrink(),
+                                  items: [
+                                    for (final rate in (<double>{
+                                      0.5,
+                                      0.75,
+                                      1.0,
+                                      1.25,
+                                      1.5,
+                                      2.0,
+                                      app.playerSettings.speed,
+                                    }.toList()..sort()))
+                                      DropdownMenuItem(
+                                        value: rate,
+                                        child: Text(
+                                          '${rate.toStringAsFixed(rate % 1 == 0 ? 0 : 2)}x',
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null) return;
+                                    app.setPlayerSettings(
+                                      app.playerSettings.copyWith(speed: value),
+                                    );
+                                  },
+                                ),
+                              ),
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
                                 title: const Text('长按快进倍率'),
                                 subtitle: const Text(
                                   '按住画面临时加速，松开恢复原倍速；关闭后长按不变速',
