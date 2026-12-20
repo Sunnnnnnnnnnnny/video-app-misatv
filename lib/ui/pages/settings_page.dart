@@ -46,6 +46,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/import_defaults_action.dart';
 import '../widgets/import_sheet.dart';
 import '../widgets/page_title_bar.dart';
+import '../widgets/play_diagnosis_panel.dart';
 import '../widgets/source_site_accordion.dart';
 import '../widgets/uc_tv_login_dialog.dart';
 import '../widgets/update_dialog.dart';

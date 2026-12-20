@@ -32,10 +32,12 @@ import '../widgets/hover_marquee_text.dart';
 import '../widgets/hyms_captcha_dialog.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/player_overlay_settings.dart';
+import '../widgets/play_diagnosis_panel.dart';
 import '../widgets/player_key_help.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/volume_hud.dart';
 import '../widgets/volume_sheet.dart';
+import '../../services/diagnostics/play_diagnosis.dart';
 import '../../services/drive/drive_line_hint.dart';
 import '../../services/download/video_download_service.dart';
 import '../../services/torrent/magnet.dart';
@@ -439,6 +441,16 @@ class _PlayerPageState extends State<PlayerPage>
   double _lastVolume = 1.0;
   int _openSeq = 0;
 
+  // 本次播放诊断（上游 1f69c60 C1 组）：请求/尝试句柄只用于记录
+  // 相对耗时与固定枚举，纯内存不落盘，埋点不改变任何播放控制流。
+  int? _diagRequestId;
+  _DiagHandle? _diag;
+  bool _diagInitialized = false;
+  bool _diagBufferingActive = false;
+  int _diagLastPositionMs = 0;
+  DiagnoseFailure _lastDiagFailure = DiagnoseFailure.unknown;
+  bool _diagHadRequest = false;
+
   /// 光标自动隐藏的计时器（只负责光标）。
   ///
   /// 与控制栏的倒计时分成两套：控制栏那份可能被「鼠标停在栏上」随时取消，
@@ -775,6 +787,10 @@ class _PlayerPageState extends State<PlayerPage>
       }
     });
     _syncBufferingHint(_buffering);
+    _diagTrackBuffering(value);
+    if (value.hasError) {
+      _diagNotePlaybackFailure();
+    }
     if (value.hasError && !_errorLogged) {
       _errorLogged = true;
       AppLog.w(
@@ -858,6 +874,26 @@ class _PlayerPageState extends State<PlayerPage>
     // 同时初始化多个 controller，最后真的会同时播放好几份。
     if (play == null && _loadingIndex == index) return false;
     final seq = retryOf ?? ++_openSeq;
+    if (retryOf == null &&
+        (!autoAttempt ||
+            _diagRequestId == null ||
+            !PlayDiagnosisRecorder.instance.isRequestOpen(_diagRequestId!))) {
+      _diagBeginRequest();
+    }
+    final diagReq = _diagRequestId;
+    final diag = _diagBeginAttempt(
+      diagReq,
+      retry: retryOf != null,
+      switched: autoAttempt,
+    );
+    if (play == null) {
+      _diagStageStart(diag, PlayStage.link);
+    } else {
+      // 进入播放器前已完成且没有开始时间：标未知。
+      _diagStageUnknown(diag, PlayStage.detail);
+      _diagStageUnknown(diag, PlayStage.link);
+      _diagStageUnknown(diag, PlayStage.resolve);
+    }
     if (play == null) {
       _loadingIndex = index;
       setState(() {
@@ -868,9 +904,24 @@ class _PlayerPageState extends State<PlayerPage>
     PlayResult? resolved;
     try {
       resolved = play ?? await _resolve(index);
+      if (play == null) _diagStageEnd(diag, PlayStage.link);
     } catch (e) {
-      if (seq != _openSeq || !mounted) return false;
+      if (seq != _openSeq || !mounted) {
+        _diagFailAttempt(
+          diag,
+          AttemptOutcome.cancelled,
+          DiagnoseFailure.cancelled,
+        );
+        return false;
+      }
       if (play == null) _loadingIndex = null;
+      if (play == null) _diagStageEnd(diag, PlayStage.link, failed: true);
+      final failure = PlayDiagnosisRecorder.classifyFailure(
+        kind: 'link',
+        message: '$e',
+        timedOut: e is TimeoutException,
+      );
+      _diagFailAttempt(diag, AttemptOutcome.failed, failure);
       setState(() {
         _resolving = false;
         _buffering = false;
@@ -879,9 +930,21 @@ class _PlayerPageState extends State<PlayerPage>
       _afterFailure('取链失败：$e', autoAttempt: autoAttempt, startMs: startMs);
       return false;
     }
-    if (seq != _openSeq || !mounted) return false;
+    if (seq != _openSeq || !mounted) {
+      _diagFailAttempt(
+        diag,
+        AttemptOutcome.cancelled,
+        DiagnoseFailure.cancelled,
+      );
+      return false;
+    }
     if (resolved == null) {
       if (play == null) _loadingIndex = null;
+      final failure = PlayDiagnosisRecorder.classifyFailure(
+        kind: 'link',
+        message: 'no address',
+      );
+      _diagFailAttempt(diag, AttemptOutcome.failed, failure);
       setState(() {
         _resolving = false;
         _buffering = false;
@@ -891,6 +954,11 @@ class _PlayerPageState extends State<PlayerPage>
       return false;
     }
     var target = resolved;
+    if (target.parse != 0 && target.externalLink.isEmpty) {
+      _diagStageStart(diag, PlayStage.resolve);
+    } else {
+      _diagStageUnknown(diag, PlayStage.resolve);
+    }
     try {
       if (target.parse != 0 && target.externalLink.isEmpty) {
         target = await resolveParsedPlay(
@@ -900,13 +968,36 @@ class _PlayerPageState extends State<PlayerPage>
           target,
           rawUrl: _episodes[index].url,
         );
-        if (seq != _openSeq || !mounted) return false;
+        if (seq != _openSeq || !mounted) {
+          _diagFailAttempt(
+            diag,
+            AttemptOutcome.cancelled,
+            DiagnoseFailure.cancelled,
+          );
+          return false;
+        }
+        _diagStageEnd(diag, PlayStage.resolve);
       }
       // 详情页“立即播放”传来的地址也可能是云播 HTML 页面。
       target = await app.unwrapPlayPage(target);
     } catch (e) {
-      if (seq != _openSeq || !mounted) return false;
+      if (seq != _openSeq || !mounted) {
+        _diagFailAttempt(
+          diag,
+          AttemptOutcome.cancelled,
+          DiagnoseFailure.cancelled,
+        );
+        return false;
+      }
       if (play == null) _loadingIndex = null;
+      if (target.parse != 0 && target.externalLink.isEmpty) {
+        _diagStageEnd(diag, PlayStage.resolve, failed: true);
+      }
+      _diagFailAttempt(
+        diag,
+        AttemptOutcome.failed,
+        DiagnoseFailure.parseFailed,
+      );
       setState(() {
         _resolving = false;
         _buffering = false;
@@ -915,12 +1006,20 @@ class _PlayerPageState extends State<PlayerPage>
       _afterFailure('解析播放地址失败：$e', autoAttempt: autoAttempt, startMs: startMs);
       return false;
     }
-    if (seq != _openSeq || !mounted) return false;
+    if (seq != _openSeq || !mounted) {
+      _diagFailAttempt(
+        diag,
+        AttemptOutcome.cancelled,
+        DiagnoseFailure.cancelled,
+      );
+      return false;
+    }
     // 源站把海报 / 截图当播放地址返回：fvp/libmdk 在图像解码路径上可能整进程闪退，
     // 打开前直接拦下并提示换线路。
     if (target.playable && looksLikeImageMediaUrl(target.url)) {
       if (play == null) _loadingIndex = null;
       AppLog.w('player', '拒绝播放图片地址 ${redactUrl(target.url)}');
+      _diagFailAttempt(diag, AttemptOutcome.failed, DiagnoseFailure.linkFailed);
       setState(() {
         _error = '该线路返回的是图片地址（源站解析异常），请改用其他线路';
         _resolving = false;
@@ -956,6 +1055,11 @@ class _PlayerPageState extends State<PlayerPage>
       }
       if (play == null) _loadingIndex = null;
       final message = target.message.isEmpty ? '无法播放这一集' : target.message;
+      _diagFailAttempt(
+        diag,
+        AttemptOutcome.failed,
+        PlayDiagnosisRecorder.classifyFailure(kind: 'link', message: message),
+      );
       setState(() {
         _error = message;
         _resolving = false;
@@ -1018,9 +1122,25 @@ class _PlayerPageState extends State<PlayerPage>
     // 0 次** —— 能取到头的文件（26 次）SeekHead 里都写了 Cues，取不到头的
     // （11 次 403）只能回 unknown。也就是说它一次都没能省下看门狗的时间，
     // 反而每次白花 0.2~0.6 秒。已删除，统一由下面的顺读看门狗负责。
+    if (bypassRelay) {
+      _diagStageUnknown(diag, PlayStage.relay);
+    } else {
+      _diagStageStart(diag, PlayStage.relay);
+    }
     final source = bypassRelay
         ? target
         : app.preparePlay(target, forceRelay: true);
+    if (!bypassRelay) _diagStageEnd(diag, PlayStage.relay);
+    if (diag != null) {
+      if (bypassRelay) {
+        diag.setRelayThroughput(ThroughputAvailability.directNoRelay);
+      } else {
+        // PlaySpeedMeter.instance 是全进程共享计数器，无法稳定归属当前线路。
+        diag.setRelayThroughput(
+          ThroughputAvailability.unattributedSharedCounter,
+        );
+      }
+    }
     _currentPlay = target;
     _currentPlayIndex = index;
     final resource = '${_detail.sourceKey}|${_detail.id}';
@@ -1127,6 +1247,7 @@ class _PlayerPageState extends State<PlayerPage>
       '开始打开 ${_detail.name} · ${_episodeName.isEmpty ? '正片' : _episodeName} '
           'url=${redactUrl(source.url)}',
     );
+    var attemptInitialized = false;
     try {
       final controller = VideoPlayerController.networkUrl(
         Uri.parse(source.url),
@@ -1148,6 +1269,7 @@ class _PlayerPageState extends State<PlayerPage>
       //   所以并行挂一个看门狗：中继的 PlaySeekProbe 一旦确认「只顺读、
       //   从不摸尾部、5 秒还不到 20%」，就提前放弃这一次，立刻换壳内取流。
       final initSw = Stopwatch()..start();
+      _diagStageStart(diag, PlayStage.init);
       final deathWatch = _watchSequentialOnly(source.url);
       try {
         await Future.any<void>([
@@ -1176,6 +1298,10 @@ class _PlayerPageState extends State<PlayerPage>
       } finally {
         deathWatch.cancel();
       }
+      _diagStageEnd(diag, PlayStage.init);
+      attemptInitialized = true;
+      // 没有真实首帧事件：只记录初始化完成，不用播放标志冒充首帧。
+      diag?.firstFrameUnavailable();
       AppLog.i(
         'player',
         '打开就绪 ${_episodeName.isEmpty ? '正片' : _episodeName} '
@@ -1201,6 +1327,7 @@ class _PlayerPageState extends State<PlayerPage>
       }
       await controller.play();
       if (seq != _openSeq || !mounted) return false;
+      _diagFreezeStartup(diag);
       AppLog.i(
         'player',
         '打开成功 ${_detail.name} · ${_episodeName.isEmpty ? '正片' : _episodeName} '
@@ -1269,8 +1396,34 @@ class _PlayerPageState extends State<PlayerPage>
             '${stale ? '(已切走) ' : ''}url=${redactUrl(target.url)}',
         e,
       );
-      if (stale || !mounted) return false;
+      if (stale || !mounted) {
+        _diagFailAttempt(
+          diag,
+          AttemptOutcome.cancelled,
+          DiagnoseFailure.cancelled,
+        );
+        return false;
+      }
       final timedOut = e is TimeoutException;
+      final diagFailure = timedOut
+          ? DiagnoseFailure.initTimeout
+          : PlayDiagnosisRecorder.classifyFailure(
+              kind:
+                  _looksLikeDashUrl(target.url) ||
+                      PlayPageUnwrap.isDriveCdnUrl(target.url)
+                  ? 'format'
+                  : 'init',
+              message: '$e',
+            );
+      if (diag != null && diag.startupSucceeded) {
+        // 已起播后的异常单独记录为播放中断，不抹掉起播成功结果。
+        _diagNotePlaybackFailure();
+      } else {
+        if (!attemptInitialized) {
+          _diagStageEnd(diag, PlayStage.init, failed: true);
+        }
+        _diagFailAttempt(diag, AttemptOutcome.failed, diagFailure);
+      }
       // ★ 网盘直链读不出索引 → 立刻改用壳内 serve host 的 `/chunk` 重取。
       //
       //   必须放在 dispose **之前**：`VideoPlayerController.dispose()` 第一件事是
@@ -1669,8 +1822,10 @@ class _PlayerPageState extends State<PlayerPage>
     int startMs = 0,
   }) {
     if (autoAttempt) return;
-    if (!_app.playerSettings.autoSwitchLine) return;
-    if (_ephemeral) return;
+    if (!_app.playerSettings.autoSwitchLine || _ephemeral) {
+      _diagEndRequest(RequestOutcome.failed, _lastDiagFailure);
+      return;
+    }
     // startMs 是这一次打开想要的起播位置；不能拿全局 _position 代替，
     // 否则「上一集播到 30 分钟、这一集取链失败」会把这一集也跳到 30 分钟。
     unawaited(_scheduleAutoSwitch(reason, startMs: startMs));
@@ -1930,6 +2085,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   void _autoFail(String message) {
+    _diagEndRequest(RequestOutcome.failed, _lastDiagFailure);
     if (!mounted) return;
     setState(() {
       _resolving = false;
@@ -2682,6 +2838,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Future<void> _exitPage() async {
+    _diagClosePlayback();
     // 独立窗口关闭后主窗口会重新读盘，先把最后进度落下来。
     try {
       await _saveProgress();
@@ -2724,6 +2881,7 @@ class _PlayerPageState extends State<PlayerPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _diagClosePlayback();
     _holdRateChipTimer?.cancel();
     _holdRateChipTimer = null;
     _clearIncognitoSubtitleFiles();
@@ -2996,6 +3154,168 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
+  PlayPlatform _diagPlatform() {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.windows:
+        return PlayPlatform.windows;
+      case TargetPlatform.android:
+        return PlayPlatform.android;
+      case TargetPlatform.iOS:
+        return PlayPlatform.ios;
+      case TargetPlatform.macOS:
+        return PlayPlatform.macos;
+      case TargetPlatform.linux:
+        return PlayPlatform.linux;
+      case TargetPlatform.fuchsia:
+        return kIsWeb ? PlayPlatform.web : PlayPlatform.unknown;
+    }
+  }
+
+  PlayKernel _diagKernel() {
+    if (_mdkEnabled && (!_isAndroid || _app.playerSettings.useFfmpeg)) {
+      return PlayKernel.fvpLibmdk;
+    }
+    if (_useSurfaceView) return PlayKernel.exoPlayer;
+    return PlayKernel.unknown;
+  }
+
+  void _diagBeginRequest() {
+    final recorder = PlayDiagnosisRecorder.instance;
+    final startKind = _diagHadRequest ? PlayStartKind.warm : PlayStartKind.cold;
+    _diagHadRequest = true;
+    _diagRequestId = recorder.beginRequest(
+      kind: PlayKind.vod,
+      platform: _diagPlatform(),
+      kernel: _diagKernel(),
+      startKind: startKind,
+      ephemeral: _ephemeral,
+      memberKey: 'default',
+    );
+    _diag = null;
+    _diagInitialized = false;
+    _diagBufferingActive = false;
+    _diagLastPositionMs = 0;
+    _lastDiagFailure = DiagnoseFailure.unknown;
+  }
+
+  _DiagHandle? _diagBeginAttempt(
+    int? requestId, {
+    required bool retry,
+    required bool switched,
+  }) {
+    if (requestId == null) return null;
+    final profile = _app.activeProfileId ?? '';
+    // 稳定线路标识：订阅 + 来源 + 线路名，不含当前集下标/临时签名地址。
+    final lineIdentity = 'vod|$profile|${_site.key}|$_flag';
+    final sourceIdentity = '$profile|${_site.key}';
+    final token = PlayDiagnosisRecorder.instance.beginAttempt(
+      requestId,
+      isRetry: retry,
+      isSwitched: switched,
+      lineIdentity: lineIdentity,
+      sourceIdentity: sourceIdentity,
+    );
+    final handle = token == null ? null : _DiagHandle(requestId, token);
+    _diag = handle;
+    _diagInitialized = false;
+    _diagBufferingActive = false;
+    _diagLastPositionMs = 0;
+    return handle;
+  }
+
+  /// 以下方法都绑定到调用时捕获的不可变 [diag]，旧异步回调不会读写当前新尝试。
+  void _diagStageStart(_DiagHandle? diag, PlayStage stage) {
+    diag?.stageStart(stage);
+  }
+
+  void _diagStageEnd(
+    _DiagHandle? diag,
+    PlayStage stage, {
+    bool failed = false,
+  }) {
+    diag?.stageEnd(stage, failed: failed);
+  }
+
+  void _diagStageUnknown(_DiagHandle? diag, PlayStage stage) {
+    diag?.stageUnknown(stage);
+  }
+
+  void _diagTrackBuffering(VideoPlayerValue value) {
+    final diag = _diag;
+    if (diag == null || !_diagInitialized) return;
+    final recorder = PlayDiagnosisRecorder.instance;
+    final pos = value.position.inMilliseconds;
+    final jumped = (pos - _diagLastPositionMs).abs() > 1500;
+    _diagLastPositionMs = pos;
+    final active =
+        value.isBuffering && _playing && !_resolving && _error.isEmpty;
+    if (active && !_diagBufferingActive) {
+      _diagBufferingActive = true;
+      recorder.markBufferingStart(
+        diag.requestId,
+        userPaused: !value.isPlaying,
+        seeking: jumped || _seekDragTarget != null,
+        exiting: false,
+        started: true,
+      );
+    } else if (!active && _diagBufferingActive) {
+      _diagBufferingActive = false;
+      recorder.markBufferingEnd(diag.requestId);
+    }
+  }
+
+  void _diagFailAttempt(
+    _DiagHandle? diag,
+    AttemptOutcome outcome,
+    DiagnoseFailure failure,
+  ) {
+    if (diag == null) return;
+    if (identical(diag, _diag)) _lastDiagFailure = failure;
+    diag.endAttempt(outcome, failure);
+  }
+
+  void _diagFreezeStartup(_DiagHandle? diag) {
+    if (diag == null) return;
+    diag.freezeStartup();
+    if (identical(diag, _diag)) _diagInitialized = true;
+  }
+
+  void _diagNotePlaybackFailure() {
+    final diag = _diag;
+    if (diag == null || !_diagInitialized) return;
+    PlayDiagnosisRecorder.instance.notePlaybackFailure(diag.requestId);
+    _diagInitialized = false;
+    _diagBufferingActive = false;
+  }
+
+  void _diagClosePlayback() {
+    final diag = _diag;
+    if (diag == null) return;
+    PlayDiagnosisRecorder.instance.closePlayback(diag.requestId);
+    _diagInitialized = false;
+    _diagBufferingActive = false;
+  }
+
+  void _diagEndRequest(RequestOutcome outcome, DiagnoseFailure failure) {
+    final diag = _diag;
+    if (diag == null) return;
+    PlayDiagnosisRecorder.instance.endRequest(
+      diag.requestId,
+      outcome: outcome,
+      failure: failure,
+    );
+    _diagInitialized = false;
+    _diagBufferingActive = false;
+  }
+
+  Future<void> _showPlayDiagnosis() async {
+    await showPlayDiagnosisSheet(
+      context,
+      recorder: PlayDiagnosisRecorder.instance,
+      memberKey: 'default',
+    );
+  }
+
   /// 长按「详情」：勾选要显示的指标、调整字号，保存到播放设置。
   Future<void> _showDetailsSettings() async {
     final app = _app;
@@ -3247,7 +3567,7 @@ class _PlayerPageState extends State<PlayerPage>
       final audio = (info.audio?.isNotEmpty ?? false)
           ? info.audio!.first
           : null;
-      return _MediaStats(
+      final result = _MediaStats(
         width: video?.codec.width ?? 0,
         height: video?.codec.height ?? 0,
         fps: video?.codec.frameRate ?? 0,
@@ -3257,6 +3577,14 @@ class _PlayerPageState extends State<PlayerPage>
         audioChannels: audio?.codec.channels ?? 0,
         format: info.format ?? '',
       );
+      final diag = _diag;
+      if (diag != null) {
+        PlayDiagnosisRecorder.instance.setMediaBitrate(
+          diag.requestId,
+          result.bitRate > 0 ? result.bitRate : null,
+        );
+      }
+      return result;
     } catch (_) {
       return null;
     }
@@ -3525,6 +3853,16 @@ class _PlayerPageState extends State<PlayerPage>
                                           ),
                                           label: const Text('换源'),
                                         ),
+                                      FilledButton.tonalIcon(
+                                        key: const Key(
+                                          'player-error-diagnosis',
+                                        ),
+                                        onPressed: _showPlayDiagnosis,
+                                        icon: const Icon(
+                                          Icons.monitor_heart_outlined,
+                                        ),
+                                        label: const Text('本次播放诊断'),
+                                      ),
                                       if (_mpvReady)
                                         FilledButton.tonalIcon(
                                           onPressed: _openWithMpv,
@@ -4579,6 +4917,44 @@ class _PlayerPageState extends State<PlayerPage>
         ),
       ),
     );
+  }
+}
+
+/// 不可变的请求/尝试句柄：异步任务捕获它后，旧回调无法读写新的尝试。
+class _DiagHandle {
+  _DiagHandle(this.requestId, this.token);
+
+  final int requestId;
+  final PlayAttemptToken token;
+
+  /// 本尝试是否已冻结起播成功（后续异常按播放中断处理）。
+  bool startupSucceeded = false;
+
+  PlayDiagnosisRecorder get _r => PlayDiagnosisRecorder.instance;
+
+  void stageStart(PlayStage stage) =>
+      _r.markStageStart(requestId, token, stage);
+
+  void stageEnd(PlayStage stage, {bool failed = false}) =>
+      _r.markStageEnd(requestId, token, stage, failed: failed);
+
+  void stageUnknown(PlayStage stage) =>
+      _r.markStageUnknown(requestId, token, stage);
+
+  void endAttempt(AttemptOutcome outcome, DiagnoseFailure failure) =>
+      _r.endAttempt(requestId, token, outcome, failure: failure);
+
+  void setRelayThroughput(ThroughputAvailability availability) =>
+      _r.setRelayThroughput(requestId, token, availability);
+
+  void firstFrameUnavailable() =>
+      _r.markFirstFrameUnavailable(requestId, token);
+
+  void freezeStartup() {
+    if (startupSucceeded) return;
+    startupSucceeded = true;
+    _r.endAttempt(requestId, token, AttemptOutcome.success);
+    _r.freezeStartup(requestId, success: true);
   }
 }
 

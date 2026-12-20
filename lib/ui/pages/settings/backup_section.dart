@@ -34,6 +34,12 @@ Widget dataBackupSection(
             subtitle: '支持 流光 / 旧版聚剧备份与 Win-Box 备份',
             onTap: () => _restoreBackup(context),
           ),
+          _ActionRow(
+            icon: Icons.monitor_heart_outlined,
+            title: '近期线路质量',
+            subtitle: '本次运行内最近线路样本；仅当前窗口，重启即清',
+            onTap: () => showRecentLineStatsDialog(context),
+          ),
           const Divider(height: 24),
           _ActionRow(
             icon: Icons.content_cut_rounded,
