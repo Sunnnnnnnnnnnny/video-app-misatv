@@ -343,6 +343,39 @@ class ExternalPlayerEntry {
       );
 }
 
+/// 长按画面加速的可选倍率；0 表示关闭。
+const List<double> kHoldToSpeedRateChoices = <double>[
+  0,
+  1.25,
+  1.5,
+  1.75,
+  2,
+  2.5,
+  3,
+];
+
+/// 旧配置没有该字段时的默认值，保持原 1.5× 行为。
+const double kDefaultHoldToSpeedRate = 1.5;
+
+/// 坏值/旧值安全回退：只接受 [kHoldToSpeedRateChoices] 中的档位。
+double normalizeHoldToSpeedRate(Object? raw) {
+  final value = raw is num ? raw.toDouble() : null;
+  if (value == null || value.isNaN || value.isInfinite) {
+    return kDefaultHoldToSpeedRate;
+  }
+  for (final choice in kHoldToSpeedRateChoices) {
+    if ((choice - value).abs() < 0.001) return choice;
+  }
+  return kDefaultHoldToSpeedRate;
+}
+
+/// 档位展示文案：`关闭` / `1.5×`（去掉多余的尾随 0）。
+String holdToSpeedRateLabel(double rate) {
+  if (rate <= 0) return '关闭';
+  final text = rate.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '$text×';
+}
+
 class PlayerSettings {
   const PlayerSettings({
     this.speed = 1.0,
@@ -371,6 +404,7 @@ class PlayerSettings {
     this.popOutPlayer = false,
     this.chromeOnMouseMove = true,
     this.doubleTapPlayback = false,
+    this.holdToSpeedRate = kDefaultHoldToSpeedRate,
     this.tmdbApiKey = '',
     this.tmdbReadToken = '',
     this.bossKey = kUnsetBossKey,
@@ -419,6 +453,12 @@ class PlayerSettings {
   /// 只有顶栏能拖动窗口，单击才能看到顶栏等于「想移动窗口得先点一下」。
   final bool chromeOnMouseMove;
   final bool doubleTapPlayback;
+
+  /// 长按画面时的临时播放倍率；0 = 关闭长按加速。默认 1.5×。
+  ///
+  /// 与普通倍速（[speed]）完全分开：只在本次按住期间临时
+  /// 提速，松手/取消后恢复原倍率；只升不降，普通倍速更高时保持原速。
+  final double holdToSpeedRate;
 
   /// 小窗模式下允许**按住画面**直接拖动窗口（默认关）。
   ///
@@ -477,6 +517,7 @@ class PlayerSettings {
     bool? popOutPlayer,
     bool? chromeOnMouseMove,
     bool? doubleTapPlayback,
+    double? holdToSpeedRate,
     bool? miniWindowDragAnywhere,
     String? tmdbApiKey,
     String? tmdbReadToken,
@@ -511,6 +552,9 @@ class PlayerSettings {
     popOutPlayer: popOutPlayer ?? this.popOutPlayer,
     chromeOnMouseMove: chromeOnMouseMove ?? this.chromeOnMouseMove,
     doubleTapPlayback: doubleTapPlayback ?? this.doubleTapPlayback,
+    holdToSpeedRate: normalizeHoldToSpeedRate(
+      holdToSpeedRate ?? this.holdToSpeedRate,
+    ),
     miniWindowDragAnywhere:
         miniWindowDragAnywhere ?? this.miniWindowDragAnywhere,
     tmdbApiKey: tmdbApiKey ?? this.tmdbApiKey,
@@ -597,6 +641,7 @@ class PlayerSettings {
     'popOutPlayer': popOutPlayer,
     'chromeOnMouseMove': chromeOnMouseMove,
     'doubleTapPlayback': doubleTapPlayback,
+    'holdToSpeedRate': holdToSpeedRate,
     'miniWindowDragAnywhere': miniWindowDragAnywhere,
     'tmdbApiKey': tmdbApiKey,
     'tmdbReadToken': tmdbReadToken,
@@ -657,6 +702,7 @@ class PlayerSettings {
       // 旧配置没有这一项：按新默认（移动鼠标即唤出）处理。
       chromeOnMouseMove: (j['chromeOnMouseMove'] as bool?) ?? true,
       doubleTapPlayback: (j['doubleTapPlayback'] as bool?) ?? false,
+      holdToSpeedRate: normalizeHoldToSpeedRate(j['holdToSpeedRate']),
       // 默认关：保持「只有顶栏能拖窗口」的现状，避免误触。
       miniWindowDragAnywhere: (j['miniWindowDragAnywhere'] as bool?) ?? false,
       tmdbApiKey: (j['tmdbApiKey'] ?? '').toString().trim(),

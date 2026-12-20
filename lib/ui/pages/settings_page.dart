@@ -723,6 +723,32 @@ class SettingsPageState extends State<SettingsPage> {
                                 subtitle: const Text('适用于内置点播播放器，关闭时双击切换全屏'),
                                 contentPadding: EdgeInsets.zero,
                               ),
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('长按快进倍率'),
+                                subtitle: const Text(
+                                  '按住画面临时加速，松开恢复原倍速；关闭后长按不变速',
+                                ),
+                                trailing: DropdownButton<double>(
+                                  value: app.playerSettings.holdToSpeedRate,
+                                  underline: const SizedBox.shrink(),
+                                  items: [
+                                    for (final rate in kHoldToSpeedRateChoices)
+                                      DropdownMenuItem(
+                                        value: rate,
+                                        child: Text(holdToSpeedRateLabel(rate)),
+                                      ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null) return;
+                                    app.setPlayerSettings(
+                                      app.playerSettings.copyWith(
+                                        holdToSpeedRate: value,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                               SwitchListTile.adaptive(
                                 value: app.playerSettings.chromeOnMouseMove,
                                 onChanged: (v) => app.setPlayerSettings(

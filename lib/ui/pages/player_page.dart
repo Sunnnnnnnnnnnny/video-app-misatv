@@ -169,7 +169,7 @@ class PlayerPage extends StatefulWidget {
 }
 
 class _PlayerPageState extends State<PlayerPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   VideoPlayerController? _controller;
   late final AnimationController _fsAnim;
   late int _index = widget.session.episodeIndex;
@@ -244,6 +244,10 @@ class _PlayerPageState extends State<PlayerPage>
   double? _lastAppliedBufferMax;
   bool _holdingRate = false;
   double? _rateBeforeHold;
+  double? _holdAppliedRate;
+  bool _holdRateChipVisible = false;
+  Timer? _holdRateChipTimer;
+  int _holdGeneration = 0;
   bool _mini = false;
 
   /// 运行时识别出的直播流：隐藏进度条 / 弹幕 / 片头片尾，底部显示「直播」。
@@ -540,6 +544,7 @@ class _PlayerPageState extends State<PlayerPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // 全屏过渡动画：Windows 走瞬切（见 [_fsInstant]），这里只为其他平台准备。
     _fsAnim = AnimationController(
       vsync: this,
@@ -771,6 +776,7 @@ class _PlayerPageState extends State<PlayerPage>
   }) async {
     final app = _app;
     if (!mounted || index < 0 || index >= _episodes.length) return false;
+    _cancelHoldRate();
     // 同集重试沿用本次打开的序号，外部切集、换线或重试会作废旧请求。
     if (retryOf != null && retryOf != _openSeq) return false;
     if (!autoAttempt) {
@@ -2088,23 +2094,86 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
-  /// 长按画面：临时 1.5x（松开恢复原倍速）。
+  String _formatRate(double value) {
+    final text = value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    return '$text×';
+  }
+
+  /// 长按画面：按设置临时加速（松开恢复原倍速）。
+  ///
+  /// 只升不降：普通倍速已经高于长按倍率时保持原速，不显示加速提示。
   Future<void> _startHoldRate() async {
-    if (_holdingRate || _controller == null) return;
+    if (_holdingRate || _controller == null || _live) return;
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final target = _app.playerSettings.holdToSpeedRate;
+    if (target <= 0) return;
+    final boost = _rate < target ? target : _rate;
+    if (boost <= _rate + 0.001) return;
+    final generation = ++_holdGeneration;
     _holdingRate = true;
     _rateBeforeHold = _rate;
-    final boost = _rate < 1.5 ? 1.5 : _rate;
-    setState(() => _rate = boost);
-    await _controller?.setPlaybackSpeed(boost);
+    _holdAppliedRate = boost;
+    if (mounted) setState(() => _rate = boost);
+    try {
+      await controller.setPlaybackSpeed(boost);
+    } catch (_) {
+      // 内核拒绝/对象已释放：回滚临时状态，不影响普通倍速。
+      if (generation == _holdGeneration) {
+        _holdingRate = false;
+        _holdAppliedRate = null;
+        final back = _rateBeforeHold ?? _app.playerSettings.speed;
+        _rateBeforeHold = null;
+        if (mounted) setState(() => _rate = back);
+      }
+      return;
+    }
+    if (generation != _holdGeneration || !_holdingRate) return;
+    _showHoldRateChip();
+  }
+
+  /// 轻提示：只在实际加速成功后短亮 0.8 秒；控制栏显示倍率时改为高亮数字。
+  void _showHoldRateChip() {
+    _holdRateChipTimer?.cancel();
+    if (_controls) {
+      if (mounted) setState(() => _holdRateChipVisible = false);
+      return;
+    }
+    if (mounted) setState(() => _holdRateChipVisible = true);
+    _holdRateChipTimer = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted) return;
+      setState(() => _holdRateChipVisible = false);
+    });
   }
 
   Future<void> _endHoldRate() async {
     if (!_holdingRate) return;
+    _holdGeneration++;
     _holdingRate = false;
+    _holdRateChipTimer?.cancel();
+    _holdRateChipTimer = null;
+    _holdAppliedRate = null;
     final back = _rateBeforeHold ?? _app.playerSettings.speed;
     _rateBeforeHold = null;
-    if (mounted) setState(() => _rate = back);
+    if (mounted) {
+      setState(() {
+        _rate = back;
+        _holdRateChipVisible = false;
+      });
+    }
     await _controller?.setPlaybackSpeed(back);
+  }
+
+  /// 切集/换线/退出前终止长按：旧回调不得改变新视频速度。
+  void _cancelHoldRate() {
+    if (!_holdingRate) return;
+    _holdGeneration++;
+    _holdingRate = false;
+    _holdRateChipTimer?.cancel();
+    _holdRateChipTimer = null;
+    _holdAppliedRate = null;
+    _rateBeforeHold = null;
+    if (mounted) setState(() => _holdRateChipVisible = false);
   }
 
   void _togglePlay() {
@@ -2592,7 +2661,18 @@ class _PlayerPageState extends State<PlayerPage>
   void _requestExit() => unawaited(_exitPage());
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 切后台、锁屏或窗口失焦：结束长按加速并恢复普通倍速，不留下临时状态。
+    if (state != AppLifecycleState.resumed && _holdingRate) {
+      unawaited(_endHoldRate());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _holdRateChipTimer?.cancel();
+    _holdRateChipTimer = null;
     _episodeSheetRevision.dispose();
     // 离开播放器：清掉「正在播放」标志，流转进来时就不会再弹打断确认。
     _app.isPlayingSomething = false;
@@ -3416,34 +3496,45 @@ class _PlayerPageState extends State<PlayerPage>
                             ),
                           ),
                         ),
-                        if (_holdingRate && _rateBeforeHold != _rate)
+                        if (_holdRateChipVisible &&
+                            !_controls &&
+                            _holdAppliedRate != null)
                           Positioned(
-                            top:
-                                MediaQuery.paddingOf(context).top +
-                                (_controls ? 68 : 12),
-                            left: 0,
-                            right: 0,
-                            child: const IgnorePointer(
-                              child: Center(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black54,
-                                    borderRadius: BorderRadius.all(
-                                      Radius.circular(14),
-                                    ),
+                            top: MediaQuery.paddingOf(context).top + 10,
+                            right: 12,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                key: const ValueKey('hold-rate-chip'),
+                                decoration: const BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(12),
                                   ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      '▶▶ 1.5×',
-                                      style: TextStyle(
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  // 用字体图标而不是 emoji：电视/Android 上 emoji
+                                  // 字形差异大，避免出现方框或缺字。
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.fast_forward_rounded,
                                         color: Colors.white,
-                                        fontSize: 13,
+                                        size: 14,
                                       ),
-                                    ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        _formatRate(_holdAppliedRate!),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -4080,17 +4171,32 @@ class _PlayerPageState extends State<PlayerPage>
                                   ),
                                 TextButton.icon(
                                   onPressed: _showSpeed,
-                                  icon: const Icon(
+                                  // 长按加速期间高亮倍速数字（控制栏可见时
+                                  // 不弹右上角小标，靠这里反馈）。
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: _holdingRate
+                                        ? Theme.of(context).colorScheme.primary
+                                              .withValues(alpha: 0.28)
+                                        : Colors.transparent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  icon: Icon(
                                     Icons.speed_rounded,
-                                    color: Colors.white70,
+                                    color: _holdingRate
+                                        ? Colors.white
+                                        : Colors.white70,
                                     size: 18,
                                   ),
                                   label: compact
                                       ? const SizedBox.shrink()
                                       : Text(
                                           '${_rate.toStringAsFixed(_rate % 1 == 0 ? 0 : 2)}x',
-                                          style: const TextStyle(
-                                            color: Colors.white70,
+                                          style: TextStyle(
+                                            color: _holdingRate
+                                                ? Colors.white
+                                                : Colors.white70,
                                             fontSize: 11,
                                           ),
                                         ),

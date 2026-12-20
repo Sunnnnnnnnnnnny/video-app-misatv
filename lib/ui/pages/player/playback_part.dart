@@ -97,9 +97,19 @@ extension _PlayerPlaybackExt on _PlayerPageState {
                           : '本次播放不写入观看历史，也不更新断点进度',
                     ),
                   ),
+                  item(
+                    icon: Icons.fast_forward_rounded,
+                    title: '长按快进倍率',
+                    subtitle: holdToSpeedRateLabel(
+                      _app.playerSettings.holdToSpeedRate,
+                    ),
+                    onTap: _showHoldToSpeedRate,
+                  ),
                   const SizedBox(height: 6),
                   Text(
-                    '长按画面可临时 1.5x 快进，松开恢复原倍速；长按底栏「弹幕」可单独调整速度 / 屏占 / 屏蔽词；小窗按钮在顶栏。',
+                    _app.playerSettings.holdToSpeedRate <= 0
+                        ? '长按加速已关闭；可在“播放设置 → 长按快进倍率”重新开启。'
+                        : '长按画面可临时 ${holdToSpeedRateLabel(_app.playerSettings.holdToSpeedRate)} 快进，松开恢复原倍速；长按底栏「弹幕」可单独调整速度 / 屏占 / 屏蔽词；小窗按钮在顶栏。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(
                         alpha: 0.76,
@@ -113,6 +123,50 @@ extension _PlayerPlaybackExt on _PlayerPageState {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _showHoldToSpeedRate() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('长按快进倍率', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                '按住画面临时加速，松开恢复原倍速。只升不降：普通倍速更高时保持普通倍速。',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final rate in kHoldToSpeedRateChoices)
+                    ChoiceChip(
+                      key: ValueKey('hold-rate-option-$rate'),
+                      label: Text(holdToSpeedRateLabel(rate)),
+                      selected:
+                          (_app.playerSettings.holdToSpeedRate - rate).abs() <
+                          0.001,
+                      onSelected: (_) {
+                        Navigator.of(ctx).pop();
+                        _app.setPlayerSettings(
+                          _app.playerSettings.copyWith(holdToSpeedRate: rate),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

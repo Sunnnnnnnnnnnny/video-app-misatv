@@ -190,6 +190,8 @@ extension _PlayerCastExt on _PlayerPageState {
                       onSelected: (_) async {
                         final app = _app;
                         Navigator.of(ctx).pop();
+                        // 用户明确调速优先：结束长按临时加速，避免松手回滚覆盖。
+                        _cancelHoldRate();
                         _setState(() => _rate = r);
                         await _controller?.setPlaybackSpeed(r);
                         await app.setPlayerSettings(
