@@ -1,4 +1,4 @@
-// 播放小工具的纯状态/持久化层：按剧倍速记忆 + 视频书签。
+// 播放小工具的纯状态/持久化层：按剧倍速记忆 + 视频书签 + 字幕时间偏移。
 // 选择性合并自上游 1f69c60（03B 日常工具），剥掉成员作用域（viewer），
 // 改普通键读写；JSON version 2 + deleted 墓碑 + updatedAt 结构保留。
 import 'dart:convert';
@@ -329,4 +329,105 @@ class VideoBookmarkStore {
           if (deleted.isNotEmpty) 'deleted': deleted,
         }),
       );
+}
+
+/// 字幕毫秒偏移记忆：按订阅 + 作品/集/可信版本键；正值=字幕推迟。
+/// 只记录偏移量，绝不改写源字幕文件；无痕不写入；归零用新时间戳覆盖旧值。
+class SubtitleOffsetStore {
+  SubtitleOffsetStore(this.store);
+  final LocalStore store;
+
+  static String keyFor({
+    required String resource,
+    required String episode,
+    String? versionId,
+  }) => '$resource|$episode|v${normalizedEpisodeVersionId(versionId)}';
+
+  String? _readRaw() => store.readString(LocalStore.kSubtitleOffset);
+
+  Future<bool> _writeRaw(String value) =>
+      store.writeString(LocalStore.kSubtitleOffset, value);
+
+  ({
+    Map<String, int> offsets,
+    Map<String, int> updatedAt,
+    Map<String, int> deleted,
+  })
+  _loadDoc() {
+    final raw = _readRaw();
+    if (raw == null || raw.isEmpty) {
+      return (
+        offsets: <String, int>{},
+        updatedAt: <String, int>{},
+        deleted: <String, int>{},
+      );
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return (
+          offsets: <String, int>{},
+          updatedAt: <String, int>{},
+          deleted: <String, int>{},
+        );
+      }
+      final offsets = <String, int>{};
+      final updatedAt = <String, int>{};
+      final entries = decoded['entries'];
+      if (entries is Map) {
+        entries.forEach((k, v) {
+          final key = k.toString();
+          if (v is Map) {
+            offsets[key] = (v['offsetMs'] as num?)?.toInt() ?? 0;
+            updatedAt[key] = (v['updatedAtMs'] as num?)?.toInt() ?? 0;
+          } else if (v is num) {
+            offsets[key] = v.toInt();
+            updatedAt[key] = 0;
+          }
+        });
+      }
+      return (
+        offsets: offsets,
+        updatedAt: updatedAt,
+        deleted: _intMapOf(decoded['deleted']),
+      );
+    } catch (_) {
+      return (
+        offsets: <String, int>{},
+        updatedAt: <String, int>{},
+        deleted: <String, int>{},
+      );
+    }
+  }
+
+  int offsetMsFor(String key) {
+    final doc = _loadDoc();
+    final tomb = doc.deleted[key];
+    if (tomb != null && (doc.updatedAt[key] ?? 0) <= tomb) return 0;
+    return doc.offsets[key] ?? 0;
+  }
+
+  Future<bool> setOffset(
+    String key,
+    int offsetMs, {
+    bool incognito = false,
+  }) async {
+    if (incognito) return false;
+    final clamped = offsetMs.clamp(-60000, 60000);
+    final doc = _loadDoc();
+    final offsets = Map<String, int>.of(doc.offsets)..[key] = clamped;
+    final updatedAt = Map<String, int>.of(doc.updatedAt)
+      ..[key] = _nextStampMs(doc.updatedAt[key] ?? 0);
+    final deleted = Map<String, int>.of(doc.deleted)..remove(key);
+    return _writeRaw(
+      jsonEncode({
+        'version': 2,
+        'entries': {
+          for (final e in offsets.entries)
+            e.key: {'offsetMs': e.value, 'updatedAtMs': updatedAt[e.key] ?? 0},
+        },
+        if (deleted.isNotEmpty) 'deleted': deleted,
+      }),
+    );
+  }
 }

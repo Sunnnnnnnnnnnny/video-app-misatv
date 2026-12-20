@@ -48,6 +48,7 @@ import '../../services/player/network_speed_smoother.dart';
 import '../../services/player/external_players.dart';
 import '../../services/player/frame_capture.dart';
 import '../../services/player/player_assistant_prefs.dart';
+import '../../services/player/subtitle_offset_files.dart';
 import '../../services/player/skip_segments.dart';
 import '../../services/player/sleep_timer.dart';
 import '../../services/player/track_language.dart';
@@ -246,6 +247,41 @@ class _PlayerPageState extends State<PlayerPage>
   int? _activeSubtitle;
   String _subtitleMode = 'auto';
   int _subtitleSeq = 0;
+  int _subtitleOffsetMs = 0;
+  int _subtitlePreviewSeq = 0;
+  int _subtitleShiftSeq = 0;
+  String? _subtitleSourceText;
+  String? _subtitleSourcePath;
+  String _subtitleSourceName = '';
+  bool _subtitleOffsetAvailable = false;
+
+  /// 无痕会话写出的临时字幕副本：切轨/切集/退出时删除，不留在应用支持目录。
+  final Set<String> _incognitoSubtitleFiles = <String>{};
+
+  void _trackIncognitoSubtitle(String path) {
+    if (!_ephemeral) return;
+    _incognitoSubtitleFiles.add(path);
+    _pruneIncognitoSubtitleFiles(keep: path);
+  }
+
+  void _pruneIncognitoSubtitleFiles({String? keep}) {
+    final stale = _incognitoSubtitleFiles
+        .where((path) => path != keep)
+        .toList(growable: false);
+    for (final path in stale) {
+      _incognitoSubtitleFiles.remove(path);
+      try {
+        final file = File(path);
+        if (file.existsSync()) file.deleteSync();
+      } catch (_) {}
+    }
+  }
+
+  void _clearIncognitoSubtitleFiles() {
+    _pruneIncognitoSubtitleFiles();
+    _incognitoSubtitleFiles.clear();
+  }
+
   PlayerFit _fit = PlayerFit.contain;
   int _skipIntro = 0;
   int _skipOutro = 0;
@@ -2690,6 +2726,7 @@ class _PlayerPageState extends State<PlayerPage>
     WidgetsBinding.instance.removeObserver(this);
     _holdRateChipTimer?.cancel();
     _holdRateChipTimer = null;
+    _clearIncognitoSubtitleFiles();
     _episodeSheetRevision.dispose();
     // 离开播放器：清掉「正在播放」标志，流转进来时就不会再弹打断确认。
     _app.isPlayingSomething = false;

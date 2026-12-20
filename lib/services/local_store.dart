@@ -78,6 +78,9 @@ class LocalStore {
 
   /// 视频书签（上游 1f69c60 B1）：JSON 文档，按作品/集隔离。
   static const kVideoBookmarks = 'juju.videoBookmarks';
+
+  /// 字幕时间偏移（上游 1f69c60 B2）：JSON 文档，按订阅/作品/集隔离。
+  static const kSubtitleOffset = 'juju.subtitleOffset';
   static const kDavServers = 'juju.davServers';
   static const kProxy = 'juju.proxy';
   static const kWindowSize = 'juju.windowSize';
