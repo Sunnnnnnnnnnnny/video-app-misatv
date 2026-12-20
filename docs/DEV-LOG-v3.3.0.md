@@ -108,3 +108,20 @@ Apple 视觉风格；不引入 material_ui/cupertino_ui（新文件 import
   内容提示）与 PNG 落盘找图、外挂字幕偏移预览/取消/重启恢复/
   内嵌轨禁用文案/无痕临时文件清理、诊断阶段耗时与复制报告、
   设置页近期线路质量、确认框 60 秒超时与拒绝记忆。
+
+## 6. 发版补记（2026-12-20）
+
+- 推送：本地 6 个 commit（57e82a9/32f0bb1/9c4de54/2c45f7f/2fa2c80/
+  497deb6）经 GitHub REST Git Data API 复制到远端，SHA 逐一一致，
+  main 与 selective/upstream-features 同步到 497deb6，tag v3.3.0
+  指向 497deb6。脚本存目标 hidden_files/release-v3.3.0/。
+- 自动发版链路：Create Release on tag 成功（RELEASE_PAT 刷新后
+  首次正式发版验证），Release 自动创建并触发双端构建，无需 API 兜底。
+- CI 全绿：Liuguang build（push main）success、Build Android APK
+  （release）success、Liuguang build（release/Windows）success。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.3.0
+  - Liuguang-android-v3.3.0-arm64.apk，85,502,844 B
+  - Liuguang-windows-v3.3.0-x64.zip，213,127,201 B
+  - 双包直链 range 请求验证 206 可下载。
+- 上游基线推进到 f6dbafb 区域（v1.7.0）；下次每日检查与该基线对比，
+  暂缓池见 §2，不要重复汇报。
