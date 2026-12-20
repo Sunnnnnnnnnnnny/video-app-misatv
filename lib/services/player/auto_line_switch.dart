@@ -35,6 +35,13 @@ String episodeSignature(String raw) {
 /// 目标集在下一条线路里的下标：先按集名 / 集号匹配，再退回同下标。
 ///
 /// 目标是明确的第 N 集但对方没有这一集时返回 -1，避免把 16 集误播成第 1 集。
+///
+/// 上游 1f69c60 C2 合并后，生产路径（自动换线/换源/手动换线/选集高亮）
+/// 已改走 services/matching/episode_continuation.dart 的显式同集判定，
+/// 本函数不再被播放器引用；保留文件与函数是因为 [episodeSignature]、
+/// [nextLineCandidates]、[titleSignature] 仍在用，且既有单测
+/// （auto_line_switch_test / episode12_switch_test）记录了「缺集不回退」
+/// 硬规则。不要再把新接线接回这个下标回退逻辑。
 int matchEpisodeIndex(List<Episode> episodes, String targetName, int fallback) {
   if (episodes.isEmpty) return -1;
   final target = episodeSignature(targetName);

@@ -25,6 +25,7 @@ import '../../core/platform/window_service.dart';
 import '../../models/player_fit.dart';
 import '../../models/site_config.dart';
 import '../../models/user_data.dart';
+import '../../models/viewer_identity.dart';
 import '../../models/vod.dart';
 import '../../models/video_download.dart';
 import '../widgets/danmaku_overlay.dart';
@@ -38,6 +39,9 @@ import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/volume_hud.dart';
 import '../widgets/volume_sheet.dart';
 import '../../services/diagnostics/play_diagnosis.dart';
+import '../../services/matching/association_store.dart';
+import '../../services/matching/episode_continuation.dart';
+import '../../services/matching/episode_matcher.dart';
 import '../../services/drive/drive_line_hint.dart';
 import '../../services/download/video_download_service.dart';
 import '../../services/torrent/magnet.dart';
@@ -386,6 +390,16 @@ class _PlayerPageState extends State<PlayerPage>
   Completer<void>? _autoSearchDone;
   StreamSubscription<SearchProgress>? _autoSearchSub;
   Timer? _autoSearchTimer;
+
+  /// 跨源人工确认弹窗状态（上游 1f69c60 C2）：拒绝关联后不再自动建议；
+  /// 60 秒无人确认自动关闭，走现有失败收尾，避免无人值守时挂住。
+  bool _crossSourceChoiceRejected = false;
+  bool _crossSourceChoiceTimedOut = false;
+
+  /// 最近一次有效播放位置/时长：内核报错时错误值会把二者清零，续播链
+  /// 必须固定错误发生前的原始目标位置与时长（上游 C2）。
+  int _lastGoodPositionMs = 0;
+  int _lastGoodDurationMs = 0;
 
   /// 自动换线正在异步释放旧 controller；手动切换前也要等它完成。
   Future<void>? _controllerDisposePending;
@@ -774,6 +788,12 @@ class _PlayerPageState extends State<PlayerPage>
     // libmdk 对未知时长的直播会给一个接近 Duration 上限的时长；识别到以后
     // 不再显示进度、弹幕与片头片尾逻辑。
     final live = _live || value.duration > const Duration(hours: 24);
+    if (!value.hasError && !live && value.duration.inMilliseconds > 0) {
+      _lastGoodDurationMs = value.duration.inMilliseconds;
+      if (value.position.inMilliseconds > 0) {
+        _lastGoodPositionMs = value.position.inMilliseconds;
+      }
+    }
     setState(() {
       _live = live;
       _position = value.position;
@@ -840,6 +860,14 @@ class _PlayerPageState extends State<PlayerPage>
     bool bypassRelay = false,
     bool autoAttempt = false,
     int? retryOf,
+
+    /// 续播目标时长校验（上游 C2）：目标控制器初始化拿到真实时长后，
+    /// 与原版本时长比对（阈值 max(10% 片长, 120s)）。自动路径不兼容
+    /// 跳过该候选（不静默从头播）；手动/人工确认路径改为从头播并 toast。
+    int? validateSourceDurationMs,
+
+    /// 用户已在确认框里明确选择续播：时长不兼容时从头播而不是跳过候选。
+    bool confirmedContinuation = false,
   }) async {
     final app = _app;
     if (!mounted || index < 0 || index >= _episodes.length) return false;
@@ -1049,6 +1077,8 @@ class _PlayerPageState extends State<PlayerPage>
               allowLogin: false,
               autoAttempt: autoAttempt,
               retryOf: seq,
+              validateSourceDurationMs: validateSourceDurationMs,
+              confirmedContinuation: confirmedContinuation,
             );
           }
         }
@@ -1163,6 +1193,8 @@ class _PlayerPageState extends State<PlayerPage>
       _skipOutro = skip?.outro ?? 0;
       _skipInheritedFrom = skip?.inheritedFrom ?? '';
       _outroFired = false;
+      _lastGoodPositionMs = 0;
+      _lastGoodDurationMs = 0;
       _audioOptions = const [];
       _activeAudio = null;
       _errorLogged = false;
@@ -1314,14 +1346,79 @@ class _PlayerPageState extends State<PlayerPage>
       await controller.setPlaybackSpeed(_rate);
       await controller.setVolume(_volume);
       final durationMs = controller.value.duration.inMilliseconds;
-      // 片头记录可能超过片长（换集后沿用旧设置）：越界就不跳。
+      // 片头记录/续播位置可能超过片长：越界就不跳；续播还必须在目标
+      // 控制器初始化后校验真实时长（版本/时长证据不足时绝不盲目 seek）。
       // 直播没有时间轴，不做起播跳转。
-      final canSeek =
-          !live &&
-          (startMs > 0 ||
-              durationMs <= 0 ||
-              effectiveStart < durationMs - 1000);
-      final appliedStart = canSeek ? effectiveStart : 0;
+      var appliedStart = live ? 0 : effectiveStart;
+      if (!live &&
+          appliedStart > 0 &&
+          autoAttempt &&
+          startMs > 0 &&
+          !confirmedContinuation) {
+        // 自动续播路径：目标过短、片长不相容或无法判断时跳过本候选，
+        // 不静默改成从头播放、不落历史，交给后续候选或用户确认。
+        String? skipReason;
+        if (durationMs <= 0) {
+          skipReason = '目标时长未知，无法确认时间轴';
+        } else if (appliedStart >= durationMs - 1000) {
+          skipReason = '目标时长短于续播位置';
+        } else if (validateSourceDurationMs != null &&
+            validateSourceDurationMs > 0) {
+          final diff = (durationMs - validateSourceDurationMs).abs();
+          final threshold = validateSourceDurationMs * 0.1 > 120000
+              ? validateSourceDurationMs * 0.1
+              : 120000.0;
+          if (diff > threshold) {
+            skipReason = '目标片长与原版本差异明显';
+          }
+        }
+        if (skipReason != null) {
+          AppLog.i('player', '自动续播候选不兼容（$skipReason），跳过并继续下一候选');
+          _diagFailAttempt(
+            diag,
+            AttemptOutcome.cancelled,
+            DiagnoseFailure.cancelled,
+          );
+          _controller = null;
+          controller.removeListener(_onPlayerValue);
+          try {
+            await controller.dispose().timeout(const Duration(seconds: 5));
+          } catch (_) {}
+          if (mounted && seq == _openSeq) {
+            setState(() {
+              _resolving = false;
+              _buffering = false;
+              _playing = false;
+            });
+          }
+          return false;
+        }
+      } else if (!live && appliedStart > 0) {
+        // 手动换线 / 人工确认续播：时长不兼容改为从头播放并说明，
+        // 不把用户已选定的线路/来源整条丢掉。
+        if (durationMs > 0) {
+          if (appliedStart >= durationMs - 1000) {
+            appliedStart = 0;
+            if (validateSourceDurationMs != null) {
+              _toast('目标线路时长短于当前进度，已改为从头播放');
+            }
+          } else if (validateSourceDurationMs != null &&
+              validateSourceDurationMs > 0) {
+            final diff = (durationMs - validateSourceDurationMs).abs();
+            final threshold = validateSourceDurationMs * 0.1 > 120000
+                ? validateSourceDurationMs * 0.1
+                : 120000.0;
+            if (diff > threshold) {
+              appliedStart = 0;
+              _toast('目标线路片长与当前版本差异明显，已改为从头播放');
+            }
+          }
+        } else if (validateSourceDurationMs != null) {
+          // 目标时长未知时无法验证时间轴，不冒险带入进度。
+          appliedStart = 0;
+          _toast('目标线路时长未知，无法确认时间轴，已改为从头播放');
+        }
+      }
       if (appliedStart > 0) {
         await controller.seekTo(Duration(milliseconds: appliedStart));
       }
@@ -1486,6 +1583,8 @@ class _PlayerPageState extends State<PlayerPage>
             startMs: startMs,
             bypassRelay: true,
             retryOf: seq,
+            validateSourceDurationMs: validateSourceDurationMs,
+            confirmedContinuation: confirmedContinuation,
           );
         }
         return _openEpisode(
@@ -1493,6 +1592,8 @@ class _PlayerPageState extends State<PlayerPage>
           play: again,
           startMs: startMs,
           retryOf: seq,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
         );
       }
       final controller = _controller;
@@ -1543,6 +1644,8 @@ class _PlayerPageState extends State<PlayerPage>
           startMs: startMs,
           bypassRelay: true,
           retryOf: seq,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
         );
       }
       if (!autoAttempt && localSpiderUrl && _mediaRetriedEpisode != index) {
@@ -1554,7 +1657,13 @@ class _PlayerPageState extends State<PlayerPage>
         });
         _toast('取流进程未就绪，正在重新取链');
         await Future<void>.delayed(const Duration(milliseconds: 800));
-        return _openEpisode(index: index, startMs: startMs, retryOf: seq);
+        return _openEpisode(
+          index: index,
+          startMs: startMs,
+          retryOf: seq,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
+        );
       }
       // 远程直链被防盗链拒绝（403 / 过期签名）时，fvp 同样只报
       // `invalid or unsupported media`。历史续播复用的是上一次解析出的地址，
@@ -1584,7 +1693,13 @@ class _PlayerPageState extends State<PlayerPage>
         });
         _toast('播放地址可能已过期，正在重新获取');
         await Future<void>.delayed(const Duration(milliseconds: 500));
-        return _openEpisode(index: index, startMs: startMs, retryOf: seq);
+        return _openEpisode(
+          index: index,
+          startMs: startMs,
+          retryOf: seq,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
+        );
       }
       _mediaRetriedEpisode = -1;
       // DASH(MPD) 线路：内置内核（libmdk + 随包 ffmpeg 只有 muxer、没有 dashdec）
@@ -1831,12 +1946,196 @@ class _PlayerPageState extends State<PlayerPage>
     unawaited(_scheduleAutoSwitch(reason, startMs: startMs));
   }
 
+  /// 当前会话的订阅上下文（上游 C2）：用打开播放器时捕获的
+  /// [_sessionProfileId]，为空时兜底 'local-workspace'——当前来源与同站
+  /// 线路仍属于同一已知工作区，不应被匹配器判成「旧订阅未知」。
+  String get _matchProfileId {
+    final id = _sessionProfileId.trim();
+    return id.isEmpty ? 'local-workspace' : id;
+  }
+
+  /// 固定原始播放目标：同站尝试失败/状态被改写后，跨源仍按最初详情、
+  /// 线路、集下标、位置、时长与订阅判断（上游 C2）。位置用
+  /// [_lastGoodPositionMs] 兜底，内核报错清零位置时不丢进度。
+  /// memberKey 全传 'default'（流光单用户，无成员档案体系）。
+  _ContinuationOrigin _captureContinuationOrigin({int startMs = 0}) {
+    final detailEpisodes = _detail.episodeList(_flag);
+    // 历史快速起播占位单集时 _episodes 与完整详情同下标不是同一集：
+    // 把当前选集列表并回详情副本，保证匹配器读到的源集名正确。
+    final detail = identical(detailEpisodes, _episodes)
+        ? _detail
+        : VodDetail(
+            id: _detail.id,
+            detailRequestId: _detail.detailRequestId,
+            name: _detail.name,
+            pic: _detail.pic,
+            type: _detail.type,
+            year: _detail.year,
+            area: _detail.area,
+            director: _detail.director,
+            actor: _detail.actor,
+            des: _detail.des,
+            remarks: _detail.remarks,
+            flags: _detail.flags.contains(_flag)
+                ? _detail.flags
+                : [..._detail.flags, _flag],
+            episodes: {..._detail.episodes, _flag: _episodes},
+            folders: _detail.folders,
+            sourceKey: _detail.sourceKey,
+          );
+    final position = startMs > 0
+        ? startMs
+        : (_lastGoodPositionMs > 0
+              ? _lastGoodPositionMs
+              : _position.inMilliseconds);
+    final duration = _lastGoodDurationMs > 0
+        ? _lastGoodDurationMs
+        : _duration.inMilliseconds;
+    return _ContinuationOrigin(
+      detail: detail,
+      site: _site,
+      flag: _flag,
+      index: _index,
+      positionMs: position,
+      durationMs: duration > 0 ? duration : 0,
+      episodeName: _episodeName,
+      memberKey: 'default',
+      profileId: _matchProfileId,
+      subscriptionKey: _sessionProfileId,
+      incognito: _ephemeral || _app.playerSettings.incognito,
+    );
+  }
+
+  /// 当前订阅的关联账本（持久化决定；拒绝过的源不再建议）。
+  AssociationBook _associationBookNow(_ContinuationOrigin origin) {
+    try {
+      return AssociationStore(_app.store).bookFor(
+        memberKey: origin.memberKey,
+        subscriptionKey: origin.subscriptionKey,
+      );
+    } catch (_) {
+      return AssociationBook();
+    }
+  }
+
+  Future<void> _recordAssociationDecision({
+    required _ContinuationOrigin origin,
+    required SourceBean candidateSite,
+    required VodDetail candidateDetail,
+    required String flag,
+    required String episodeName,
+    required AssociationState state,
+    required bool automatic,
+    VodItem? candidateItem,
+  }) async {
+    if (origin.incognito) return;
+    try {
+      final store = AssociationStore(_app.store);
+      final pairKey = crossSourceAssociationPairKey(
+        sourceDetail: origin.detail,
+        sourceSiteKey: origin.site.key,
+        sourceProfileId: origin.profileId,
+        candidateDetail: candidateDetail,
+        candidateSiteKey: candidateSite.key,
+        candidateItem: candidateItem,
+      );
+      final canonical = canonicalWorkKey(
+        subscriptionKey: origin.subscriptionKey,
+        name: origin.detail.name,
+        year: origin.detail.year,
+        type: origin.detail.type,
+      );
+      // 决定 ID 必须包含候选条目身份：同站同线路的两个不同条目不能共用一条决定。
+      final itemId = candidateItem?.id.trim().isNotEmpty == true
+          ? candidateItem!.id.trim()
+          : candidateDetail.id;
+      final decision = AssociationDecision(
+        id:
+            '$canonical|${origin.memberKey}|${candidateSite.key}|'
+            '${candidateDetail.id}|$itemId|$flag',
+        memberKey: origin.memberKey,
+        subscriptionKey: origin.subscriptionKey,
+        canonicalKey: canonical,
+        pairKey: pairKey,
+        siteKey: candidateSite.key,
+        flag: flag,
+        episodeName: episodeName,
+        sourceTitle: origin.detail.name,
+        sourceSiteKey: origin.site.key,
+        sourceFlag: origin.flag,
+        sourceEpisodeName: origin.episodeName,
+        state: state,
+        decidedBy: automatic
+            ? AssociationEvidence.trustedMetadata
+            : AssociationEvidence.human,
+        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      if (automatic) {
+        // 自动路径只记录可信候选，不写人工事实、不占人工撤销栈。
+        if (decision.state != AssociationState.candidate ||
+            decision.decidedBy != AssociationEvidence.trustedMetadata) {
+          return;
+        }
+        await store.applyAutomaticSuggestion(
+          decision,
+          incognito: origin.incognito,
+        );
+      } else {
+        await store.humanDecision(decision, incognito: origin.incognito);
+      }
+    } catch (e) {
+      AppLog.w('player', '保存关联决定失败：$e');
+    }
+  }
+
+  _PlayerStateSnapshot _capturePlayerSnapshot() => _PlayerStateSnapshot(
+    detail: _detail,
+    site: _site,
+    flag: _flag,
+    episodes: _episodes,
+    index: _index,
+    position: _position,
+    duration: _duration,
+    error: _error,
+    resolving: _resolving,
+    buffering: _buffering,
+    playing: _playing,
+    currentPlay: _currentPlay,
+    currentPlayIndex: _currentPlayIndex,
+    rate: _rate,
+  );
+
+  void _restorePlayerSnapshot(_PlayerStateSnapshot snapshot) {
+    if (!mounted) return;
+    setState(() {
+      _detail = snapshot.detail;
+      _site = snapshot.site;
+      _flag = snapshot.flag;
+      _episodes = snapshot.episodes;
+      _index = snapshot.index;
+      _position = snapshot.position;
+      _duration = snapshot.duration;
+      _error = snapshot.error;
+      _resolving = snapshot.resolving;
+      _buffering = snapshot.buffering;
+      _playing = snapshot.playing;
+      _currentPlay = snapshot.currentPlay;
+      _currentPlayIndex = snapshot.currentPlayIndex;
+      _rate = snapshot.rate;
+    });
+  }
+
   /// 当前源线路全部失败后，换到其他源的同名资源继续尝试。
+  ///
+  /// 保留流光「逐条试」骨架，只把同集判定换成上游 C2 的
+  /// [resolveSameSiteContinuation]：只接受强阳性唯一同集，歧义/缺集
+  /// 绝不按下标回退猜集；起播位置用 suggestedStartMs 并做目标时长校验。
   Future<void> _scheduleAutoSwitch(String reason, {int startMs = 0}) async {
     if (_autoSwitching || !mounted) return;
     if (!_app.playerSettings.autoSwitchLine || _ephemeral) return;
     final done = _autoSwitchDone = Completer<void>();
     final manual = _manualSeq;
+    final origin = _captureContinuationOrigin(startMs: startMs);
     try {
       // 旧 controller 必须在下一只初始化前彻底释放；否则 fvp/libmdk 的
       // 销毁与初始化并发会把播放内核拖崩。失败时旧画面也可能还在放。
@@ -1844,43 +2143,83 @@ class _PlayerPageState extends State<PlayerPage>
       if (!mounted || manual != _manualSeq) return;
       // 当前这条线路已经失败，先记入已尝试集合，避免下一步又切回来。
       _autoTriedAttempts.add(
-        _attemptKey(_site.key, _detail.id, _flag, _episodeName),
+        _attemptKey(
+          origin.site.key,
+          origin.detail.id,
+          origin.flag,
+          origin.episodeName,
+        ),
       );
-      for (final flag in nextLineCandidates(_detail.flags, _flag)) {
+      final associations = _associationBookNow(origin);
+      for (final flag in nextLineCandidates(origin.detail.flags, origin.flag)) {
         if (!mounted || manual != _manualSeq) return;
-        final episodes = _detail.episodeList(flag);
-        final index = matchEpisodeIndex(episodes, _episodeName, _index);
-        if (index < 0) continue;
+        final episodes = origin.detail.episodeList(flag);
+        if (episodes.isEmpty) continue;
+        final match = resolveSameSiteContinuation(
+          detail: origin.detail,
+          sourceFlag: origin.flag,
+          sourceIndex: origin.index,
+          targetFlag: flag,
+          targetEpisodes: episodes,
+          positionMs: origin.positionMs,
+          profileId: origin.profileId,
+          siteKey: origin.site.key,
+          sourceDurationMs: origin.durationMs > 0 ? origin.durationMs : null,
+          associations: associations,
+          memberKey: origin.memberKey,
+          incognito: origin.incognito,
+          sourceEpisodeName: origin.episodeName,
+        );
+        // 同站自动换线也只接受强阳性唯一同集；歧义/版本冲突等不自动猜。
+        if (match.status != ContinuationStatus.autoPlay ||
+            match.chosen == null ||
+            match.chosen!.requiresConfirmation) {
+          continue;
+        }
+        final chosen = match.chosen!;
+        final index = chosen.episodeIndex;
+        if (index < 0 || index >= episodes.length) continue;
         final key = _attemptKey(
-          _site.key,
-          _detail.id,
+          origin.site.key,
+          origin.detail.id,
           flag,
           episodes[index].name,
         );
         if (!_autoTriedAttempts.add(key)) continue;
-        final oldFlag = _flag;
-        AppLog.i('player', '自动换线路 $oldFlag → $flag index=$index');
-        _applyAutoAttempt(_site, _detail, flag, episodes, index);
-        _toast('线路「$oldFlag」播放失败，正在自动切换…');
+        AppLog.i('player', '自动换线路 ${origin.flag} → $flag index=$index');
+        final snapshot = _capturePlayerSnapshot();
+        _applyAutoAttempt(origin.site, origin.detail, flag, episodes, index);
+        _toast('线路「${origin.flag}」播放失败，正在自动切换…');
         final ok = await _openEpisode(
           index: index,
-          startMs: startMs,
+          startMs: chosen.suggestedStartMs ?? origin.positionMs,
           allowLogin: false,
           autoAttempt: true,
+          validateSourceDurationMs: origin.durationMs > 0
+              ? origin.durationMs
+              : null,
         );
         if (ok) return;
+        _restorePlayerSnapshot(snapshot);
+        if (!mounted || manual != _manualSeq) return;
       }
-      await _tryOtherSources(reason: reason, startMs: startMs, manual: manual);
+      await _tryOtherSources(reason: reason, origin: origin, manual: manual);
     } finally {
       if (identical(_autoSwitchDone, done)) _autoSwitchDone = null;
-      done.complete();
+      if (!done.isCompleted) done.complete();
     }
   }
 
   /// 当前源没有可用线路时，搜索其他源里同名（优先同年）的资源。
+  ///
+  /// 保留流光全源搜索 + 同年优先排序 + 逐个候选试播骨架（不做上游
+  /// 流式早校验/source_ranking）；每个候选的全部线路一次评估
+  /// [resolveCrossSourceContinuation]：autoPlay 直接试播带进度，
+  /// needsConfirmation 先收集、等自动候选都试完再弹确认框，
+  /// noCandidate 跳过。身份校验不一致绝不回退取第一条。
   Future<void> _tryOtherSources({
     required String reason,
-    required int startMs,
+    required _ContinuationOrigin origin,
     required int manual,
   }) async {
     if (!mounted || manual != _manualSeq) return;
@@ -1889,12 +2228,12 @@ class _PlayerPageState extends State<PlayerPage>
       _buffering = true;
       _error = '';
     });
-    _toast('本源线路不可用，正在搜索其他源的《${_detail.name}》…');
+    _toast('本源线路不可用，正在搜索其他源的《${origin.detail.name}》…');
     // 资源名常带「《…》动漫高清完整版在线观看」这类后缀，直接拿去搜索
     // 和比对会找不到同名资源；先归一成剧名再搜索。
-    final searchTitle = ArtworkService.dramaTitle(_detail.name).trim();
-    final keyword = searchTitle.isEmpty ? _detail.name : searchTitle;
-    AppLog.i('player', '自动换源搜索 $keyword（资源名 ${_detail.name}）');
+    final searchTitle = ArtworkService.dramaTitle(origin.detail.name).trim();
+    final keyword = searchTitle.isEmpty ? origin.detail.name : searchTitle;
+    AppLog.i('player', '自动换源搜索 $keyword（资源名 ${origin.detail.name}）');
     final app = _app;
     final filter = app.contentFilter;
     final sites = filter.active
@@ -1929,12 +2268,15 @@ class _PlayerPageState extends State<PlayerPage>
     if (identical(_autoSearchDone, done)) _autoSearchDone = null;
     if (!mounted || manual != _manualSeq) return;
 
-    final targetTitle = titleSignature(ArtworkService.dramaTitle(_detail.name));
-    final targetYear = _detail.year.trim();
+    final targetTitle = titleSignature(
+      ArtworkService.dramaTitle(origin.detail.name),
+    );
+    final targetYear = origin.detail.year.trim();
     final candidates = <({SourceBean site, VodItem item})>[];
     final seen = <String>{};
     for (final entry in fetched.entries) {
-      if (entry.key == _site.key || _autoTriedSources.contains(entry.key)) {
+      if (entry.key == origin.site.key ||
+          _autoTriedSources.contains(entry.key)) {
         continue;
       }
       final site = _siteByKey(entry.key);
@@ -1957,8 +2299,8 @@ class _PlayerPageState extends State<PlayerPage>
           ? 0
           : 1;
       if (ay != by) return ay - by;
-      final an = a.item.name == _detail.name ? 0 : 1;
-      final bn = b.item.name == _detail.name ? 0 : 1;
+      final an = a.item.name == origin.detail.name ? 0 : 1;
+      final bn = b.item.name == origin.detail.name ? 0 : 1;
       return an - bn;
     });
     if (candidates.isEmpty) {
@@ -1966,8 +2308,23 @@ class _PlayerPageState extends State<PlayerPage>
       return;
     }
 
-    final episodeName = _episodeName;
-    final fallbackIndex = _index;
+    final manualChoices = <_CrossSourceChoice>[];
+    void addManualChoice(_CrossSourceChoice choice) {
+      final key =
+          '${choice.site.key}|${choice.detail.id}|${choice.item?.id ?? ''}|'
+          '${choice.flag}|${choice.episodeIndex}|${choice.fromStartOnly}';
+      if (manualChoices.any(
+        (e) =>
+            '${e.site.key}|${e.detail.id}|${e.item?.id ?? ''}|${e.flag}|'
+                '${e.episodeIndex}|${e.fromStartOnly}' ==
+            key,
+      )) {
+        return;
+      }
+      manualChoices.add(choice);
+    }
+
+    final originEpisodeCount = origin.detail.episodeList(origin.flag).length;
     for (final candidate in candidates) {
       if (!mounted || manual != _manualSeq) return;
       _autoTriedSources.add(candidate.site.key);
@@ -1990,36 +2347,367 @@ class _PlayerPageState extends State<PlayerPage>
         continue;
       }
       // 同名但类型不同（单集电影 ↔ 多集剧集）：不要拿电影去配剧集第 1 集。
-      if (_episodes.length == 1 &&
+      if (originEpisodeCount == 1 &&
           detail.episodes.values.any((list) => list.length > 1)) {
         continue;
       }
-      final detailFlags = detail.flags.isEmpty ? const [''] : detail.flags;
-      for (final flag in detailFlags) {
-        if (!mounted || manual != _manualSeq) return;
-        final episodes = detail.episodeList(flag);
-        final index = matchEpisodeIndex(episodes, episodeName, fallbackIndex);
-        if (index < 0) continue;
+      final continuation = resolveCrossSourceContinuation(
+        sourceDetail: origin.detail,
+        sourceFlag: origin.flag,
+        sourceIndex: origin.index,
+        sourceSiteKey: origin.site.key,
+        sourceProfileId: origin.profileId,
+        positionMs: origin.positionMs,
+        candidates: [
+          CrossSourceCandidate(
+            siteKey: candidate.site.key,
+            siteName: candidate.site.displayName,
+            detail: detail,
+            item: candidate.item,
+          ),
+        ],
+        sourceDurationMs: origin.durationMs > 0 ? origin.durationMs : null,
+        associations: _associationBookNow(origin),
+        memberKey: origin.memberKey,
+        incognito: origin.incognito,
+      );
+      if (continuation.status == ContinuationStatus.autoPlay &&
+          continuation.chosen != null &&
+          !continuation.chosen!.requiresConfirmation) {
+        final chosen = continuation.chosen!;
+        // 必须用 candidateIndex 定位实际选中的条目并交叉校验站点；
+        // 索引越界/身份不一致时绝不回退取第一条，转人工确认。
+        if (chosen.candidateIndex != 0 ||
+            chosen.siteKey != candidate.site.key) {
+          for (final option in continuation.options) {
+            if (option.candidateIndex != 0 ||
+                option.siteKey != candidate.site.key) {
+              continue;
+            }
+            addManualChoice(
+              _CrossSourceChoice(
+                site: candidate.site,
+                detail: detail,
+                flag: option.flag,
+                episodeIndex: option.episodeIndex,
+                episodeName: option.episodeName,
+                workName: option.workName,
+                year: option.year,
+                type: option.type,
+                message: '候选身份校验不一致，请人工确认来源。',
+                suggestedStartMs: option.suggestedStartMs,
+                fromStartOnly: option.fromStartOnly,
+                requiresRuntimeCheck: option.requiresRuntimeTimelineCheck,
+                item: candidate.item,
+              ),
+            );
+          }
+          continue;
+        }
+        final episodes = detail.episodeList(chosen.flag);
+        if (chosen.episodeIndex < 0 || chosen.episodeIndex >= episodes.length) {
+          continue;
+        }
         final key = _attemptKey(
           candidate.site.key,
           detail.id,
-          flag,
-          episodes[index].name,
+          chosen.flag,
+          episodes[chosen.episodeIndex].name,
         );
         if (!_autoTriedAttempts.add(key)) continue;
-        AppLog.i('player', '自动换源 ${candidate.site.key} · $flag index=$index');
-        _applyAutoAttempt(candidate.site, detail, flag, episodes, index);
-        _toast('已切换到其他源「${candidate.site.displayName}」·「$flag」');
+        AppLog.i(
+          'player',
+          '自动换源 ${candidate.site.key} · ${chosen.flag} '
+              'index=${chosen.episodeIndex}',
+        );
+        final snapshot = _capturePlayerSnapshot();
+        _applyAutoAttempt(
+          candidate.site,
+          detail,
+          chosen.flag,
+          episodes,
+          chosen.episodeIndex,
+        );
+        _toast('已切换到其他源「${candidate.site.displayName}」·「${chosen.flag}」');
         final ok = await _openEpisode(
-          index: index,
-          startMs: startMs,
+          index: chosen.episodeIndex,
+          startMs: chosen.suggestedStartMs ?? origin.positionMs,
           allowLogin: false,
           autoAttempt: true,
+          validateSourceDurationMs: origin.durationMs > 0
+              ? origin.durationMs
+              : null,
         );
-        if (ok) return;
+        if (ok) {
+          final strongAuto =
+              continuation.raw?.decision == MatchDecision.autoSelect &&
+              chosen.match.decision == MatchDecision.autoSelect;
+          if (strongAuto) {
+            await _recordAssociationDecision(
+              origin: origin,
+              candidateSite: candidate.site,
+              candidateDetail: detail,
+              flag: chosen.flag,
+              episodeName: chosen.episodeName,
+              state: AssociationState.candidate,
+              automatic: true,
+              candidateItem: candidate.item,
+            );
+          }
+          return;
+        }
+        _restorePlayerSnapshot(snapshot);
+        if (!mounted || manual != _manualSeq) return;
+        // 自动候选失败（含时长不兼容被跳过）：把决定权留给用户确认，
+        // 同时继续试下一个自动候选。
+        addManualChoice(
+          _CrossSourceChoice(
+            site: candidate.site,
+            detail: detail,
+            flag: chosen.flag,
+            episodeIndex: chosen.episodeIndex,
+            episodeName: chosen.episodeName,
+            workName: chosen.workName,
+            year: chosen.year,
+            type: chosen.type,
+            message: '自动续播候选未能播放，可确认后重试或从头播放',
+            suggestedStartMs: null,
+            fromStartOnly: true,
+            requiresRuntimeCheck: false,
+            item: candidate.item,
+          ),
+        );
+        continue;
+      }
+      if (continuation.status == ContinuationStatus.needsConfirmation) {
+        for (final option in continuation.options) {
+          if (option.candidateIndex != 0 ||
+              option.siteKey != candidate.site.key) {
+            continue;
+          }
+          addManualChoice(
+            _CrossSourceChoice(
+              site: candidate.site,
+              detail: detail,
+              flag: option.flag,
+              episodeIndex: option.episodeIndex,
+              episodeName: option.episodeName,
+              workName: option.workName,
+              year: option.year,
+              type: option.type,
+              message: continuation.message,
+              suggestedStartMs: option.suggestedStartMs,
+              fromStartOnly: option.fromStartOnly,
+              requiresRuntimeCheck: option.requiresRuntimeTimelineCheck,
+              item: candidate.item,
+            ),
+          );
+        }
+      }
+      // noCandidate（含人工拒绝过的关联）：不建议、不回退，继续下一候选。
+    }
+
+    if (!mounted || manual != _manualSeq) return;
+    if (manualChoices.isNotEmpty) {
+      _crossSourceChoiceRejected = false;
+      _crossSourceChoiceTimedOut = false;
+      final picked = await _showCrossSourceChoiceDialog(
+        manualChoices,
+        origin: origin,
+      );
+      if (_crossSourceChoiceRejected) {
+        _autoFail('已拒绝该来源的续播关联，不再自动建议');
+        return;
+      }
+      if (_crossSourceChoiceTimedOut) {
+        _autoFail('确认续播超时，所有线路和其他源都失败');
+        return;
+      }
+      if (picked != null && mounted && manual == _manualSeq) {
+        final choice = picked.choice;
+        final episodes = choice.detail.episodeList(choice.flag);
+        if (choice.episodeIndex >= 0 && choice.episodeIndex < episodes.length) {
+          final key = _attemptKey(
+            choice.site.key,
+            choice.detail.id,
+            choice.flag,
+            episodes[choice.episodeIndex].name,
+          );
+          // 人工确认的重试允许绕过已尝试集合（自动失败过的候选也可能
+          // 是时长不兼容被跳过，确认后从头/带校验重试有意义）。
+          _autoTriedAttempts.add(key);
+          AppLog.i(
+            'player',
+            '人工确认换源 ${choice.site.key} · ${choice.flag} '
+                'index=${choice.episodeIndex} fromStart=${picked.fromStart}',
+          );
+          final snapshot = _capturePlayerSnapshot();
+          _applyAutoAttempt(
+            choice.site,
+            choice.detail,
+            choice.flag,
+            episodes,
+            choice.episodeIndex,
+          );
+          final ok = await _openEpisode(
+            index: choice.episodeIndex,
+            startMs: picked.fromStart
+                ? 0
+                : (choice.suggestedStartMs ?? origin.positionMs),
+            allowLogin: false,
+            autoAttempt: true,
+            // 人工确认续播：时长不兼容改为从头播并 toast，不整条丢弃。
+            confirmedContinuation: !picked.fromStart,
+            validateSourceDurationMs: !picked.fromStart
+                ? (origin.durationMs > 0 ? origin.durationMs : null)
+                : null,
+          );
+          if (ok) {
+            await _recordAssociationDecision(
+              origin: origin,
+              candidateSite: choice.site,
+              candidateDetail: choice.detail,
+              flag: choice.flag,
+              episodeName: choice.episodeName,
+              state: AssociationState.confirmed,
+              automatic: false,
+              candidateItem: choice.item,
+            );
+            _toast(
+              picked.fromStart
+                  ? '已切换「${choice.site.displayName}」并从头播放'
+                  : '已确认切换到「${choice.site.displayName}」续播',
+            );
+            return;
+          }
+          _restorePlayerSnapshot(snapshot);
+        }
       }
     }
+    if (!mounted || manual != _manualSeq) return;
     _autoFail(_error.isNotEmpty ? '所有线路和其他源都失败：$_error' : '所有线路和其他源都失败');
+  }
+
+  /// 跨源续播确认框（上游 _showCrossSourceChoiceDialog 适配）：
+  /// Apple 风格圆角对话框，平板限宽居中；60 秒无人确认自动关闭，
+  /// 防无人值守/投屏时挂住（超时走现有失败收尾）。
+  Future<({_CrossSourceChoice choice, bool fromStart})?>
+  _showCrossSourceChoiceDialog(
+    List<_CrossSourceChoice> choices, {
+    required _ContinuationOrigin origin,
+  }) async {
+    final visible = choices.take(6).toList();
+    BuildContext? dialogContext;
+    final timer = Timer(const Duration(seconds: 60), () {
+      _crossSourceChoiceTimedOut = true;
+      final ctx = dialogContext;
+      if (ctx != null && ctx.mounted) Navigator.of(ctx).pop();
+    });
+    try {
+      return await showDialog<({_CrossSourceChoice choice, bool fromStart})>(
+        context: context,
+        builder: (ctx) {
+          dialogContext = ctx;
+          final theme = Theme.of(ctx);
+          final maxHeight = MediaQuery.sizeOf(ctx).height * 0.8;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 24,
+            ),
+            title: const Text('确认续播来源'),
+            content: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 560, maxHeight: maxHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (visible.isNotEmpty)
+                      Text(
+                        visible.first.message,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    const SizedBox(height: 8),
+                    for (final c in visible) ...[
+                      Text(
+                        '${c.site.displayName} · '
+                        '${c.flag.isEmpty ? '默认线路' : c.flag} · '
+                        '${c.workName}${c.year.isEmpty ? '' : '（${c.year}）'} · '
+                        '${c.episodeName}',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (origin.positionMs > 0)
+                            TextButton(
+                              key: ValueKey(
+                                'cross-source-carry-${c.site.key}-'
+                                '${c.detail.id}-${c.flag}-${c.episodeIndex}',
+                              ),
+                              onPressed: () =>
+                                  Navigator.of(ctx)
+                                      .pop((choice: c, fromStart: false)),
+                              child: const Text('确认续播'),
+                            ),
+                          TextButton(
+                            key: ValueKey(
+                              'cross-source-start-${c.site.key}-'
+                              '${c.detail.id}-${c.flag}-${c.episodeIndex}',
+                            ),
+                            onPressed: () =>
+                                Navigator.of(ctx)
+                                    .pop((choice: c, fromStart: true)),
+                            child: const Text('从头播放'),
+                          ),
+                          TextButton(
+                            key: ValueKey(
+                              'cross-source-reject-${c.site.key}-'
+                              '${c.detail.id}-${c.flag}-${c.episodeIndex}',
+                            ),
+                            onPressed: () {
+                              _crossSourceChoiceRejected = true;
+                              unawaited(
+                                _recordAssociationDecision(
+                                  origin: origin,
+                                  candidateSite: c.site,
+                                  candidateDetail: c.detail,
+                                  flag: c.flag,
+                                  episodeName: c.episodeName,
+                                  state: AssociationState.rejected,
+                                  automatic: false,
+                                  candidateItem: c.item,
+                                ),
+                              );
+                              Navigator.of(ctx).pop();
+                            },
+                            child: const Text('拒绝此关联'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                key: const Key('cross-source-cancel'),
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('取消'),
+              ),
+            ],
+          );
+        },
+      );
+    } finally {
+      timer.cancel();
+    }
   }
 
   Future<void> _disposeControllerForSwitch() async {
@@ -2164,13 +2852,84 @@ class _PlayerPageState extends State<PlayerPage>
     return _openEpisode(index: index, allowLogin: allowLogin);
   }
 
-  /// 选集面板里手动换线路：线路和选集一起切换，再打开对应线路的这一集。
+  /// 选集面板里手动换线路（上游 C2 _manualSwitchLine 逻辑适配）：
+  /// 点的集若被同集定位确认为当前集，带进度切换并做目标时长校验
+  /// （时长不兼容改为从头播并 toast，见 [_openEpisode]）；定位歧义且
+  /// 点的集在候选里时弹「确认续播线路」对话框；明确点了另一集则按
+  /// 用户选择从头播那一集。缺集绝不回退同下标/第 1 集——确认框里
+  /// 不提供上游的「同下标从头播放」按钮。
   Future<void> _switchLine(String flag, int index) async {
     if (_resolving) return;
     if (flag == _flag) {
       if (index != _index) await _switchTo(index);
       return;
     }
+    final episodes = _detail.episodeList(flag);
+    if (index < 0 || index >= episodes.length) return;
+    final origin = _captureContinuationOrigin();
+    final result = resolveSameSiteContinuation(
+      detail: origin.detail,
+      sourceFlag: origin.flag,
+      sourceIndex: origin.index,
+      targetFlag: flag,
+      targetEpisodes: episodes,
+      positionMs: origin.positionMs,
+      profileId: origin.profileId,
+      siteKey: origin.site.key,
+      sourceDurationMs: origin.durationMs > 0 ? origin.durationMs : null,
+      associations: _associationBookNow(origin),
+      memberKey: origin.memberKey,
+      incognito: origin.incognito,
+      sourceEpisodeName: origin.episodeName,
+    );
+    if (result.status == ContinuationStatus.autoPlay &&
+        result.chosen != null &&
+        !result.chosen!.requiresConfirmation &&
+        result.chosen!.episodeIndex == index) {
+      final chosen = result.chosen!;
+      await _applyManualLineSwitch(
+        flag,
+        index,
+        startMs: chosen.suggestedStartMs ?? origin.positionMs,
+        validateSourceDurationMs: origin.durationMs > 0
+            ? origin.durationMs
+            : null,
+      );
+      return;
+    }
+    final ambiguousOption =
+        result.status == ContinuationStatus.needsConfirmation
+        ? result.options.where((o) => o.episodeIndex == index).firstOrNull
+        : null;
+    if (ambiguousOption != null && origin.positionMs > 0) {
+      if (!mounted) return;
+      final picked = await _showManualLineChoiceDialog(
+        flag: flag,
+        episodeName: episodes[index].name,
+        message: result.message,
+      );
+      if (picked == null || !mounted) return;
+      await _applyManualLineSwitch(
+        flag,
+        index,
+        startMs: picked ? origin.positionMs : 0,
+        validateSourceDurationMs: picked && origin.durationMs > 0
+            ? origin.durationMs
+            : null,
+      );
+      return;
+    }
+    // 明确点了另一集（或当前集在目标线路缺失、用户改选了别的集）：
+    // 按用户选择从头播放，不猜集、不带旧进度。
+    await _applyManualLineSwitch(flag, index, startMs: 0);
+  }
+
+  Future<void> _applyManualLineSwitch(
+    String flag,
+    int index, {
+    required int startMs,
+    int? validateSourceDurationMs,
+  }) async {
     final episodes = _detail.episodeList(flag);
     if (index < 0 || index >= episodes.length) return;
     setState(() {
@@ -2185,7 +2944,68 @@ class _PlayerPageState extends State<PlayerPage>
       _driveSlowSwitchedEpisode = -1;
     });
     _toast('已切换到线路「${flag.isEmpty ? '默认线路' : flag}」');
-    await _openEpisode(index: index);
+    await _openEpisode(
+      index: index,
+      startMs: startMs,
+      validateSourceDurationMs: validateSourceDurationMs,
+    );
+  }
+
+  /// 手动换线歧义确认框：确认续播（带进度、时长校验）或从头播放；
+  /// 返回 true=续播，false=从头，null=取消。平板限宽居中。
+  Future<bool?> _showManualLineChoiceDialog({
+    required String flag,
+    required String episodeName,
+    required String message,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          title: const Text('确认续播线路'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(message, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Text(
+                  '${flag.isEmpty ? '默认线路' : flag} · $episodeName',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('continuation-cancel'),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              key: const Key('continuation-from-start'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('从头播放'),
+            ),
+            TextButton(
+              key: const Key('continuation-carry'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('确认续播'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _startSaveTimer() {
@@ -4749,10 +5569,20 @@ class _PlayerPageState extends State<PlayerPage>
                 ? selectedFlag!
                 : _flag;
             final episodes = _detail.episodeList(sheetFlag);
-            // 当前线路高亮正在播放的集；切到别的线路后按集名 / 集号找到同一集。
+            // 当前线路高亮正在播放的集；切到别的线路后按显式同集身份
+            // 定位（上游 C2），无法唯一确认时返回 -1 不乱猜高亮。
             final activeIndex = sheetFlag == _flag
                 ? _index
-                : matchEpisodeIndex(episodes, _episodeName, _index);
+                : (locateSameSiteEpisodeIndex(
+                        detail: _detail,
+                        sourceFlag: _flag,
+                        sourceIndex: _index,
+                        targetFlag: sheetFlag,
+                        targetEpisodes: episodes,
+                        profileId: _matchProfileId,
+                        siteKey: _site.key,
+                      ) ??
+                      -1);
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -4918,6 +5748,105 @@ class _PlayerPageState extends State<PlayerPage>
       ),
     );
   }
+}
+
+/// 跨源续播确认框的一个候选（上游 C2，砍掉 source_ranking 质量文案）。
+class _CrossSourceChoice {
+  const _CrossSourceChoice({
+    required this.site,
+    required this.detail,
+    required this.flag,
+    required this.episodeIndex,
+    required this.episodeName,
+    required this.workName,
+    required this.year,
+    required this.type,
+    required this.message,
+    required this.suggestedStartMs,
+    required this.fromStartOnly,
+    required this.requiresRuntimeCheck,
+    this.item,
+  });
+
+  final SourceBean site;
+  final VodDetail detail;
+  final String flag;
+  final int episodeIndex;
+  final String episodeName;
+  final String workName;
+  final String year;
+  final String type;
+  final String message;
+  final int? suggestedStartMs;
+  final bool fromStartOnly;
+  final bool requiresRuntimeCheck;
+  final VodItem? item;
+}
+
+/// 自动换线/换源开始时固定的原始播放目标（上游 C2）。
+/// memberKey 固定 'default'（流光单用户）；profileId 是匹配器用的
+/// 订阅上下文，subscriptionKey 是关联决定落盘的订阅键。
+class _ContinuationOrigin {
+  const _ContinuationOrigin({
+    required this.detail,
+    required this.site,
+    required this.flag,
+    required this.index,
+    required this.positionMs,
+    required this.durationMs,
+    required this.episodeName,
+    required this.memberKey,
+    required this.profileId,
+    required this.subscriptionKey,
+    required this.incognito,
+  });
+
+  final VodDetail detail;
+  final SourceBean site;
+  final String flag;
+  final int index;
+  final int positionMs;
+  final int durationMs;
+  final String episodeName;
+  final String memberKey;
+  final String profileId;
+  final String subscriptionKey;
+  final bool incognito;
+}
+
+/// 自动尝试失败后恢复播放器状态的快照（上游 C2）。
+class _PlayerStateSnapshot {
+  const _PlayerStateSnapshot({
+    required this.detail,
+    required this.site,
+    required this.flag,
+    required this.episodes,
+    required this.index,
+    required this.position,
+    required this.duration,
+    required this.error,
+    required this.resolving,
+    required this.buffering,
+    required this.playing,
+    required this.currentPlay,
+    required this.currentPlayIndex,
+    required this.rate,
+  });
+
+  final VodDetail detail;
+  final SourceBean site;
+  final String flag;
+  final List<Episode> episodes;
+  final int index;
+  final Duration position;
+  final Duration duration;
+  final String error;
+  final bool resolving;
+  final bool buffering;
+  final bool playing;
+  final PlayResult? currentPlay;
+  final int? currentPlayIndex;
+  final double rate;
 }
 
 /// 不可变的请求/尝试句柄：异步任务捕获它后，旧回调无法读写新的尝试。

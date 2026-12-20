@@ -81,6 +81,10 @@ class LocalStore {
 
   /// 字幕时间偏移（上游 1f69c60 B2）：JSON 文档，按订阅/作品/集隔离。
   static const kSubtitleOffset = 'juju.subtitleOffset';
+
+  /// 跨源关联决定（上游 1f69c60 C2）：人工拒绝/确认的续播关联记忆。
+  /// 上游键名 kniephos.associations，流光按 juju. 前缀规范改名。
+  static const kAssociations = 'juju.associations';
   static const kDavServers = 'juju.davServers';
   static const kProxy = 'juju.proxy';
   static const kWindowSize = 'juju.windowSize';
@@ -107,6 +111,13 @@ class LocalStore {
 
   Future<bool> writeString(String key, String value) =>
       _prefs.setString(key, value);
+
+  /// 上游「按成员作用域键」API 的单用户直通版（C2 关联决定用）：
+  /// 流光没有成员档案体系，作用域键就是普通键，不拼成员前缀。
+  String? readScopedString(String base) => _prefs.getString(base);
+
+  Future<bool> writeScopedString(String base, String value) =>
+      _prefs.setString(base, value);
 
   List<ConfigProfile> loadProfiles() {
     final raw = _prefs.getString(kProfiles);
