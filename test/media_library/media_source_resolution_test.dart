@@ -162,6 +162,36 @@ void main() {
       expect(uri.queryParameters['PlaySessionId'], 'session-17');
       expect(uri.queryParameters['MediaSourceId'], '${source}17');
     });
+    test('${kind.label} 账号登录只保存用户与令牌，密码不入配置', () async {
+      const pw = 'local-password-示例';
+      server.listen((req) async {
+        expect(req.method, 'POST');
+        expect(req.uri.path, '/library/Users/AuthenticateByName');
+        expect(req.headers.value('Authorization'), isNot(contains(token)));
+        expect(req.uri.query, isEmpty);
+        expect(jsonDecode(await utf8.decoder.bind(req).join()), {
+          'Username': 'tester',
+          'Pw': pw,
+        });
+        req.response.write(
+          jsonEncode({
+            'AccessToken': 'issued',
+            'User': {'Id': '123', 'Name': 'tester'},
+          }),
+        );
+        await req.response.close();
+      });
+      final account = await service.signIn(
+        draft(kind),
+        username: 'tester',
+        password: pw,
+      );
+      await service.save(account);
+      final loaded = store.loadMediaServers().single;
+      expect(loaded.userId, '123');
+      expect(loaded.apiKey, 'issued');
+      expect(jsonEncode(loaded.toJson()), isNot(contains(pw)));
+    });
   }
 
   test('从末尾的取流路径提取条目身份，不把代理前缀、封面或媒体源 ID 当成条目', () {
@@ -244,6 +274,27 @@ void main() {
       service.resolveEpisode('media:srv', '$base/Videos/16/stream'),
       throwsA(isA<MediaServerException>()),
     );
+    expect(hits, 1);
+  });
+
+  test('账号登录拒绝非本机明文 HTTP 及重定向，不向下一站重发密码', () async {
+    var hits = 0;
+    server.listen((req) async {
+      hits++;
+      req.response.statusCode = 307;
+      req.response.headers.set('Location', '$base/other');
+      await req.response.close();
+    });
+    final srv = draft(MediaServerKind.emby);
+    for (final target in [
+      srv.copyWith(baseUrl: 'http://example.invalid'),
+      srv,
+    ]) {
+      await expectLater(
+        service.signIn(target, username: 'user', password: 'secret'),
+        throwsA(isA<MediaServerException>()),
+      );
+    }
     expect(hits, 1);
   });
 

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:http/http.dart' as http;
+
 import '../../models/media_server.dart';
 import '../../models/vod.dart';
 import '../../core/app_version.dart';
@@ -141,6 +143,78 @@ class MediaServerService {
       final id = server.userId.trim();
       if (id.isEmpty) return null;
       return MediaServerUserInfo(id: id, name: server.userName);
+    }
+  }
+
+  /// 账号密码只提交到用户指定的 HTTPS 端点（或本机），不跟随重定向，
+  /// 仅把返回的访问令牌和用户身份交给现有的凭据存储。
+  Future<MediaServer> signIn(
+    MediaServer server, {
+    required String username,
+    required String password,
+  }) async {
+    final base = _normalizeBase(server.baseUrl);
+    final root = Uri.tryParse(base);
+    if (root == null ||
+        !root.hasAuthority ||
+        root.host.isEmpty ||
+        root.userInfo.isNotEmpty ||
+        root.hasQuery ||
+        root.hasFragment) {
+      throw MediaServerException('请填写不含账号、参数和片段的服务器地址');
+    }
+    const localHosts = {'127.0.0.1', '::1', 'localhost'};
+    if (root.scheme != 'https' &&
+        !(root.scheme == 'http' && localHosts.contains(root.host))) {
+      throw MediaServerException('账号登录需要 HTTPS 地址。本地 HTTP 服务器请使用 API Key');
+    }
+    final name = username.trim();
+    if (name.isEmpty) throw MediaServerException('请填写用户名');
+    final client = http.Client();
+    try {
+      final request =
+          http.Request('POST', Uri.parse('$base/Users/AuthenticateByName'))
+            ..followRedirects = false
+            ..headers.addAll({
+              'Content-Type': 'application/json; charset=utf-8',
+              'Accept': 'application/json',
+              'Authorization': await _authorization(
+                server.copyWith(apiKey: ''),
+              ),
+            })
+            ..bodyBytes = utf8.encode(
+              jsonEncode({'Username': name, 'Pw': password}),
+            );
+      const timeout = Duration(seconds: 12);
+      final response = await client.send(request).timeout(timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.stream.listen((_) {}).cancel();
+        throw MediaServerException(
+          '登录失败，请核对服务器地址和账号（HTTP ${response.statusCode}）',
+        );
+      }
+      final data = _decodeJson(
+        await response.stream.bytesToString().timeout(timeout),
+      );
+      final token = data?['AccessToken'];
+      final user = MediaServerUserInfo.tryFromJson(data?['User']);
+      if (token is! String ||
+          token.trim().isEmpty ||
+          user == null ||
+          !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(user.id)) {
+        throw MediaServerException('登录响应缺少有效的访问令牌或用户 ID');
+      }
+      return server.copyWith(
+        apiKey: token.trim(),
+        userId: user.id,
+        userName: user.name.isEmpty ? name : user.name,
+      );
+    } on MediaServerException {
+      rethrow;
+    } catch (_) {
+      throw MediaServerException('登录失败，请检查服务器地址、证书和网络');
+    } finally {
+      client.close();
     }
   }
 

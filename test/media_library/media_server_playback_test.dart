@@ -195,4 +195,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('添加媒体服务器展示账号登录，拒绝明文远端地址并清除密码', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    final app = await _app();
+    await app.removeMediaServer('srv1');
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: const MaterialApp(home: MediaLibraryPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加服务器'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('账号登录'));
+    await tester.pumpAndSettle();
+    Finder input(String label) => find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == label,
+    );
+    await tester.enterText(input('服务器地址'), 'http://example.invalid');
+    await tester.enterText(input('用户名'), 'user');
+    await tester.enterText(input('密码'), 'temporary');
+    expect(tester.widget<TextField>(input('密码')).obscureText, isTrue);
+    await tester.tap(find.text('登录并保存'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('账号登录需要 HTTPS'), findsOneWidget);
+    expect(tester.widget<TextField>(input('密码')).controller!.text, isEmpty);
+    expect(app.mediaServers.servers, isEmpty);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+  });
 }
