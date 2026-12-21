@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/app.dart';
 import 'package:juju/core/net/app_http.dart';
 import 'package:juju/models/site_config.dart';
+import 'package:juju/models/user_data.dart';
 import 'package:juju/models/vod.dart';
 import 'package:juju/services/cms_source.dart';
 import 'package:juju/services/jar_spider_service.dart';
@@ -27,6 +28,8 @@ import 'package:juju/ui/pages/detail_page.dart';
 import 'package:juju/ui/pages/downloads_page.dart';
 import 'package:juju/ui/pages/favorites_page.dart';
 import 'package:juju/ui/pages/history_page.dart';
+import 'package:juju/ui/pages/home_page.dart';
+import 'package:juju/ui/pages/search_page.dart';
 import 'package:juju/ui/pages/video_downloads_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -212,6 +215,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // B4 build 瘦身守卫：search/home 两页此前无直接 smoke，
+  // 外提后补整页装配用例（无配置态 + 最近搜索 chips）。
+  testWidgets('search_page：无配置时搜索框+最近搜索渲染', (tester) async {
+    final app = await _newApp();
+    await app.acceptEula();
+    app.searchHistory = ['冒烟片名'];
+    await pumpPage(tester, app, const Scaffold(body: SearchPage()));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('最近搜索'), findsOneWidget);
+    expect(find.text('冒烟片名'), findsOneWidget);
+  });
+
+  testWidgets('home_page：无配置空态', (tester) async {
+    final app = await _newApp();
+    await app.acceptEula();
+    await pumpPage(tester, app, const HomePage());
+    expect(tester.takeException(), isNull);
+    expect(find.text('暂无内容'), findsOneWidget);
+  });
+
   testWidgets('favorites_page：空收藏空态', (tester) async {
     final app = await _newApp();
     await app.acceptEula();
@@ -226,6 +250,41 @@ void main() {
     await pumpPage(tester, app, const HistoryPage());
     expect(tester.takeException(), isNull);
     expect(find.text('还没有观看记录'), findsOneWidget);
+  });
+
+  testWidgets('history_page：有记录时卡片水波纹有透明 Material 承载（B4）', (tester) async {
+    final app = await _newApp();
+    await app.acceptEula();
+    app.history = [
+      HistoryItem(
+        key: 'k1',
+        name: '冒烟历史剧',
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+        sourceName: '测试源',
+        episodeName: '第01集',
+        positionMs: 60000,
+        durationMs: 120000,
+      ),
+    ];
+    // 有记录时页面含搜索 TextField，需 Scaffold 提供 Material 祖先
+    // （真实 shell 里同样有）。
+    await pumpPage(tester, app, const Scaffold(body: HistoryPage()));
+    expect(tester.takeException(), isNull);
+    expect(find.text('冒烟历史剧'), findsOneWidget);
+    // B4：带底色卡片 Container 与 InkWell 之间须有透明 Material，
+    // 否则水波纹画在更外层被卡片底色盖住（B1 同款问题）。
+    expect(
+      find.ancestor(
+        of: find.byType(InkWell),
+        matching: find.byWidgetPredicate(
+          (w) => w is Material && w.type == MaterialType.transparency,
+        ),
+      ),
+      findsWidgets,
+    );
+    // 海报补图旁路留有延迟 Timer：卸载页面推进时钟排空（同详情页用例）。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(minutes: 2));
   });
 
   testWidgets('downloads_page：无任务空态', (tester) async {

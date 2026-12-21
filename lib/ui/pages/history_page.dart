@@ -563,78 +563,86 @@ class _HistoryTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
-          onTap: onTap,
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 68,
-                  height: 96,
-                  child: PosterImage(
-                    name: item.name,
-                    year: '',
-                    sources: [(item.pic, const {})],
-                    cacheWidth: 200,
-                    placeholder: ColoredBox(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.14),
+        // 透明 Material 隔开卡片底色与 InkWell：否则水波纹画在更外层
+        // Material 上被卡片底色盖住（B1 在设置/搜索分组卡片同款修复，
+        // history 卡片留到 B4）。底色/圆角/布局零变化。
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppleTokens.radiusCard),
+            onTap: onTap,
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 68,
+                    height: 96,
+                    child: PosterImage(
+                      name: item.name,
+                      year: '',
+                      sources: [(item.pic, const {})],
+                      cacheWidth: 200,
+                      placeholder: ColoredBox(
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.14,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    HoverMarqueeText(
-                      item.name,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${item.episodeName.isEmpty ? item.remarks : item.episodeName} · ${item.sourceName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.70,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      HoverMarqueeText(
+                        item.name,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${item.episodeName.isEmpty ? item.remarks : item.episodeName} · ${item.sourceName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.70,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: item.progress,
-                        minHeight: 4,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.progress > 0.01
-                          ? '已看 ${(item.progress * 100).round()}% · ${_timeAgo(item.updatedAt)}'
-                          : _timeAgo(item.updatedAt),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.60,
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: item.progress,
+                          minHeight: 4,
+                          backgroundColor:
+                              theme.colorScheme.surfaceContainerHighest,
+                          color: theme.colorScheme.primary,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        item.progress > 0.01
+                            ? '已看 ${(item.progress * 100).round()}% · ${_timeAgo(item.updatedAt)}'
+                            : _timeAgo(item.updatedAt),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.60,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: '移除此记录',
-                onPressed: onDelete,
-                icon: const Icon(Icons.close_rounded, size: 18),
-              ),
-            ],
+                IconButton(
+                  tooltip: '移除此记录',
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ),
           ),
         ),
       ),
