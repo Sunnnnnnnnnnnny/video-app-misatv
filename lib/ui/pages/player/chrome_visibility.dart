@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Windows 上淡出时保留无障碍节点，避免每次点击都移除再重建整组控件。
 /// 隐藏状态仍需告知读屏器，并禁止透明控件接收指针事件。

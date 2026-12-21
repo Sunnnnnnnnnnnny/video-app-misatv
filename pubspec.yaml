@@ -12,6 +12,10 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  # #88 material_ui 迁移（v3.4.0）：Flutter 官方把 SDK 内置 material/cupertino
+  # 同源拆分到 pub.dev，与上游版本一致；旧 flutter/material import 3.50 起 deprecated。
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   http: ^1.6.0
   shared_preferences: ^2.5.6
   shared_preferences_platform_interface: ^2.4.2

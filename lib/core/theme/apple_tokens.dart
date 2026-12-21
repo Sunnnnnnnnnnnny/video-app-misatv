@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Apple HIG 视觉 token（v3.0.0 视觉稿定稿，见 `~/workspace/juju-ui-mockup-v3.0.0.html`）。
 ///

@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+// #88 迁移后 GlobalMaterial/GlobalCupertino 用 material_ui/cupertino_ui 的实现
+//（与上游写法一致）；flutter_localizations 只留 GlobalWidgets，避免同名类冲突。
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 

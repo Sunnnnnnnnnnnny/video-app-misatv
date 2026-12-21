@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'apple_tokens.dart';
 
@@ -201,12 +201,16 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
       ),
       dialogTheme: DialogThemeData(
+        // material_ui 1.12 起弹窗遮罩默认 54%→32%，钉回迁移前 black54 保零变化。
+        barrierColor: Colors.black54,
         backgroundColor: AppleTokens.card(brightness),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppleTokens.radiusSheet),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        // 同上：底栏遮罩钉回迁移前 black54。
+        modalBarrierColor: Colors.black54,
         backgroundColor: AppleTokens.card(brightness),
         modalBackgroundColor: AppleTokens.card(brightness),
         shape: RoundedRectangleBorder(

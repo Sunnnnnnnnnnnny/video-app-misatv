@@ -9,7 +9,7 @@
 // 故 CI 环境跳过；本地更新基准：flutter test --update-goldens test/material_migration_golden_test.dart
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/core/theme/app_theme.dart';
 import 'package:juju/core/theme/apple_tokens.dart';

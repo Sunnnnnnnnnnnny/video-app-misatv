@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:juju/ui/pages/player/chrome_visibility.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('Windows 反复显隐保留控件语义节点，隐藏时不接收点击', (tester) async {

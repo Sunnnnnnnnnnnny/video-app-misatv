@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 三个根页面（搜索 / 追片 / 设置）共用的固定大标题栏（v3.0.3）。
 ///
