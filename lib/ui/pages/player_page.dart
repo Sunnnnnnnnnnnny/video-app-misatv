@@ -895,13 +895,29 @@ class _PlayerPageState extends State<PlayerPage>
     if (index != _index) {
       _directRetriedEpisode = -1;
       _serveRetriedEpisode = -1;
-      // 换集了：上一条「判死待释放」的标记与这一集无关，清掉。
-      _deadControllerPending = false;
+      // 判死标记不在这里清：它描述的是当前旧内核，由退役函数消费，
+      // 否则早期退役拿不到判死信息、还要为它等满释放时限。
     }
     // 同一集正在取链时重复点击直接忽略：否则会并发拉多个常驻取流进程、
     // 同时初始化多个 controller，最后真的会同时播放好几份。
     if (play == null && _loadingIndex == index) return false;
     final seq = retryOf ?? ++_openSeq;
+    // 取链可能需要数秒。收到切换请求后即停止旧画面和声音，同时释放旧内核，
+    // 不等新地址返回才停播（旧音频退役，上游 2b5640d）。新内核仍需等待
+    // 正常的释放完成（见下方 await _controllerDisposePending）。
+    // 行为变化：切集即停播；取链失败时旧集不再继续播，走错误页+自动换线。
+    if (_controller != null) {
+      if (_currentPlayIndex == _index) {
+        unawaited(_saveProgress().catchError((_) {}));
+      }
+      unawaited(_disposeControllerForSwitch(wait: const Duration(seconds: 8)));
+    }
+    _saveTimer?.cancel();
+    setState(() {
+      _playing = false;
+      _resolving = true;
+      _error = '';
+    });
     if (retryOf == null &&
         (!autoAttempt ||
             _diagRequestId == null ||
@@ -922,13 +938,7 @@ class _PlayerPageState extends State<PlayerPage>
       _diagStageUnknown(diag, PlayStage.link);
       _diagStageUnknown(diag, PlayStage.resolve);
     }
-    if (play == null) {
-      _loadingIndex = index;
-      setState(() {
-        _resolving = true;
-        _error = '';
-      });
-    }
+    _loadingIndex = play == null ? index : null;
     PlayResult? resolved;
     try {
       resolved = play ?? await _resolve(index);
@@ -1226,53 +1236,12 @@ class _PlayerPageState extends State<PlayerPage>
     //   放在这里而不是 `_watchSequentialOnly()` 里，是因为后者每个实例都会
     //   调一次，连点几集时会互相清空（那正是上一版的 bug）。
     PlaySeekProbe.instance.reset();
-    final old = _controller;
-    _controller = null;
-    old?.removeListener(_onPlayerValue);
-    // 必须等旧 controller 释放完再建新的：fvp/libmdk 的销毁与初始化都在原生侧，
-    // 换集/换线路时并发会让播放内核在驱动/解析线程上崩溃（整进程闪退，没有 Dart 栈）。
-    //
-    // ★ 但要**限时**。`VideoPlayerController.dispose()` 里的第一件事是
-    //   `await _creatingCompleter!.future`（video_player.dart:707），而那个
-    //   completer 要等 `_videoPlayerPlatform.createWithOptions` 返回，也就是
-    //   fvp 的 `player.prepare()` 成功回来。上游卡住时 prepare 不返回，
-    //   dispose 就永远挂着 —— 用户侧看到的是「点了新的一集，画面一直黑」。
-    //   实测：玩偶「嫁金钗」夸克原画 5.7GB E13，12:44:22 开始打开 → 12:54:09
-    //   才报 timeout，中间 562 秒没有任何新动作，正是卡在这里。
-    //
-    // ★★ 但**已经判死的那个**不必等（见 _deadControllerPending 的说明）：
-    //   看门狗刚确认它卡在「顺序扫 Cues」上，dispose 必然满额超时。
-    //   实测 20:01:24 那次换路，取链只花 2.6 秒，却为 dispose 白等 8.0 秒
-    //   （20:01:32.9 → 20:01:40.9 才开始打开 chunk）。用户体感就是
-    //   「明明已经切过去了，还要再黑屏 8 秒」。
-    if (!_deadControllerPending) {
-      try {
-        await old?.dispose().timeout(const Duration(seconds: 8));
-      } catch (_) {
-        // 旧实例释放失败 / 超时都不影响新一集
-      }
-    } else {
-      // 判死的那只：后台放着释放，绝口不等它。
-      _deadControllerPending = false;
-      AppLog.i('player', '跳过已判死内核的释放等待（省 8s），直接打开新地址');
-      unawaited(
-        old?.dispose().timeout(const Duration(seconds: 60)).catchError((_) {}),
-      );
-    }
+    // 取链与正常旧内核释放并行，创建新内核前仍等待释放。
+    // _controllerDisposePending 存的是已限时（8s/5s）的 future，不会重现
+    // prepare 卡住时 dispose 无限挂起的 562 秒黑屏；判死内核不入 pending，
+    // 由退役函数后台释放。
     final pendingDispose = _controllerDisposePending;
-    if (pendingDispose != null) {
-      try {
-        // ★ 必须限时：`VideoPlayerController.dispose()` 内部先
-        //   `await _creatingCompleter!.future`，而那个 completer 要等原生
-        //   `prepare()` 返回。上游被 CDN 压到 0.1MB/s 时它几分钟都不返回，
-        //   dispose 就会无限挂起（实测 12:44:22 → 12:54:09，562 秒）。
-        //   等不到就放弃等待，继续开下一集 —— 宁可多留一个僵尸内核，
-        //   也不能让整页黑屏。
-        await pendingDispose.timeout(const Duration(seconds: 5));
-      } catch (_) {
-        // 自动换线释放失败 / 超时都不阻断手动切换
-      }
-    }
+    if (pendingDispose != null) await pendingDispose;
     if (seq != _openSeq || !mounted) return false;
     AppLog.i(
       'player',
@@ -1290,6 +1259,8 @@ class _PlayerPageState extends State<PlayerPage>
             : VideoViewType.textureView,
       );
       _controller = controller;
+      bool isCurrent() =>
+          mounted && seq == _openSeq && identical(_controller, controller);
       controller.addListener(_onPlayerValue);
       // 4K / HDR 线路经过本机中继时，个别清单会让 fvp 一直没首帧；
       // 25 秒没有初始化完成就放弃，后面会尝试绕过中继直连。
@@ -1308,6 +1279,7 @@ class _PlayerPageState extends State<PlayerPage>
           controller.initialize().timeout(const Duration(seconds: 25)),
           deathWatch.future,
         ]);
+        if (!isCurrent()) return false;
         if (deathWatch.fired()) {
           // 看门狗先到：抛一个带标记的超时，让下面的失败分支走「换路重取」。
           //
@@ -1344,7 +1316,9 @@ class _PlayerPageState extends State<PlayerPage>
       final live = _detectLive(controller);
       _live = live;
       await controller.setPlaybackSpeed(_rate);
+      if (!isCurrent()) return false;
       await controller.setVolume(_volume);
+      if (!isCurrent()) return false;
       final durationMs = controller.value.duration.inMilliseconds;
       // 片头记录/续播位置可能超过片长：越界就不跳；续播还必须在目标
       // 控制器初始化后校验真实时长（版本/时长证据不足时绝不盲目 seek）。
@@ -1379,11 +1353,7 @@ class _PlayerPageState extends State<PlayerPage>
             AttemptOutcome.cancelled,
             DiagnoseFailure.cancelled,
           );
-          _controller = null;
-          controller.removeListener(_onPlayerValue);
-          try {
-            await controller.dispose().timeout(const Duration(seconds: 5));
-          } catch (_) {}
+          await _disposeControllerForSwitch();
           if (mounted && seq == _openSeq) {
             setState(() {
               _resolving = false;
@@ -1422,8 +1392,9 @@ class _PlayerPageState extends State<PlayerPage>
       if (appliedStart > 0) {
         await controller.seekTo(Duration(milliseconds: appliedStart));
       }
+      if (!isCurrent()) return false;
       await controller.play();
-      if (seq != _openSeq || !mounted) return false;
+      if (!isCurrent()) return false;
       _diagFreezeStartup(diag);
       AppLog.i(
         'player',
@@ -1471,6 +1442,7 @@ class _PlayerPageState extends State<PlayerPage>
           positionMs: appliedStart,
         );
       }
+      if (!isCurrent()) return false;
       _startSaveTimer();
       _showControls();
       if (_danmakuEnabled && !live) unawaited(_loadDanmaku());
@@ -1596,16 +1568,9 @@ class _PlayerPageState extends State<PlayerPage>
           confirmedContinuation: confirmedContinuation,
         );
       }
-      final controller = _controller;
-      _controller = null;
-      controller?.removeListener(_onPlayerValue);
-      try {
-        // 同上：prepare 卡住时 dispose 会无限挂起，失败分支也必须限时，
-        // 否则后面「自动重新取链 / 换源」的重试永远不会开始。
-        await controller?.dispose().timeout(const Duration(seconds: 5));
-      } catch (_) {
-        // 释放失败不影响后续提示 / 重新取链
-      }
+      // 统一走退役：先 pause+静音再限时释放，判死内核后台释放不等待，
+      // 否则后面「自动重新取链 / 换源」的重试永远不会开始。
+      await _disposeControllerForSwitch();
       // ★ `await` 之后必须重新检查 mounted：dispose 释放内核可能要几百毫秒，
       //   这期间用户完全可能已经退出播放页（或切集把本页 pop 掉）。
       //   下面几处 `setState` 都在这条 await 之后 —— 漏检会在已销毁的
@@ -2710,22 +2675,49 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
-  Future<void> _disposeControllerForSwitch() async {
+  /// 退役当前旧内核：先 pause+静音立刻停掉旧音频，再释放。
+  ///
+  /// [wait] 是正常内核释放的等待上限；存入 [_controllerDisposePending] 的
+  /// 是已限时的 future，创建新内核前 await 它不会无限挂起（562 秒黑屏）。
+  /// 判死内核（prepare 阻塞）后台释放、不入 pending、不等待。
+  Future<void> _disposeControllerForSwitch({
+    Duration wait = const Duration(seconds: 5),
+  }) async {
+    final old = _controller;
+    _controller = null;
+    if (old == null) return;
+    old.removeListener(_onPlayerValue);
+    // 先断开旧画面和声音，再释放其取流会话。即使原生销毁阻塞也不继续播放。
     // 自动换线同理：旧线路的转发会话必须先掐掉，否则它会继续占着带宽。
     LocalRelay.instance.releasePlaySessions();
     // 换线路就是换片：探针窗口同样要清，理由见 _openEpisode 里的说明。
     PlaySeekProbe.instance.reset();
-    final old = _controller;
-    _controller = null;
-    old?.removeListener(_onPlayerValue);
-    final future = old?.dispose();
-    if (future == null) return;
+    final dead = _deadControllerPending;
+    _deadControllerPending = false;
+
+    Future<void> retire() async {
+      if (old.value.isInitialized) {
+        try {
+          await Future.wait<void>([old.pause(), old.setVolume(0)])
+              .timeout(const Duration(seconds: 1));
+        } catch (_) {
+          // 个别后端已经报错；仍继续请求销毁。
+        }
+      }
+      await old.dispose();
+    }
+
+    final retirement = retire();
+    if (dead) {
+      // 看门狗已确认 prepare 阻塞；沿用既有后台释放策略，绝口不等它。
+      AppLog.i('player', '跳过已判死内核的释放等待（省 8s），直接打开新地址');
+      unawaited(retirement.catchError((_) {}));
+      return;
+    }
+    final future = retirement.timeout(wait).catchError((_) {});
     _controllerDisposePending = future;
     try {
-      // 自动换线也一样：prepare 卡住时 dispose 不会返回，最多等 5 秒。
-      await future.timeout(const Duration(seconds: 5));
-    } catch (_) {
-      // 释放失败不影响下一只初始化
+      await future;
     } finally {
       if (identical(_controllerDisposePending, future)) {
         _controllerDisposePending = null;
