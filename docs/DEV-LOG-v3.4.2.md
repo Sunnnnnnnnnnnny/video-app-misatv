@@ -58,4 +58,11 @@ viewer_identity、Web/macOS 平台层、Boss 键、history_page
 
 ## 5. 发版
 
-（CI 结果、双包大小、直链验证见发版补记。）
+tag `v3.4.2` → `d5d28ec`，远端 main/selective 同步（Git Data
+API 复制，3 commit SHA 一致）。自动 Release + 双端构建，
+CI 四条全绿（push Liuguang build / Create Release / Build
+Android APK / Liuguang build release）。安卓
+Liuguang-android-v3.4.2-arm64.apk 85,554,471 B；Windows
+Liuguang-windows-v3.4.2-x64.zip 213,167,531 B；直链 Range
+206 验证。Release:
+https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.2
