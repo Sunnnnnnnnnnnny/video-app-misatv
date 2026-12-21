@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../../core/logging/app_log.dart';
 import '../../core/net/app_http.dart';
@@ -3056,6 +3057,7 @@ class ArtworkProbeResult {
 
 /// 一张候选横图：URL + 真实尺寸 + 来源，用于多来源之间的质量仲裁。
 /// 360 图片搜索的一条结果（供单测直接构造）。
+@visibleForTesting
 class So360Image {
   const So360Image({
     required this.title,

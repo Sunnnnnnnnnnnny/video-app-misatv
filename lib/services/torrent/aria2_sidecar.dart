@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import '../../core/platform/process_job.dart';
@@ -57,6 +58,7 @@ int _num(Object? value) {
 Future<void> _sleep(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
 /// aria2c 命令行（导出供单测/排障对拍：参数写错会静默劣化体验，值得锁死）。
+@visibleForTesting
 List<String> aria2Args({
   required int port,
   required String secret,

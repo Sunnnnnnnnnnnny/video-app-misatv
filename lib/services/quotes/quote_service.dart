@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../core/net/app_http.dart';
 import '../local_store.dart';
 import 'movie_quotes.dart';
@@ -171,6 +173,7 @@ const _genericTitles = <String>{
 };
 
 /// 解析一言语句包（JSON 数组），过滤纯外文、占位出处、超长与重复项。
+@visibleForTesting
 List<MovieQuote> parseQuoteBundle(String json) {
   dynamic raw;
   try {

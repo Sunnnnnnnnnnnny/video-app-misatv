@@ -11,6 +11,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import 'archive.dart';
 import 'normalize_query.dart';
 import 'subtitle_from_bytes.dart';
@@ -62,6 +64,7 @@ List<CustomSubtitleApi> parseCustomSubtitleApis(String text) {
 }
 
 /// 用查询条件展开 URL 模板。
+@visibleForTesting
 String customSubtitleUrl(String template, SubtitleQuery query) {
   final raw = query.rawName.trim();
   final source = query.title.trim().isNotEmpty ? query.title : raw;

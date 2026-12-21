@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../core/platform/process_job.dart';
 import '../../core/utils/async_serial_queue.dart';
 
@@ -10,6 +12,7 @@ import '../../core/utils/async_serial_queue.dart';
 /// 加固载荷里大量 `catch (Exception e) { e.printStackTrace(); }`，一条异常
 /// 会刷 15–25 行；这些异常通常已被载荷自己捕获，数据不受影响。这里只压缩
 /// 诊断显示（`errorTail`），首行与次数仍保留，不影响归因。
+@visibleForTesting
 class JvmStderrFilter {
   JvmStderrFilter({this.spamThreshold = 20});
 
@@ -757,6 +760,7 @@ class JarServeHost {
 /// `--hold` 只回一行结果、没有 serve 信封的 `pp` 字段；不读这行的话，
 /// `-Dtvbox.proxy.port` 被占用而退化到临时端口时，宿主会把播放地址改写到
 /// 那个**没人监听**的期望端口。
+@visibleForTesting
 int? hostProxyPortOf(String line) {
   const marker = '[host-proxy] listening port=';
   final at = line.indexOf(marker);
@@ -827,23 +831,4 @@ String rewriteLocalProxy(String url, int proxyPort) {
   if (match.group(3) == null) return url;
   final tail = url.substring(match.end);
   return 'http://127.0.0.1:$proxyPort/proxy$tail';
-}
-
-/// 从壳返回的播放 JSON 里挑出可播地址（`url` 支持数组形态）。
-String pickPlayUrl(String rawJson) {
-  try {
-    final decoded = jsonDecode(rawJson);
-    if (decoded is! Map) return '';
-    final url = decoded['url'];
-    if (url is List) {
-      for (final item in url) {
-        final text = '${item ?? ''}'.trim();
-        if (text.isNotEmpty) return text;
-      }
-      return '';
-    }
-    return '${url ?? ''}'.trim();
-  } catch (_) {
-    return '';
-  }
 }

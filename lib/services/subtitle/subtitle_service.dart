@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../../core/logging/app_log.dart';
 import 'assrt_provider.dart';
@@ -24,6 +25,7 @@ import 'subtitlecat_provider.dart';
 ///   ① 中文（简/繁/中英）优先；
 ///   ② 标题精确命中检索标题的优先；
 ///   ③ 其余保持各源返回顺序。
+@visibleForTesting
 List<SubtitleCandidate> sortSubtitleCandidates(
   List<SubtitleCandidate> list,
   String title,

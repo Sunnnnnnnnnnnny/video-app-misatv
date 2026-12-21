@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../core/logging/app_log.dart';
 import '../core/utils/json_utils.dart';
 import '../models/site_config.dart';
@@ -195,6 +197,7 @@ Future<int> removeLiveSitesFromImportedProfiles(AppState state) async {
 ///（`http://www.饭太硬.net/tv`、`http://肥猫.net/`）不在表里；
 /// 它们的直播变体（`.cc/tv`、`.net/tv`）在表里，但有站点的混合配置
 /// 仍会被护栏保留（见 [removeLegacyLiveSubscriptions]）。
+@visibleForTesting
 const kLegacyLiveUrls = <String>{
   // Guovin iptv-api。
   'https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/ipv4/result.m3u',

@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 各网盘视为「登录态」的 Cookie 名；命中任意一个即可。
 const Map<String, List<String>> driveAuthCookieNames = {
   'quark': ['__puus', '__pus', '__puuk', '__pusd'],
@@ -139,6 +141,7 @@ Set<String> driveCookieNames(String cookie) {
 }
 
 /// 是否包含该网盘的登录态字段（只做粗筛，最终以在线校验为准）。
+@visibleForTesting
 bool driveCookieHasAuth(String provider, String cookie) {
   if (isTokenDriveProvider(provider)) return cookie.trim().isNotEmpty;
   final required = driveAuthCookieNames[provider] ?? const [];

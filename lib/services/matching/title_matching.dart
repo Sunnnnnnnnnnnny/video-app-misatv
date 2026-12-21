@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // 搜索标题归一化与相似度匹配（纯 Dart，无 IO 依赖）。
 //
 // 对齐 Win-box 的 searchTitleMatching：先清洗发布信息与剧集后缀，再用
@@ -111,6 +113,7 @@ String searchDedupeKey(String name, {String year = ''}) {
 }
 
 /// Sørensen–Dice 系数：用 2-gram 多重集合计算相似度，适合中英混合短标题。
+@visibleForTesting
 double diceCoefficient(String a, String b) {
   if (a == b) return 1;
   if (a.length < 2 || b.length < 2) return 0;

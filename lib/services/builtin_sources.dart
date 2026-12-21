@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../core/logging/app_log.dart';
 import '../models/site_config.dart';
@@ -26,6 +27,7 @@ const kBuiltinSourcesAsset = 'assets/builtin-sources.json';
 /// v3.0.9（2026-12-15）：新增 qist（qist/tvbox 的 jsm 合集，每日
 /// bot 自动维护），清单从 13 条变 14 条。
 /// v3.1.0（2026-12-15）：应用改名流光，清单 app 字段同步，源条目不变。
+@visibleForTesting
 const kBuiltinSourcesVersion = '3.1.0';
 
 class BuiltinSourceEntry {

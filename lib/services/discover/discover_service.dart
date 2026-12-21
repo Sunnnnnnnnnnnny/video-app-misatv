@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../core/net/app_http.dart';
 import 'discover_models.dart';
 
@@ -637,6 +639,7 @@ class DiscoverService {
 }
 
 /// 豆瓣 `recommend` 查询串（`全部` 不下发；tags 逗号连接）。
+@visibleForTesting
 String buildExploreUrl(String mediaType, ExploreQuery query) {
   final tags = query.tags
       .map((t) => t.trim())
@@ -657,12 +660,14 @@ String buildExploreUrl(String mediaType, ExploreQuery query) {
 }
 
 /// 卡片副标题首段拿年份（「2018 / 文牧野 徐峥…」→ 2018）。
+@visibleForTesting
 int? yearFromCardSubtitle(String subtitle) {
   final m = RegExp(r'(19|20)\d{2}').firstMatch(subtitle);
   return m != null ? int.tryParse(m.group(0)!) : null;
 }
 
 /// `{mediaType}/recommend` 响应 → 影片条目（丢弃榜单 / 豆列条目）。
+@visibleForTesting
 List<DiscoverItem> parseDoubanExploreItems(Object? json, String mediaType) {
   final items = json is Map ? json['items'] : null;
   if (items is! List) return const [];
@@ -698,6 +703,7 @@ List<DiscoverItem> parseDoubanExploreItems(Object? json, String mediaType) {
 }
 
 /// `subject_collection/{id}/items` 响应 → 影片条目。
+@visibleForTesting
 List<DiscoverItem> parseDoubanCollectionItems(Object? json, String mediaType) {
   final list = json is Map
       ? (json['subject_collection_items'] ?? json['items'])
@@ -746,6 +752,7 @@ List<DiscoverItem> parseDoubanCollectionItems(Object? json, String mediaType) {
 }
 
 /// 豆瓣自带的选项表（`recommend_categories` + `sorts`）→ 级联词表。
+@visibleForTesting
 ExploreVocab parseDoubanVocab(Object? json, String mediaType) {
   final map = json is Map ? json : const <String, dynamic>{};
   final cats = map['recommend_categories'];
@@ -870,6 +877,7 @@ bool doubanRowIsTv(Map row) {
 ///
 /// 返回的每一行与 `subject_suggest` 同口径（id / type / title / year / img），
 /// 方便复用 [pickDoubanSubject]。
+@visibleForTesting
 List<Map<String, dynamic>> parseDoubanSearchHtml(String html) {
   final marker = html.indexOf('window.__DATA__');
   if (marker < 0) return const [];
@@ -1002,6 +1010,7 @@ String oneLineText(String text, int max) {
 ///
 /// 放宽到最后一级时要求「长度接近 + 年份对得上」：以前只要互相包含就命中，
 /// 「庆余年」会拿到「庆余年 第二季」，「流浪地球」会拿到「流浪地球 2」。
+@visibleForTesting
 DoubanSubject? pickDoubanSubject(Object? rows, String name, String year) {
   if (rows is! List) return null;
   final want = normalizeDoubanTitle(name.trim());
@@ -1101,6 +1110,7 @@ DoubanSubject? pickDoubanSubject(Object? rows, String name, String year) {
 }
 
 /// `{movie|tv}/{id}?for_mobile=1` 响应 → 详情元数据。
+@visibleForTesting
 DoubanInfo? parseDoubanInfo(
   Object? json,
   String mediaType, {
@@ -1165,6 +1175,7 @@ DoubanInfo? parseDoubanInfo(
 ///
 /// 两个接口都带 `avatar`；`celebrities` 用 `character` 给饰演角色，
 /// `credits` 用 `simple_character`。
+@visibleForTesting
 List<DoubanCastMember> parseDoubanCredits(Object? json) {
   final rows = json is Map && json['actors'] is List
       ? json['actors'] as List
@@ -1211,6 +1222,7 @@ List<DoubanCastMember> parseDoubanCredits(Object? json) {
 ///
 /// 豆瓣演员表非空时，名单里对不上的条目直接丢弃（源字段常把导演 / 编剧 /
 /// 角色说明混进演员列表）；豆瓣表为空时只做保守的人名过滤。
+@visibleForTesting
 List<DoubanCastMember> mergeDoubanCast(
   List<String> actors,
   List<DoubanCastMember> credits,
@@ -1238,6 +1250,7 @@ List<DoubanCastMember> mergeDoubanCast(
 }
 
 /// `{movie|tv}/{id}/recommendations` 响应 → 推荐条目（裸数组与包对象都兼容）。
+@visibleForTesting
 List<DoubanExtraItem> parseDoubanRecommendations(Object? json) {
   final rows = json is List
       ? json
@@ -1276,6 +1289,7 @@ List<DoubanExtraItem> parseDoubanRecommendations(Object? json) {
 }
 
 /// `{movie|tv}/{id}/reviews` 响应 → 影评条目（摘要最多 220 字）。
+@visibleForTesting
 List<DoubanReviewItem> parseDoubanReviews(Object? json) {
   final rows = json is Map ? json['reviews'] : null;
   if (rows is! List) return const [];

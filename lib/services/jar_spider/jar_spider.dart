@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -107,6 +108,7 @@ bool isSpiderJarBytes(List<int> bytes) {
 ///
 /// 不能按整包判断：wex 聚合 jar 里同时有 `WoggGuard`（wex）和 `WoggAmns`
 /// （嗷呜），按包扫会把 wex 源也挂上嗷呜影子类。
+@visibleForTesting
 bool isAowuShellClass(String className) {
   final simple = className.replaceAll('/', '.').split('.').last.toLowerCase();
   return simple.endsWith('amns') || simple.contains('aowu');
@@ -117,6 +119,7 @@ bool isAowuShellClass(String className) {
 /// 单独抽成顶层函数：`_driveProviderFromFlag` 里 UC 用的是 `contains('uc')`，
 /// 而 `bilibili` 不含 `uc`，B 站线路会一路落到 null，导致「Cookie 过期后刷新
 /// 会话再重试」永远触发不到。抽出来也便于单测覆盖。
+@visibleForTesting
 bool looksLikeBiliFlag(String flag) {
   if (flag.contains('哔哩') || RegExp(r'[Bb]\s*站').hasMatch(flag)) return true;
   final lower = flag.toLowerCase();
@@ -127,6 +130,7 @@ bool looksLikeBiliFlag(String flag) {
 /// 随包「真实实现」与订阅壳版本不匹配时的典型错误。
 ///
 /// 这些错误继续跑只会得到空内容 / 难懂 NPE；命中后应改用解包 payload。
+@visibleForTesting
 bool isJarShimMissMessage(String message) {
   return message.contains('ClassNotFoundException') ||
       message.contains('NoClassDefFoundError') ||
@@ -159,6 +163,7 @@ bool isJarShimMissMessage(String message) {
 ///
 /// 抽成顶层函数是为了能单测：它决定「同一集再点时能不能跳过必然失败的原生解链」，
 /// key 一变（比如把截断长度改小）就会出现「第一次 -7、第二次还 -7」的重复白等。
+@visibleForTesting
 String driveShareKey(String provider, String id) {
   final t = id.trim();
   return '$provider|${t.length > 96 ? t.substring(0, 96) : t}';
@@ -5974,6 +5979,7 @@ typedef JarConfigurationDialog = ({
   Future<void> dismissed,
 });
 
+@visibleForTesting
 class JarDialogSession {
   JarDialogSession(this._host, this.resultText, {this.reloadLoginList});
 

@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../../core/logging/app_log.dart';
 import 'drive_descriptor.dart';
@@ -189,6 +190,7 @@ bool looksLikeBaiduShare(String text) {
 }
 
 /// 解析 `baidu@<base64(JSON)>` 描述符或播放描述 JSON 里的分享凭据。
+@visibleForTesting
 BaiduSharedFile? extractBaiduSharedFile(String text) {
   // CAT 系壳的 `++` 描述串先试（直接给全 uk/shareId/fs_id/seKey，无需列目录）
   final plus = _extractBaiduPlus(text);
@@ -268,6 +270,7 @@ BaiduSharedFile? extractBaiduSharedFile(String text) {
 }
 
 /// 从文本（分享链接 / `do=pan` 代理地址 / episode id）解析分享 id 与提取码。
+@visibleForTesting
 BaiduShareRef? extractBaiduShare(String text) {
   for (final candidate in shareTextCandidates(text)) {
     final short = _baiduShareIdOf(candidate);
@@ -352,6 +355,7 @@ String extractBaiduInnerName(String text) {
 }
 
 /// 百度接口 errno → 人话。
+@visibleForTesting
 String baiduErrnoText(int errno) {
   if (errno == -6) return '百度登录态失效，请到「配置→网盘绑定」重新扫码绑定百度';
   // ★ -7 = 「链接出错了」：分享 id 不存在，或者 shareId / uk 两段弄反了。
@@ -373,6 +377,7 @@ String baiduErrnoText(int errno) {
 }
 
 /// 分享短链 id → `share/verify` 要用的 `surl`（百度分享 id 固定以 `1` 开头）。
+@visibleForTesting
 String verifySurl(String short) =>
     short.startsWith('1') ? short.substring(1) : short;
 
@@ -428,16 +433,6 @@ Future<NativeDriveLink> resolveBaiduDirect(
   );
 }
 
-/// 已解析出的分享凭据 → 直链（不做转存兜底）。
-Future<NativeDriveLink> resolveBaiduSharedFile(
-  String descriptor, {
-  required String cookie,
-}) {
-  return _enqueueBaidu(
-    () => _resolveBaiduSharedFileInner(descriptor, cookie: cookie),
-  );
-}
-
 Future<NativeDriveLink> _resolveBaiduDirectInner(
   String text, {
   required String cookie,
@@ -474,20 +469,6 @@ Future<NativeDriveLink> _resolveBaiduDirectInner(
     return _resolveOwnFsid(fsid, cookie);
   }
   return NativeDriveLink.failed('未识别百度分享链接');
-}
-
-Future<NativeDriveLink> _resolveBaiduSharedFileInner(
-  String descriptor, {
-  required String cookie,
-}) async {
-  if (cookie.trim().isEmpty) {
-    return NativeDriveLink.failed('未绑定百度账号（Cookie 缺失）');
-  }
-  final file = extractBaiduSharedFile(descriptor);
-  if (file == null) {
-    return NativeDriveLink.failed('不是可用的百度分享描述符（需要 shareId/uk/fileId/randsk）');
-  }
-  return _directFile(file, cookie);
 }
 
 Future<NativeDriveLink> _directFile(BaiduSharedFile file, String cookie) {
@@ -877,6 +858,7 @@ Future<String> _fetchBdstoken(_BaiduSession session) async {
 /// 从 `gettemplatevariable` 响应里取 bdstoken。
 ///
 /// 百度返回的键是 `bdstoken`；旧版本误读了 `bstoken`，导致始终取不到令牌。
+@visibleForTesting
 String baiduBdstokenFromTemplate(Map<String, dynamic> json) {
   final result = json['result'];
   if (result is! Map) return '';

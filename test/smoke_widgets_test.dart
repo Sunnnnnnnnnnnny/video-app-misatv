@@ -28,14 +28,13 @@ Widget _host(Widget child, {Brightness brightness = Brightness.light}) {
 }
 
 void main() {
-  testWidgets('AppleGroup/AppleGroupRow/ApplePill 渲染与点按', (tester) async {
+  testWidgets('AppleGroup/AppleGroupRow 渲染与点按', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       _host(
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppleSectionHeader('订阅'),
             AppleGroup(
               children: [
                 AppleGroupRow(
@@ -47,7 +46,6 @@ void main() {
                 const AppleGroupRow(title: '网盘账户', value: '夸克'),
               ],
             ),
-            ApplePill(label: '全部', onTap: () => taps++),
           ],
         ),
       ),
@@ -57,8 +55,7 @@ void main() {
     expect(find.text('订阅与站点'), findsOneWidget);
     expect(find.text('夸克'), findsOneWidget);
     await tester.tap(find.text('订阅与站点'));
-    await tester.tap(find.text('全部'));
-    expect(taps, 2);
+    expect(taps, 1);
   });
 
   testWidgets('LibrarySegmentedTabs：在追/收藏切换回调与计数', (tester) async {
@@ -191,15 +188,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   });
 
-  testWidgets('GlassPanel/SectionHeader 浅深双色渲染', (tester) async {
+  testWidgets('GlassPanel 浅深双色渲染', (tester) async {
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(
-        _host(
-          const GlassPanel(
-            child: SectionHeader(title: '继续观看', subtitle: '最近播放'),
-          ),
-          brightness: brightness,
-        ),
+        _host(const GlassPanel(child: Text('继续观看')), brightness: brightness),
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

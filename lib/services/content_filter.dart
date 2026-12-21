@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../models/site_config.dart';
 import '../models/vod.dart';
@@ -15,6 +16,7 @@ import '../models/vod.dart';
 const int contentFilterPasswordMinLength = 4;
 
 /// 生成带随机盐的密码摘要：`<saltHex>:<sha256Hex>`，不保存明文。
+@visibleForTesting
 String hashContentFilterPassword(String password, {String? salt}) {
   final actualSalt = salt ?? _randomSalt();
   final digest = sha256
@@ -24,6 +26,7 @@ String hashContentFilterPassword(String password, {String? salt}) {
 }
 
 /// 校验密码；摘要格式非法或密码错误都返回 false。
+@visibleForTesting
 bool verifyContentFilterPassword(String password, String stored) {
   final separator = stored.indexOf(':');
   if (separator <= 0 || separator >= stored.length - 1) return false;
@@ -48,6 +51,7 @@ String _randomSalt() {
 }
 
 /// 默认屏蔽词：覆盖常见的成人内容标记（大小写不敏感）。
+@visibleForTesting
 const List<String> defaultContentFilterKeywords = <String>[
   'R18',
   '18+',
@@ -77,6 +81,7 @@ const List<String> _legacyDefaultContentFilterKeywords = <String>[
 ];
 
 /// 关键词归一：按行 / 逗号 / 顿号 / 分号切分，去空白、忽略大小写去重，保持顺序。
+@visibleForTesting
 List<String> normalizeContentFilterKeywords(Iterable<String> raw) {
   final out = <String>[];
   final seen = <String>{};

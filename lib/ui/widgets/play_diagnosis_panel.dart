@@ -47,6 +47,7 @@ Future<void> showPlayDiagnosisSheet(
 }
 
 /// 诊断内容：首屏先回答「卡在哪一步 / 耗时 / 能做什么」。
+@visibleForTesting
 class PlayDiagnosisBody extends StatefulWidget {
   const PlayDiagnosisBody({
     super.key,

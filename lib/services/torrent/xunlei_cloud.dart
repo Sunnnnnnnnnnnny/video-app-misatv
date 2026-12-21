@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../../models/xunlei_account.dart';
 import '../local_store.dart';
@@ -32,13 +33,17 @@ const String xunleiCoreUserAgent =
     'android-ok-http-client/xl-acc-sdk/version-5.0.12.512000';
 
 /// 账号密码登录（v3/login）使用的新版 App 身份（对齐官方抓包）。
+@visibleForTesting
 const String xunleiLoginClientVersion = '25.0.5.25';
+@visibleForTesting
 const String xunleiLoginSdkVersion = '513006';
 const String xunleiLoginUserAgent =
     'android-ok-http-client/xl-acc-sdk/version-5.1.3.513006';
 
 /// 短信验证码接口使用的 App 身份（对齐官方抓包）。
+@visibleForTesting
 const String xunleiSmsClientVersion = '8.31.0.9726';
+@visibleForTesting
 const String xunleiSmsSdkVersion = '231500';
 const String xunleiSmsUserAgent =
     'android-ok-http-client/xl-acc-sdk/version-5.0.12.512000';
@@ -98,6 +103,7 @@ String xunleiDeviceSign(String deviceId) {
 }
 
 /// 登录验证码初始化时携带的账号信息（手机号 / 邮箱 / 用户名三选一）。
+@visibleForTesting
 Map<String, String> xunleiLoginMeta(String username) {
   final value = username.trim();
   final meta = <String, String>{};
@@ -113,6 +119,7 @@ Map<String, String> xunleiLoginMeta(String username) {
 }
 
 /// 接口动作：`方法:路径`（不含域名与 query）。
+@visibleForTesting
 String xunleiAction(String method, String url) {
   final path = Uri.tryParse(url)?.path ?? '';
   return '$method:$path';
@@ -179,6 +186,7 @@ class XunleiLoginStep {
 }
 
 /// 解析 `v3/login` / `v3/smslogin` 的响应。
+@visibleForTesting
 XunleiLoginStep parseXunleiLoginResponse(Map<String, dynamic> json) {
   final error = _textOf(json['error']);
   final errorCode = _textOf(json['errorCode'] ?? json['error_code']);
@@ -208,6 +216,7 @@ XunleiLoginStep parseXunleiLoginResponse(Map<String, dynamic> json) {
 
 /// 解析验证面板链接里的 `creditkey` / `token`（base64 里可能有 `+`，
 /// 不能用 `Uri.queryParameters`，它会把 `+` 解成空格）。
+@visibleForTesting
 Map<String, String> parseXunleiReviewUrl(String url) {
   final out = <String, String>{};
   final raw = url.trim();
@@ -231,6 +240,7 @@ Map<String, String> parseXunleiReviewUrl(String url) {
 }
 
 /// 登录请求公共体（对齐官方 App 抓包字段；peerID / devicesign 用固定设备指纹）。
+@visibleForTesting
 Map<String, dynamic> xunleiLoginBody({
   required String deviceId,
   required String peerId,
@@ -269,6 +279,7 @@ String xunleiReviewUrlWithDevice(String url, String deviceId) {
 }
 
 /// 从 access_token（JWT）里解析用户 ID（`sub`）。
+@visibleForTesting
 String xunleiJwtSub(String token) {
   try {
     final parts = token.split('.');

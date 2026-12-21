@@ -7,6 +7,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import 'archive.dart';
 import 'normalize_query.dart';
 import 'pick_entry.dart';
@@ -92,6 +94,7 @@ List<SubtitleCandidate> _filterRelevant(
 }
 
 /// 解析 `sub/search` 响应（纯函数，便于离线单测）。
+@visibleForTesting
 List<SubtitleCandidate> parseAssrtSearch(String body, {int statusCode = 200}) {
   Map<String, dynamic>? json;
   try {
@@ -196,6 +199,7 @@ List<SubtitleCandidate> parseAssrtSearch(String body, {int statusCode = 200}) {
 }
 
 /// 解析 `sub/detail` 响应（纯函数）。
+@visibleForTesting
 AssrtDetail parseAssrtDetail(String body, {int statusCode = 200}) {
   Map<String, dynamic>? json;
   try {

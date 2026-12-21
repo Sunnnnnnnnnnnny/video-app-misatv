@@ -120,7 +120,6 @@ void main() {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const AppleSectionHeader('订阅'),
               AppleGroup(
                 children: [
                   AppleGroupRow(
@@ -198,9 +197,7 @@ void main() {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const GlassPanel(
-                  child: SectionHeader(title: '继续观看', subtitle: '最近播放'),
-                ),
+                const GlassPanel(child: Text('继续观看')),
                 const SizedBox(height: 24),
                 const VolumeHud(volume: 0.65, visible: true),
               ],

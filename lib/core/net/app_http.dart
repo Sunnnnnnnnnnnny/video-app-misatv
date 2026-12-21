@@ -28,6 +28,7 @@ enum MediaProbeStatus {
   unknown,
 }
 
+@visibleForTesting
 class MediaProbe {
   const MediaProbe(this.status, {this.statusCode, this.contentType = ''});
   final MediaProbeStatus status;
@@ -60,6 +61,7 @@ class HttpResponseText {
 /// 从 `Set-Cookie` 头里取 `k=v` 片段（多个 Cookie 可能被逗号拼在一起）。
 ///
 /// 只做同站重试用的会话 Cookie：忽略 `Expires` 等属性，不处理 Domain/Path。
+@visibleForTesting
 String parseSetCookieHeader(String raw) {
   final out = <String>[];
   for (final line in raw.split(RegExp(r',\s*(?=[A-Za-z0-9_\-]+=)'))) {

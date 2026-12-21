@@ -15,6 +15,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import 'drive_descriptor.dart';
 
 /// 夸克游客 UA：普通桌面浏览器（免登录接口认这个，不能用客户端 UA）。
@@ -44,6 +46,7 @@ class GuestRequest {
 }
 
 /// 一次游客响应：只保留解析 JSON 需要的部分。
+@visibleForTesting
 class GuestResponse {
   const GuestResponse({
     required this.status,

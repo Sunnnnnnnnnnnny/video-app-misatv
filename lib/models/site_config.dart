@@ -196,17 +196,6 @@ class HeaderRule {
   }
 }
 
-/// 找出 [url] 命中的根部请求头规则；没有命中返回 null。
-HeaderRule? headerRuleForUrl(String url, List<HeaderRule> rules) {
-  if (rules.isEmpty) return null;
-  final host = Uri.tryParse(url.trim())?.host ?? '';
-  if (host.isEmpty) return null;
-  for (final rule in rules) {
-    if (rule.matches(host)) return rule;
-  }
-  return null;
-}
-
 class SiteConfig {
   const SiteConfig({
     this.sites = const [],

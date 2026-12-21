@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/services.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -25,6 +26,7 @@ import '../../core/net/app_http.dart';
 /// 独立于服务实例暴露，既供 `_acquireJar` 使用，也便于在不连接安卓宿主的情况下
 /// 回归测试 `file://` 分支。临时文件完整写完并校验后才替换缓存，避免并发加载到
 /// 半份 JAR。
+@visibleForTesting
 Future<File> stageLocalJarForAndroid(String url, File destination) async {
   if (!url.startsWith('file://')) {
     throw ArgumentError.value(url, 'url', '安卓本地 JAR 暂存只接受 file:// 地址');

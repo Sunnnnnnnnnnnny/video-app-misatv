@@ -17,7 +17,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 会话状态。
+@visibleForTesting
 enum SpiderDebugState {
   idle,
   loading,
@@ -54,6 +57,7 @@ typedef SpiderDebugRunner = Future<String> Function({
 });
 
 /// 一次会话的快照（回给调试端）。
+@visibleForTesting
 class SpiderDebugSnapshot {
   const SpiderDebugSnapshot({
     required this.session,
@@ -84,6 +88,7 @@ class SpiderDebugSnapshot {
 }
 
 /// 单个调试会话。
+@visibleForTesting
 class SpiderDebugSession {
   SpiderDebugSession({
     required this.id,
@@ -358,5 +363,6 @@ parseSpiderDebugRequest(Map<String, dynamic> body) {
 }
 
 /// 把调试结果编码成响应体（固定 JSON，便于脚本消费）。
+@visibleForTesting
 String encodeSpiderDebugResponse(SpiderDebugSnapshot snapshot) =>
     jsonEncode(snapshot.toJson());

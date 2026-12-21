@@ -12,6 +12,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 /// 单调时钟：返回单调递增的微秒数，不读系统时间。
 typedef MonotonicClock = int Function();
@@ -49,6 +50,7 @@ enum PlayStage {
 }
 
 /// 阶段状态。
+@visibleForTesting
 enum StepState { notReached, unknown, completed, failed }
 
 /// 用户播放请求的结果。
@@ -85,6 +87,7 @@ enum ThroughputAvailability {
 enum FirstFrameAvailability { observed, noRealEvent, unknown }
 
 /// 固定建议代码（界面按代码映射固定中文文案，不携带自由文本）。
+@visibleForTesting
 enum AdviceCode {
   reloginAccount,
   retry,

@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // 弹幕搜索前的资源名清洗（对齐旧版 src/engine/danmaku/normalizeQuery.ts）：
 // 生成搜索候选词 / 解析「集」输入框 / 候选显示压缩。
 import '../matching/episode_normalizer.dart';
@@ -82,6 +84,7 @@ EpisodeInput parseEpisodeInput(String raw) {
 }
 
 /// 「集」输入框初值（由资源名生成）：`S01E10` → `S1E10`；`第10集`/末尾数字 → `10`。
+@visibleForTesting
 String episodeFieldFromName(String name) {
   final info = normalizeEpisodeInfo(name);
   if (info.season != null && info.episode != null) {
@@ -95,6 +98,7 @@ String _epNumberOf(String s) =>
     normalizeEpisodeInfo(s).episode?.toString() ?? '';
 
 /// 弹幕候选显示压缩：`斗破苍穹年番 第212话` → `斗破苍穹年番 · 第212集`。
+@visibleForTesting
 String formatCandidateLabel({
   String title = '',
   String episodeTitle = '',

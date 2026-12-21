@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // 观看历史的 LWW（last-write-wins）同步内核（纯 Dart，可注入时钟，便于单测）。
 //
 // 背景：多窗口（独立播放器窗口）与未来的局域网多端同步都会把两份历史合并到一起。
@@ -383,6 +385,7 @@ bool _isNewerThanClear(String version, String? clearVersion) {
 ///
 /// 只保留每个条目、每个墓碑与全局清空的最后一条，内存有界；
 /// 物化时统一排序，因此乱序到达也能得到相同结果。
+@visibleForTesting
 class HistorySyncStreamMerger {
   final Map<String, HistorySyncEvent> _upserts = {};
   final Map<String, HistorySyncEvent> _deletes = {};

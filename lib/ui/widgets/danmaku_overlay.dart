@@ -24,6 +24,7 @@ class DanmakuLine {
 }
 
 /// 指定区域能容纳的轨道数：区域高度按 [regionRatio]（0.1–1.0）等比缩放。
+@visibleForTesting
 int danmakuLaneCount({
   required double height,
   required double fontSize,
@@ -38,6 +39,7 @@ int danmakuLaneCount({
 }
 
 /// 一条弹幕在时间轴上的排轨结果。
+@visibleForTesting
 class DanmakuSlot {
   const DanmakuSlot({
     required this.index,
@@ -64,6 +66,7 @@ class DanmakuSlot {
 /// 滚动弹幕占用轨道的时间 = 文字宽度 / 速度 + 间距，保证同一条轨道
 /// 上一条的尾巴完全进屏后才放行下一条。顶部 / 底部弹幕按固定 4 秒占轨。
 /// 轨道数越少，被丢弃的弹幕越多 —— 这就是把显示区域调小后不会再“全挤在一小块”的原因。
+@visibleForTesting
 List<DanmakuSlot> scheduleDanmaku({
   required List<DanmakuLine> items,
   required List<double> widths,

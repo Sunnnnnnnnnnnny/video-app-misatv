@@ -1,4 +1,7 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// GitHub 加速线路（纯 Dart，不依赖 dart:io，Web 版也能编译）。
+@visibleForTesting
 const String kGithubProxy = 'https://gh-proxy.com/';
 
 /// 给 GitHub 域名加 gh-proxy 前缀；非 GitHub 地址原样返回。

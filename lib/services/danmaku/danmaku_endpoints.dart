@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // 外部弹幕接口的纯函数（对齐旧版 src/engine/danmaku/endpoints.ts）：
 // 地址归一、自定义接口解析、候选排序与挑选。无副作用，可独立单测。
 import '../matching/episode_normalizer.dart';
@@ -55,6 +57,7 @@ bool isBuiltinEndpoint(String url) {
 /// 解析自定义接口文本（一行一个）：
 /// `名字@https://host/token` 或 `https://host/token`（名字缺省取 host）；
 /// 空行 / `#` 注释 / 非法地址忽略；同地址去重（先出现者优先）。
+@visibleForTesting
 List<DanmakuEndpoint> parseCustomEndpoints(String text) {
   final out = <DanmakuEndpoint>[];
   final seen = <String>{};

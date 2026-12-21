@@ -10,8 +10,10 @@ import 'dart:convert';
 // final，首次使用时才用 24000+ 条条目现场构造映射表，初始化一旦失败会直接打掉
 // 整个 isolate（表现为整批用例 did not complete），在并发/低内存环境偶发。
 import 'package:charset/charset.dart' show gbk;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 /// 单条字幕。
+@visibleForTesting
 class SubtitleCue {
   const SubtitleCue({
     required this.start,
@@ -46,6 +48,7 @@ double _hmsToSec(String v) {
 }
 
 /// SRT：序号 \n 起-->止 \n 文本 \n (空行)。
+@visibleForTesting
 List<SubtitleCue> parseSrt(String text) {
   final out = <SubtitleCue>[];
   final blocks = text.split(RegExp(r'\r?\n\s*\r?\n'));
@@ -66,6 +69,7 @@ List<SubtitleCue> parseSrt(String text) {
 }
 
 /// WebVTT：头部 WEBVTT（可选 NOTE/STYLE/REGION 等区块），其余同 SRT cue。
+@visibleForTesting
 List<SubtitleCue> parseVtt(String text) {
   final out = <SubtitleCue>[];
   final content = text.replaceFirst(
@@ -103,6 +107,7 @@ List<SubtitleCue> parseVtt(String text) {
 }
 
 /// ASS/SSA：Dialogue 行 Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text…
+@visibleForTesting
 List<SubtitleCue> parseAss(String text) {
   final out = <SubtitleCue>[];
   final re = RegExp(
@@ -145,6 +150,7 @@ List<SubtitleCue> _parseBySniff(String text) {
 }
 
 /// 按扩展名分派解析；扩展名不信任，0 cue 时按内容再嗅探一次。
+@visibleForTesting
 List<SubtitleCue> parseSubtitleFile(String fileName, String text) {
   final dot = fileName.lastIndexOf('.');
   final ext = dot >= 0 ? fileName.substring(dot + 1).toLowerCase() : '';
@@ -160,6 +166,7 @@ List<SubtitleCue> parseSubtitleFile(String fileName, String text) {
 }
 
 /// 字幕总体时间偏移（±秒）。完全移出 0 点之前的区间丢弃，部分穿零钳 0。
+@visibleForTesting
 List<SubtitleCue> shiftCues(List<SubtitleCue> cues, double offsetSec) {
   if (offsetSec == 0) return cues;
   final out = <SubtitleCue>[];
@@ -185,6 +192,7 @@ String _srtTime(double sec) {
 }
 
 /// cue 列表 → SRT 文本（供 mpv `sub-add` 等需要 SRT 文件的场景）。
+@visibleForTesting
 String cuesToSrt(List<SubtitleCue> cues) {
   final out = <String>[];
   for (var i = 0; i < cues.length; i++) {

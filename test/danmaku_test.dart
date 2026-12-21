@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:juju/services/danmaku/danmaku.dart';
+import 'package:juju/services/danmaku/danmaku_endpoints.dart';
+import 'package:juju/services/danmaku/danmaku_models.dart';
+import 'package:juju/services/danmaku/danmaku_query.dart';
+import 'package:juju/services/danmaku/danmaku_service.dart';
+import 'package:juju/services/danmaku/danmaku_settings.dart';
+import 'package:juju/services/danmaku/danmaku_xml.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 const _xmlHeaders = {'content-type': 'text/xml; charset=utf-8'};

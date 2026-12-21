@@ -17,6 +17,7 @@ class UpdateDownloadCancelled implements Exception {
 }
 
 /// 安卓尚未允许本应用安装未知来源应用；原生侧已打开系统设置。
+@visibleForTesting
 class UpdateInstallPermissionRequired implements Exception {
   const UpdateInstallPermissionRequired();
   @override

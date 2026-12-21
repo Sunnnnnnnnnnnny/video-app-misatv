@@ -188,13 +188,6 @@ DriveDescriptor? parseDriveDescriptor(String id) {
   return _decodeNestedEnvelope(s);
 }
 
-/// 该 id 是否为嵌套信封且桌面端暂不支持（返回 provider 键，无则空串）。
-String unsupportedNestedProvider(String id) {
-  final d = _decodeNestedEnvelope(id.trim());
-  if (d == null) return '';
-  return RegExp(r'^(quark|uc|baidu)$').hasMatch(d.provider) ? '' : d.provider;
-}
-
 /// 从描述对象里取第一个非空字段（多字段名兼容：fileId / fid / fs_id …）。
 String descriptorField(Map<String, dynamic> data, List<String> names) {
   for (final name in names) {

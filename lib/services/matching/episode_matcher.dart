@@ -13,6 +13,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../../models/vod.dart';
 import '../../models/viewer_identity.dart';
@@ -1522,6 +1523,7 @@ EpisodeMatchResult matchEpisode(EpisodeMatchQuery query) {
 // 真实 VodItem / VodDetail 适配（覆盖只有名称与年份、没有外部 ID 的常见情况）
 // ---------------------------------------------------------------------------
 
+@visibleForTesting
 class VodTitleInput {
   const VodTitleInput({
     required this.item,
@@ -1580,6 +1582,7 @@ EpisodeRef _episodeRefOf(
 ///
 /// 播放器可传入源/目标时长与显式版本；缺这些证据时仍可识别候选，但
 /// `requiresRuntimeTimelineCheck=true`，必须在选中控制器初始化后校验再 seek。
+@visibleForTesting
 EpisodeMatchResult matchAcrossVod({
   required VodTitleInput source,
   required int sourceEpisodeIndex,

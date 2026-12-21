@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import 'player_fit.dart';
 
 class FavoriteItem {
@@ -355,9 +357,11 @@ const List<double> kHoldToSpeedRateChoices = <double>[
 ];
 
 /// 旧配置没有该字段时的默认值，保持原 1.5× 行为。
+@visibleForTesting
 const double kDefaultHoldToSpeedRate = 1.5;
 
 /// 坏值/旧值安全回退：只接受 [kHoldToSpeedRateChoices] 中的档位。
+@visibleForTesting
 double normalizeHoldToSpeedRate(Object? raw) {
   final value = raw is num ? raw.toDouble() : null;
   if (value == null || value.isNaN || value.isInfinite) {

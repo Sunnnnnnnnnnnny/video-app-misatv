@@ -2,8 +2,6 @@
 //
 // 只做纯文本变换，不改写源字幕文件；支持 SRT / WebVTT / ASS-SSA。
 // 负偏移导致结束时间 <= 0 的条目会被丢弃，开始时间早于 0 的钳到 0。
-import 'dart:convert';
-
 enum SubtitleFormat { srt, vtt, ass }
 
 SubtitleFormat detectSubtitleFormat(String text) {
@@ -203,6 +201,3 @@ String shiftedSubtitleFileName({
   final sign = offsetMs >= 0 ? 'p' : 'n';
   return '${stem}_offset_$sign${offsetMs.abs()}_$seq$ext';
 }
-
-/// 把文本编码成 UTF-8 字节（独立函数便于测试无 BOM 行为）。
-List<int> encodeSubtitleUtf8(String text) => utf8.encode(text);

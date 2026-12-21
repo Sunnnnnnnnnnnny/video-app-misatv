@@ -4,6 +4,8 @@
 /// 例：`繁花.2023.第11集.1080p.WEB-DL.x264-ABC` → `title: 繁花, ep: 11`
 library;
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 归一化后的检索词。
 class NormalizedSubtitleQuery {
   const NormalizedSubtitleQuery({required this.title, required this.ep});
@@ -227,6 +229,7 @@ List<String> titleVariants(String title) {
   return out.toSet().take(4).toList();
 }
 
+@visibleForTesting
 String buildSearchQuery(String name) {
   final q = normalizeSubtitleQuery(name);
   final kw = q.title + (q.ep.isEmpty ? '' : ' ${q.ep}');
@@ -264,6 +267,7 @@ bool isJunkSubtitleKeyword(String keyword) {
 }
 
 /// 统一取「剧名副名」供检索（优先 knownTitle，为空则从资源名截取第一段）。
+@visibleForTesting
 String animeTitleForQuery(String resourceName, [String? knownTitle]) {
   final t = (knownTitle ?? '').trim();
   if (t.isNotEmpty) return t;

@@ -23,6 +23,8 @@
 // 否则播原文（未删到段时清洗结果与原文等价，不必替换）。
 import 'dart:math' as math;
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // ── 标签常量（与 M3u8.java:24-31 同名同值）──
 const String _tagDiscontinuity = '#EXT-X-DISCONTINUITY';
 const String _tagMediaDuration = '#EXTINF';
@@ -343,6 +345,7 @@ bool _isDouble(String ad) {
 }
 
 /// 订阅 `rules[].regex` 是否属于「广告段规则」（M3u8.java:51-53；ApiConfig 收集规则时用）
+@visibleForTesting
 bool isAd(String regex) {
   return regex.contains(_tagDiscontinuity) ||
       regex.contains(_tagMediaDuration) ||
@@ -1127,6 +1130,7 @@ List<String> hostRegexFor(String tsUrlPre, List<dynamic>? rules) {
 ///
 /// 返回 null = 不适用（空 / 去掉 BOM 后不以 `#EXTM3U` 开头）；否则给出清洗结果与删除段数。
 /// `removed == 0` 时**调用方应继续用原文**（TVBox VodController 同口径）。
+@visibleForTesting
 PurifyResult? purifyM3u8(
   String? content,
   String tsUrlPre, {

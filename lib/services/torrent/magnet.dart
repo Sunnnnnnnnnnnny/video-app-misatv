@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // 磁力（BT）播放的**纯函数层**：不碰 electron / 子进程 / 文件系统，全部可离线单测。
 //
 // 分工：
@@ -34,6 +36,7 @@ const Set<String> videoExts = {
 /// 兜底公共 tracker（仅在磁力自带 tracker 之外**追加**缺失项）。
 ///
 /// 取舍：只用长期稳定、支持 UDP/HTTPS 的几家；宁少勿多（死 tracker 只会拖慢 announce）。
+@visibleForTesting
 const List<String> publicTrackers = [
   'udp://tracker.opentrackr.org:1337/announce',
   'udp://open.tracker.cl:1337/announce',
@@ -65,6 +68,7 @@ class MagnetInfo {
 }
 
 /// btih 归一：40 位 hex（大小写不敏感）或 32 位 base32 → 40 位小写 hex；非法返回 ''。
+@visibleForTesting
 String normalizeBtih(String raw) {
   final s = raw.trim();
   if (RegExp(r'^[0-9a-fA-F]{40}$').hasMatch(s)) return s.toLowerCase();
@@ -269,6 +273,7 @@ Map<String, String> addUriOptions(String dir) => {
 };
 
 /// 追加公共 tracker 后的 infoHash 键（会话表用；解析失败返回 ''）。
+@visibleForTesting
 String magnetKey(String magnet) => parseMagnet(magnet)?.infoHash ?? '';
 
 /// `followedBy` 解析：aria2 1.37 返回**数组**（源码 `gatherProgressCommon` 里是 List），
@@ -302,6 +307,7 @@ const List<String> statusKeys = [
 /// （即 aria2 `mask = 128 >> (index % 8)` + `toHex` 的字节序）。
 ///
 /// 越界（bitfield 太短）按「未下载」处理（保守：宁可多等，不可喂零）。
+@visibleForTesting
 bool isPieceSet(String hex, int piece) {
   if (piece < 0) return false;
   final index = piece >> 2;

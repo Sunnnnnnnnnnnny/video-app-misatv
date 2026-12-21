@@ -5,6 +5,8 @@
 ///   detail  GET `/subs/<id>/<name>.html` → 语言表格，部分语言提供 `.srt` 直链
 library;
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import 'normalize_query.dart';
 import 'subtitle_from_bytes.dart';
 import 'subtitle_http.dart';
@@ -35,6 +37,7 @@ class CatRow {
 }
 
 /// 详情页里一条「语言 → 直链」。
+@visibleForTesting
 class CatLangRow {
   const CatLangRow({required this.lang, required this.url});
 
@@ -114,6 +117,7 @@ String _rowHtmlAt(List<_HtmlRange> rows, int offset) {
 }
 
 /// 解析搜索页结果（纯函数，单测用离线 HTML 覆盖）。
+@visibleForTesting
 List<CatRow> parseCatSearch(String html) {
   if (html.isEmpty) return const <CatRow>[];
   final rows = _rowRanges(html);
@@ -156,6 +160,7 @@ List<CatRow> parseCatSearch(String html) {
 }
 
 /// 解析详情页的语言直链（纯函数）。
+@visibleForTesting
 List<CatLangRow> parseCatDetail(String html) {
   if (html.isEmpty) return const <CatLangRow>[];
   final rows = _rowRanges(html);
@@ -200,6 +205,7 @@ _langOrder = <({RegExp re, String label})>[
 ];
 
 /// 按语言优先级挑一条可下载直链（纯函数）。
+@visibleForTesting
 CatPick? pickCatDownload(List<CatLangRow> rows) {
   if (rows.isEmpty) return null;
   for (final item in _langOrder) {
@@ -221,6 +227,7 @@ String _normText(String s) =>
     s.toLowerCase().replaceAll(RegExp(r'[^0-9a-z\u4e00-\u9fff]+'), '');
 
 /// 结果名是否与检索词相关（SubtitleCat 会返回大量模糊命中，必须过滤）。
+@visibleForTesting
 bool catRelevant(String name, List<String> keywords) {
   final n = _normText(name);
   if (n.isEmpty) return false;
@@ -231,6 +238,7 @@ bool catRelevant(String name, List<String> keywords) {
 }
 
 /// 过滤 + 排序（精确/前缀命中优先，其次下载量高者）+ 截断（纯函数）。
+@visibleForTesting
 List<CatRow> rankCatRows(
   List<CatRow> rows,
   List<String> keywords, {

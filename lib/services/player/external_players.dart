@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../core/logging/app_log.dart';
 
 /// 桌面端可用的第三方播放器（自动探测或用户手动选择）。
@@ -52,6 +54,7 @@ bool externalPlayerExists(String path) {
 }
 
 /// 候选路径（顺序 = 优先级）。注入环境变量便于单测。
+@visibleForTesting
 List<ExternalPlayer> playerCandidates(Map<String, String> env) {
   final pf = env['ProgramFiles'] ?? r'C:\Program Files';
   final pf86 = env['ProgramFiles(x86)'] ?? r'C:\Program Files (x86)';
@@ -85,6 +88,7 @@ List<ExternalPlayer> playerCandidates(Map<String, String> env) {
 }
 
 /// 过滤真实存在的路径（同路径只留第一个）。
+@visibleForTesting
 List<ExternalPlayer> pickPlayers(
   List<ExternalPlayer> candidates,
   bool Function(String path) exists,

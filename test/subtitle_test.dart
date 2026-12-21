@@ -8,7 +8,17 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:juju/services/subtitle/subtitle.dart';
+import 'package:juju/services/subtitle/archive.dart';
+import 'package:juju/services/subtitle/assrt_provider.dart';
+import 'package:juju/services/subtitle/custom_provider.dart';
+import 'package:juju/services/subtitle/normalize_query.dart';
+import 'package:juju/services/subtitle/pick_entry.dart';
+import 'package:juju/services/subtitle/subtitle_from_bytes.dart';
+import 'package:juju/services/subtitle/subtitle_http.dart';
+import 'package:juju/services/subtitle/subtitle_models.dart';
+import 'package:juju/services/subtitle/subtitle_service.dart';
+import 'package:juju/services/subtitle/subtitle_text.dart';
+import 'package:juju/services/subtitle/subtitlecat_provider.dart';
 
 const Map<String, String> _jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',

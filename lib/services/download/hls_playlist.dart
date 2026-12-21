@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 // HLS 清单解析（纯 Dart，便于单测）。
 //
 // 只解析下载所需的最小信息：码率选择、分片地址、AES-128 密钥、初始化段、
@@ -147,6 +149,7 @@ HlsPlaylist parseHlsMediaPlaylist(String text, String base) {
 }
 
 /// 读取 `#EXT-X-*` 属性（`NAME=value` 或 `NAME="value"`）。
+@visibleForTesting
 String? hlsAttribute(String line, String name) {
   final match = RegExp('(?:^|[:,])${RegExp.escape(name)}=("[^"]*"|[^,]*)')
       .firstMatch(line);

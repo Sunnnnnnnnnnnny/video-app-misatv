@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/site_config.dart';
 
 /// 脚本源导入目标：已有订阅 id 为空表示创建新订阅。
+@visibleForTesting
 class PyImportTarget {
   const PyImportTarget({this.profileId, required this.name});
 
@@ -177,6 +178,7 @@ class _PyImportTargetDialogState extends State<_PyImportTargetDialog> {
 }
 
 /// 站点多选后移动到另一个点播订阅。
+@visibleForTesting
 Future<String?> showMoveSitesTargetDialog(
   BuildContext context, {
   required List<ConfigProfile> profiles,

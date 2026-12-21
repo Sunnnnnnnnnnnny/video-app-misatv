@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 播放器「跳过片头 / 片尾」记录。
 ///
 /// 设置按资源生效：保存一次会清理该资源下所有集的旧记录，只保留当前这条，
@@ -52,6 +54,7 @@ class SkipResolved {
 }
 
 /// 秒数上限（6 小时），防手滑输入天文数字。
+@visibleForTesting
 const int skipSecMax = 6 * 3600;
 
 /// 非法 / 负数 → 0；超上限截断。
@@ -119,6 +122,7 @@ SkipResolved? resolveSkip(
 }
 
 /// 写入 / 清除本集记录（两项都为 0 = 清除，不再继承）。
+@visibleForTesting
 Map<String, SkipRecord> putSkipRecord(
   Map<String, SkipRecord> store,
   String resource,

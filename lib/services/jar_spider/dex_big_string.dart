@@ -18,11 +18,14 @@ library;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 /// class 文件 `CONSTANT_Utf8` 的字节长度硬上限。
+@visibleForTesting
 const int kDexUtf8Limit = 65535;
 
 /// 占位符前缀。够独特，不会与真实字符串常量撞车。
+@visibleForTesting
 const String kDexBigStringPrefix = r'__KNIEPHOS_BIGSTR_';
 
 /// 一次修补命中：占位符 → 完整字符串。
@@ -253,6 +256,7 @@ int _adler32(Uint8List b, int start, int end) {
 ///
 /// 命中后调用方应改走「预修补 DEX → 转换 → BigStrRepair 还原」而不是直接报错，
 /// 否则整份 jar 下所有源都会因为一个常量而全灭。
+@visibleForTesting
 bool looksLikeOversizedStringFailure(String message) =>
     message.contains('UTF8 string too large') ||
     message.contains('Unknown constant tag') ||
@@ -267,20 +271,20 @@ String describeBigStringHits(List<DexBigStringHit> hits) {
   return 'DEX 超限字符串常量 ${hits.length} 个（$parts）';
 }
 
-/// 占位符是否出现在转换产物的报错里（用于判断「修补后仍失败」）。
-bool mentionsPlaceholder(String message) =>
-    message.contains(kDexBigStringPrefix);
-
 /// 便于单测的便捷入口：解码一段 MUTF-8。
+@visibleForTesting
 String decodeMutf8ForTest(Uint8List b, int start, int end) =>
     _decodeMutf8(b, start, end);
 
 /// 便于单测的便捷入口：按固定宽度写 uleb128。
+@visibleForTesting
 void writeUlebPaddedForTest(Uint8List b, int at, int width, int value) =>
     _writeUlebPadded(b, at, width, value);
 
 /// 便于单测的便捷入口：读 uleb128。
+@visibleForTesting
 int? readUlebForTest(Uint8List b, int at) => _readUleb(b, at)?.value;
 
 /// 便于单测的便捷入口：Adler-32。
+@visibleForTesting
 int adler32ForTest(Uint8List b, int start, int end) => _adler32(b, start, end);

@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -21,6 +22,7 @@ import 'node_cat_vod.dart';
 
 /// 部分豆瓣源把个人收藏置顶。首页推荐为空时优先加载公开分类，
 /// 不改变菜单顺序，也不向未声明这些分类的站点发送额外请求。
+@visibleForTesting
 Iterable<String> jsHomeFallbackIds(
   SourceBean site,
   List<SortClass> classes,

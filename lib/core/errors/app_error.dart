@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 面向用户的统一错误分类。
 ///
 /// 各服务层原本把 `SocketException` / `TimeoutException` / `HandshakeException`
@@ -7,6 +9,7 @@ import 'dart:async';
 /// 这里按异常文本归纳成少数几类，统一给出「结论 + 下一步」。
 ///
 /// 只做文本判定，不改变调用链；判断不出来时退回 [AppErrorKind.unknown]。
+@visibleForTesting
 enum AppErrorKind {
   network,
   timeout,

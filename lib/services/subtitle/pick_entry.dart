@@ -3,6 +3,8 @@
 /// 移植自旧版 `src/main/subtitle/pickEntry.ts`：扩展名优先级 + 与视频/集号匹配 + 噪声剔除。
 library;
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 挑选时的上下文。
 class PickOptions {
   const PickOptions({this.videoName = '', this.ep = ''});
@@ -160,6 +162,7 @@ List<T> pickSubtitleEntries<T extends PickableEntry>(
 }
 
 /// 选最优条目；全部被排除返回 null。
+@visibleForTesting
 T? pickSubtitleEntry<T extends PickableEntry>(
   List<T> entries, {
   PickOptions opts = const PickOptions(),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/player/sleep_timer.dart';
 
 /// 睡眠定时器弹层的选择结果。
+@visibleForTesting
 class SleepTimerChoice {
   const SleepTimerChoice._({
     this.duration,

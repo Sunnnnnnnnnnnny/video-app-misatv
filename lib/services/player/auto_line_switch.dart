@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../models/vod.dart';
 
 /// 集名归一：`第16集` / `【16】` / `S01E16` 都归成 `n16`。
@@ -42,6 +44,7 @@ String episodeSignature(String raw) {
 /// [nextLineCandidates]、[titleSignature] 仍在用，且既有单测
 /// （auto_line_switch_test / episode12_switch_test）记录了「缺集不回退」
 /// 硬规则。不要再把新接线接回这个下标回退逻辑。
+@visibleForTesting
 int matchEpisodeIndex(List<Episode> episodes, String targetName, int fallback) {
   if (episodes.isEmpty) return -1;
   final target = episodeSignature(targetName);

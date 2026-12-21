@@ -34,6 +34,7 @@ String? catVodScriptUrl(String input) {
 typedef _NodeRuntime = ({String executable, Map<String, String> environment});
 
 /// 从猫源错误响应里只取可读结论，不把完整 JSON / 堆栈 / 带凭据地址抛给上层。
+@visibleForTesting
 String nodeCatErrorDetail(String body, String error) {
   var detail = error.trim();
   final text = body.trim();

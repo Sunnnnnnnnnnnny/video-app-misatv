@@ -10,6 +10,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../models/site_config.dart';
 import '../models/vod.dart';
@@ -18,24 +19,29 @@ export 'home_cache_store_io.dart'
     if (dart.library.js_interop) 'home_cache_store_web.dart';
 
 /// 缓存文件格式版本；结构变了就整体作废，避免读到旧结构。
+@visibleForTesting
 const int kHomeCacheVersion = 1;
 
 /// 缓存最多展示多久。超过这个时间的缓存不再渲染，直接走网络。
+@visibleForTesting
 const Duration kHomeCacheTtl = Duration(days: 14);
 
 /// 最多保留多少个源的缓存文件（按最后修改时间，新的留下）。
 const int kHomeCacheMaxEntries = 24;
 
 /// 单个源最多缓存多少条首页条目，防止异常大的源把磁盘撑爆。
+@visibleForTesting
 const int kHomeCacheMaxItems = 200;
 
 /// 单个缓存文件的大小上限（按字符数近似估算），超过就放弃写入。
 const int kHomeCacheMaxBytes = 4 << 20;
 
 /// 超过这个时间没再写过的缓存文件直接删掉。
+@visibleForTesting
 const Duration kHomeCacheMaxAge = Duration(days: 30);
 
 /// 允许的「未来时间戳」偏差：系统时钟回拨后，缓存的 savedAt 可能比现在还晚。
+@visibleForTesting
 const Duration kHomeCacheClockSkew = Duration(days: 1);
 
 /// 一份读回来的缓存。

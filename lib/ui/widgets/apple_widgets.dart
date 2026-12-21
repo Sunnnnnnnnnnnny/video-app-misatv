@@ -2,33 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/apple_tokens.dart';
 
-/// Apple 视觉共享组件（v3.0.0 视觉稿）：分组列表、分组行、分组标题、胶囊按钮。
+/// Apple 视觉共享组件（v3.0.0 视觉稿）：分组列表、分组行。
 ///
 /// 颜色 / 圆角 / 字号一律取 [AppleTokens]，页面不再各自拼样式。
-
-/// 分组标题：13pt 半粗体说明灰，如「订阅与站点」「内容」。
-class AppleSectionHeader extends StatelessWidget {
-  const AppleSectionHeader(this.title, {super.key});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: AppleTokens.footnoteSize,
-          fontWeight: FontWeight.w600,
-          color: AppleTokens.caption(brightness),
-          letterSpacing: 0.4,
-        ),
-      ),
-    );
-  }
-}
 
 /// iOS 设置式圆角分组：卡片底、14 圆角，行与行之间只有 0.5px 细线。
 class AppleGroup extends StatelessWidget {
@@ -182,56 +158,6 @@ class AppleGroupRow extends StatelessWidget {
                 color: AppleTokens.secondaryText(brightness),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 胶囊按钮（宽屏搜索栏右上角的「源 / 站点」切换）：卡片底、细线描边、999 圆角。
-class ApplePill extends StatelessWidget {
-  const ApplePill({super.key, required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppleTokens.card(brightness),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: AppleTokens.separator(brightness),
-            width: AppleTokens.hairline,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: AppleTokens.footnoteSize,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 17,
-              color: AppleTokens.secondaryText(brightness),
-            ),
           ],
         ),
       ),

@@ -6,7 +6,10 @@
 /// 这里只做纯判断与文案，真正的解析/请求在调用方做。
 library;
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 /// 疑似被污染 / 明显不可用的地址。
+@visibleForTesting
 bool looksLikePoisonedAddress(String address) {
   final ip = address.trim().toLowerCase();
   if (ip.isEmpty) return false;

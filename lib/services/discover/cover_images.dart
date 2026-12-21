@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../../core/net/app_http.dart';
 import 'discover_models.dart';
 import 'discover_service.dart';
@@ -11,6 +13,7 @@ typedef CoverLookup = Future<String?> Function(String name, String year);
 /// 豆瓣图床对没有 `Referer` 的请求返回 418（反盗链），Flutter 的
 /// `Image.network` 默认不带 Referer，直接用原始地址会全部显示占位图。
 /// 统一走本地 `/img?u=...&ref=https://m.douban.com/`，由中继补齐 UA / Referer。
+@visibleForTesting
 String? doubanCoverUrl(String raw) {
   final url = raw.trim();
   if (url.isEmpty) return null;
@@ -41,6 +44,7 @@ String doubanImageDisplayUrl(String raw) {
 ///   · 同片名（含年份）只查一次，结果（含「查不到」）进内存缓存；
 ///   · 并发查询共享同一个 Future（同一部片不会发两次）；
 ///   · 最多 3 个并发，每个请求之间留一点间隔。
+@visibleForTesting
 class CoverResolver {
   CoverResolver({
     required this.lookup,

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -273,6 +274,7 @@ class _PortablePrefsMutexUnavailable implements Exception {
 /// shared_preferences 的 Windows 实现固定读 `PathProviderWindows()`，不跟随
 /// [PathProviderPlatform.instance]，所以这里自带一个同样格式（JSON 全量映射）
 /// 的文件存储，把 `shared_preferences.json` 落到便携目录。
+@visibleForTesting
 class PortablePrefsStore extends SharedPreferencesStorePlatform {
   factory PortablePrefsStore(
     String root, {
