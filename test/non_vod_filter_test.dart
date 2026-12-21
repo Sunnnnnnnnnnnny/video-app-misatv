@@ -96,6 +96,31 @@ void main() {
       }
     });
 
+    test('本地托管脚本保留：local_js/local_py 路径不被 local 片段误杀', () {
+      expect(
+        ConfigParser.isNonVodSite(
+          api: 'file:///data/support/local_js/abc_123.js',
+          name: '自建脚本',
+        ),
+        isFalse,
+      );
+      expect(
+        ConfigParser.isNonVodSite(
+          api: 'file:///data/support/local_py/abc_123.py',
+          name: '自建脚本',
+        ),
+        isFalse,
+      );
+      // 站名关键词仍生效：名含「直播」的本地脚本照样过滤。
+      expect(
+        ConfigParser.isNonVodSite(
+          api: 'file:///data/support/local_js/abc_123.js',
+          name: 'XX直播',
+        ),
+        isTrue,
+      );
+    });
+
     test('「电视」不是过滤词：电视点播站保留', () {
       expect(
         ConfigParser.isNonVodSite(api: 'http://a/api.php', name: '电视┃点播'),

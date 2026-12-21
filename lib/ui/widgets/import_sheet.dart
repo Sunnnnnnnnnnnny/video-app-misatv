@@ -74,25 +74,30 @@ Future<ImportOutcome?> importLocalJsonConfig(
   return app.importFromLocalText(payload.text, name: payload.name);
 }
 
-/// 选本地 PY 蜘蛛文件（可多选）并导入。
+/// 选本地脚本蜘蛛文件（可多选）并导入，[script] 为 'PY' 或 'JS'
+/// （上游 a8d4692 新增本地独立 JS 导入；只收用户明确选中的独立文件）。
 ///
 /// 单个文件时建议名默认取该站点的名字；多个文件时取调用方传的
-/// [nameFieldText]（导入弹窗里的「配置名称」输入框），为空则用「本地 PY 源」。
+/// [nameFieldText]（导入弹窗里的「配置名称」输入框），为空则用「本地 PY/JS 源」。
 /// [profiles] 是「加入已有订阅」的候选订阅：导入弹窗只给非多仓订阅
 /// （多仓不能直接加站），设置页的按钮沿用旧行为传全部订阅。
 Future<LocalImportResult?> importLocalPyFiles(
   BuildContext context, {
   required List<ConfigProfile> profiles,
+  String script = 'PY',
   String nameFieldText = '',
   void Function()? onPicked,
 }) async {
   final app = AppScope.of(context);
+  final js = script == 'JS';
   final paths = await FileDialogService.pickFiles(
-    types: [FileDialogService.pyType],
+    types: [js ? FileDialogService.jsType : FileDialogService.pyType],
   );
   if (paths == null || paths.isEmpty) return null;
   onPicked?.call();
-  final sites = await LocalImportService.pySites(paths);
+  final sites = await (js
+      ? LocalImportService.jsSites(paths)
+      : LocalImportService.pySites(paths));
   if (!context.mounted) return null;
   final target = await showPyImportTargetDialog(
     context,
@@ -100,8 +105,11 @@ Future<LocalImportResult?> importLocalPyFiles(
     initialProfileId: app.activeProfile?.id,
     suggestedName: sites.length == 1
         ? sites.first['name'].toString()
-        : (nameFieldText.trim().isEmpty ? '本地 PY 源' : nameFieldText.trim()),
+        : (nameFieldText.trim().isEmpty
+              ? '本地 $script 源'
+              : nameFieldText.trim()),
     fileCount: sites.length,
+    scriptLabel: script,
   );
   if (target == null || !context.mounted) return null;
   if (target.profileId != null) {
@@ -109,7 +117,7 @@ Future<LocalImportResult?> importLocalPyFiles(
     if (!context.mounted) return null;
     return LocalImportResult(
       message: ok
-          ? '已把 ${sites.length} 个 PY 源加入订阅「${target.name}」'
+          ? '已把 ${sites.length} 个 $script 源加入订阅「${target.name}」'
           : '目标订阅无法添加站点（可能不是 JSON 配置）',
       failed: !ok,
     );
@@ -363,7 +371,7 @@ class _ImportSheetState extends State<_ImportSheet>
     );
   }
 
-  Future<void> _importLocal({required bool py}) async {
+  Future<void> _importLocal({String? script}) async {
     if (_loading) return;
     final app = AppScope.of(context);
     // 选文件完成才切 loading：文件选择器弹出来之前弹窗不转圈。
@@ -377,9 +385,10 @@ class _ImportSheetState extends State<_ImportSheet>
     }
 
     try {
-      if (py) {
+      if (script != null) {
         final result = await importLocalPyFiles(
           context,
+          script: script,
           profiles: [
             for (final profile in app.profiles)
               if (!profile.isLazy) profile,
@@ -587,9 +596,7 @@ class _ImportSheetState extends State<_ImportSheet>
                           spacing: 6,
                           children: [
                             TextButton.icon(
-                              onPressed: _loading
-                                  ? null
-                                  : () => _importLocal(py: false),
+                              onPressed: _loading ? null : () => _importLocal(),
                               icon: const Icon(
                                 Icons.file_open_outlined,
                                 size: 17,
@@ -605,9 +612,16 @@ class _ImportSheetState extends State<_ImportSheet>
                             TextButton.icon(
                               onPressed: _loading
                                   ? null
-                                  : () => _importLocal(py: true),
+                                  : () => _importLocal(script: 'PY'),
                               icon: const Icon(Icons.code_rounded, size: 17),
                               label: const Text('导入本地 PY（可多选）'),
+                            ),
+                            TextButton.icon(
+                              onPressed: _loading
+                                  ? null
+                                  : () => _importLocal(script: 'JS'),
+                              icon: const Icon(Icons.javascript, size: 18),
+                              label: const Text('导入本地 JS（可多选）'),
                             ),
                             TextButton.icon(
                               onPressed: _loading

@@ -672,8 +672,17 @@ class ConfigParser {
       'cctv',
       'sport',
     ];
-    for (final needle in apiNeedles) {
-      if (a.contains(needle)) return true;
+    // 本地托管脚本（local_js/local_py 目录，见 LocalImportService）是用户
+    // 明确选文件导入的点播蜘蛛，api 路径里的 local 不是 csp_Local 类
+    // 非点播蜘蛛，不能被 'local' 片段误杀；站名关键词仍照常判（名含
+    // 「直播」的本地脚本照样过滤）。
+    final managedScript =
+        a.startsWith('file://') &&
+        (a.contains('/local_js/') || a.contains('/local_py/'));
+    if (!managedScript) {
+      for (final needle in apiNeedles) {
+        if (a.contains(needle)) return true;
+      }
     }
     // 名称关键词。
     const nameKeywords = [
@@ -792,10 +801,12 @@ class ConfigParser {
     if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(normalized)) {
       return content;
     }
-    final dir = normalized.substring(0, normalized.lastIndexOf('/') + 1);
-    if (dir.isEmpty) return content;
-    final dot = _resolveAgainst(dir, './');
-    final dotDot = _resolveAgainst(dir, '../');
+    // 以 URI 路径为基准。直接按最后一个斜杠截取会把无路径的域名截掉，
+    // 也会把查询参数或片段中的另一个地址误当作目录。
+    final base = Uri.tryParse(normalized);
+    if (base == null || base.host.isEmpty) return content;
+    final dot = base.resolve('./').toString();
+    final dotDot = base.resolve('../').toString();
     const sep = r'$$$';
 
     return content
@@ -805,14 +816,6 @@ class ConfigParser {
         .replaceAll("'../", "'$dotDot")
         .replaceAll(r'$$$./', '$sep$dot')
         .replaceAll(r'$$$../', '$sep$dotDot');
-  }
-
-  static String _resolveAgainst(String dir, String relative) {
-    try {
-      return Uri.parse(dir).resolve(relative).toString();
-    } catch (_) {
-      return dir;
-    }
   }
 
   static bool looksLikeSubscribeJson(String text) {

@@ -143,8 +143,8 @@ void main() {
     ];
     await pumpSection(tester, app);
 
-    const col1 = ['本地配置目录', '本地包', '订阅历史（0）'];
-    const col2 = ['本地 PY（可多选）', '本地包 ZIP', '合并导出'];
+    const col1 = ['本地配置目录', '本地 JS（可多选）', '本地包 ZIP', '合并导出'];
+    const col2 = ['本地 PY（可多选）', '本地包', '订阅历史（0）'];
     for (final label in [...col1, ...col2]) {
       expect(find.text(label), findsOneWidget);
     }
@@ -162,7 +162,7 @@ void main() {
 
     // 行距：第一行底边到第二行顶边 < 改前的 4。
     final gap =
-        tester.getTopLeft(find.widgetWithText(TextButton, '本地包')).dy -
+        tester.getTopLeft(find.widgetWithText(TextButton, '本地 JS（可多选）')).dy -
         tester.getBottomLeft(find.widgetWithText(TextButton, '本地配置目录')).dy;
     expect(gap, lessThan(4.0));
 

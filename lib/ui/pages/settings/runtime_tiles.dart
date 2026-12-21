@@ -566,14 +566,18 @@ Future<void> _importLocalJsonFile(BuildContext context) async {
   }
 }
 
-/// 本地 PY：单选 / 多选都会弹窗选择导入到已有订阅，或创建新订阅。
+/// 本地 PY/JS：单选 / 多选都会弹窗选择导入到已有订阅，或创建新订阅。
 /// 选文件 + 导入走导入弹窗同一份逻辑（importLocalPyFiles），
 /// 候选订阅沿用旧行为传全部订阅（导入弹窗里只给非多仓订阅）。
-Future<void> _importLocalPyFiles(BuildContext context) async {
+Future<void> _importLocalPyFiles(
+  BuildContext context, {
+  String script = 'PY',
+}) async {
   final app = AppScope.of(context);
   try {
     final result = await importLocalPyFiles(
       context,
+      script: script,
       profiles: [for (final profile in app.profiles) profile],
     );
     if (result == null || !context.mounted) return;
@@ -585,7 +589,7 @@ Future<void> _importLocalPyFiles(BuildContext context) async {
       _settingsSnack(context, importOutcomeMessage(result.outcome!));
     }
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '本地 PY 导入失败：$e');
+    if (context.mounted) _settingsSnack(context, '本地 $script 导入失败：$e');
   }
 }
 

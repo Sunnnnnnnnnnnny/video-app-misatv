@@ -43,6 +43,15 @@ class _FakeHttp extends AppHttp {
     bool useDoh = false,
     bool skipBinaryMedia = false,
   }) async => null;
+
+  // 流光直链分支有 probeMedia 探测（上游没有）：覆写掉避免真实网络，
+  // unknown 表示无法判断、原样放行，与生产超时放行语义一致。
+  @override
+  Future<MediaProbe> probeMedia(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 5),
+  }) async => const MediaProbe(MediaProbeStatus.unknown);
 }
 
 Future<AppState> _newApp(AppHttp http) async {
@@ -133,6 +142,70 @@ void main() {
       expect(app.profiles.single.rawJson, isNot(contains('新片')));
     });
   }
+
+  test('CMS 中文域名分类、详情及播放地址的签名和尾部头处理', () async {
+    const api = 'https://例子.test/cms?ac=list&token=first&token=second';
+    const normalized =
+        'https://xn--fsqu00a.test/cms?ac=detail&token=first&token=second';
+    const media = 'https://例子.test/video.mp4?sig=a%2Bb&token=ref@v=2';
+    const cleanMedia =
+        'https://xn--fsqu00a.test/video.mp4?sig=a%2Bb&token=ref@v=2';
+    const play = '$media@Referer=https://ref.example/';
+    final page = jsonEncode({
+      'class': [
+        {'type_id': 3, 'type_name': '电影'},
+      ],
+      'list': [
+        {
+          'vod_id': '42',
+          'vod_name': '示例',
+          'vod_play_from': '线路',
+          'vod_play_url': '正片\$$play',
+        },
+      ],
+    });
+    final http = _FakeHttp({
+      '$normalized&t=3&pg=1': page,
+      '$normalized&ids=42': page,
+      '$normalized&wd=demo': page,
+    });
+    final app = await _newApp(http);
+    const site = SourceBean(key: 'cms', name: 'CMS', type: 1, api: api);
+    final cms = CmsSource(http);
+    expect((await cms.category(site, '3', '1', {})).items.single.id, '42');
+    expect((await cms.search(site, 'demo')).single.id, '42');
+    final detail = (await cms.detail(site, '42'))!;
+    final episode = detail.episodes.values.single.single;
+    final result = await app.sourceService.resolvePlay(
+      site: site,
+      config: const SiteConfig(),
+      flag: '线路',
+      rawUrl: episode.url,
+    );
+    expect(result.url, cleanMedia);
+    expect(result.headers, {'Referer': 'https://ref.example/'});
+  });
+
+  test('从无斜杠中文根地址导入订阅并浏览其相对 CMS 地址', () async {
+    const subscription = 'https://例子.test';
+    const normalized = 'https://xn--fsqu00a.test';
+    const api = '$normalized/cms';
+    final http = _FakeHttp({
+      normalized: '{"sites":[{"key":"demo","type":1,"api":"./cms"}]}',
+      api:
+          '{"class":[{"type_id":3,"type_name":"电影"}],'
+          '"list":[{"vod_id":42,"vod_name":"示例"}]}',
+    });
+    final app = await _newApp(http);
+    final preview = await app.previewImportFromUrl(subscription);
+    expect(preview.siteCount, 1);
+    await app.commitImportPreview(preview);
+    expect(app.activeSite!.api, api);
+    final home = await app.sourceService.cms.home(app.activeSite!);
+    expect(home.classes.single.id, '3');
+    expect(home.items.single.id, '42');
+    expect(http.requests, containsAllInOrder([normalized, api]));
+  });
 
   test('CMS 接口报错和普通 JSON 列表不导入，已有 TVBox 配置优先', () async {
     const url = 'https://cms.example/api.php/provide/vod';

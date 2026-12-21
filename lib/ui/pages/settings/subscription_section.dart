@@ -14,7 +14,7 @@ part of '../settings_page.dart';
 /// 按钮（「刷新站点状态」）点一下立即重新检测，不受两小时节流限制。
 ///
 /// 本分组顶部仍保留任务 9 的本地操作按钮（本地配置目录 / 本地 PY /
-/// 本地包 / 订阅历史 / 合并导出），源行行尾保留刷新、重命名、删除
+/// 本地 JS / 本地包 / 本地包 ZIP / 订阅历史 / 合并导出），源行行尾保留刷新、重命名、删除
 /// （任务 10 已反转：用户要求保留这三个功能）。
 Widget subscriptionSection(BuildContext context, AppState app) {
   return _Section(
@@ -54,15 +54,15 @@ Widget subscriptionSection(BuildContext context, AppState app) {
               TableRow(
                 children: [
                   _LocalActionCell(
-                    icon: Icons.folder_open_rounded,
-                    label: '本地包',
-                    onPressed: () => _importLocalPackage(context),
+                    icon: Icons.javascript,
+                    label: '本地 JS（可多选）',
+                    onPressed: () => _importLocalPyFiles(context, script: 'JS'),
                     bottomPadding: 2,
                   ),
                   _LocalActionCell(
-                    icon: Icons.archive_outlined,
-                    label: '本地包 ZIP',
-                    onPressed: () => _importLocalPackage(context, zip: true),
+                    icon: Icons.folder_open_rounded,
+                    label: '本地包',
+                    onPressed: () => _importLocalPackage(context),
                     bottomPadding: 2,
                   ),
                 ],
@@ -70,10 +70,21 @@ Widget subscriptionSection(BuildContext context, AppState app) {
               TableRow(
                 children: [
                   _LocalActionCell(
+                    icon: Icons.archive_outlined,
+                    label: '本地包 ZIP',
+                    onPressed: () => _importLocalPackage(context, zip: true),
+                    bottomPadding: 2,
+                  ),
+                  _LocalActionCell(
                     icon: Icons.history_rounded,
                     label: '订阅历史（${app.profileHistory.length}）',
                     onPressed: () => _showProfileHistory(context, app),
+                    bottomPadding: 2,
                   ),
+                ],
+              ),
+              TableRow(
+                children: [
                   _LocalActionCell(
                     icon: Icons.merge_rounded,
                     label: '合并导出',
@@ -81,6 +92,7 @@ Widget subscriptionSection(BuildContext context, AppState app) {
                         ? null
                         : () => _exportMerged(context),
                   ),
+                  const SizedBox.shrink(),
                 ],
               ),
             ],
