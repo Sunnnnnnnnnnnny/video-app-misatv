@@ -60,7 +60,11 @@ InAppWebView、DragToResizeArea）只用 widgets 层符号，
 - golden：迁移前基准 vs 迁移后比对 6/6 全过、零 diff。
 - 本地 flutter test 全套：1438 过 / 53 skip / 2 已知 JVM 本机失败
   （runtime_direct 两例，CI Windows 上过）。
-- CI 三条（push 构建/安卓/Windows）与双包大小见发版补记。
+- CI 三条全绿（push 构建、安卓 release、Windows release，含 Windows
+  flutter test，golden 在 CI 按设计跳过）。Release v3.4.0：
+  安卓 Liuguang-android-v3.4.0-arm64.apk 85,554,722 B，
+  Windows Liuguang-windows-v3.4.0-x64.zip 213,167,586 B，
+  双包直链 Range 206 验证可下载。tag v3.4.0 → 0d822e4。
 - 真机待验：v3.4.0 清单本版视觉项 + 既有未验项（删旧订阅重导入
   14 源、蜘蛛站抽查等）。
 
