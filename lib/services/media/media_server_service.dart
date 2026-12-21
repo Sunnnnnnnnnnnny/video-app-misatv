@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../models/media_server.dart';
+import '../../models/vod.dart';
+import '../../core/app_version.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/net/app_http.dart';
 import '../local_store.dart';
+import '../player/media_server_item_identity.dart';
 
 /// Emby / Jellyfin 操作失败（消息直接上屏）。
 class MediaServerException implements Exception {
@@ -11,6 +15,24 @@ class MediaServerException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+class MediaServerUserInfo {
+  const MediaServerUserInfo({required this.id, this.name = ''});
+
+  final String id;
+  final String name;
+
+  static MediaServerUserInfo? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<String, dynamic>.from(raw);
+    final id = (map['Id'] ?? map['id'] ?? '').toString();
+    if (id.isEmpty) return null;
+    return MediaServerUserInfo(
+      id: id,
+      name: (map['Name'] ?? map['name'] ?? '').toString(),
+    );
+  }
 }
 
 class MediaServerInfo {
@@ -23,7 +45,7 @@ class MediaServerInfo {
 /// Emby / Jellyfin 服务器管理 + 浏览 / 搜索 / 播放地址。
 ///
 /// 两者 API 同源：用 `X-Emby-Token` 认证，`/Items` 列条目，
-/// `/Videos/{id}/stream?static=true` 直接取原始文件（原画直通，不经转码）。
+/// 选中条目时才请求 PlaybackInfo，取原始文件（不经转码）。
 class MediaServerService {
   MediaServerService(this._store, this._http);
 
@@ -82,6 +104,44 @@ class MediaServerService {
   Future<void> remove(String id) async {
     _servers = _servers.where((s) => s.id != id).toList();
     await _store.saveMediaServers(_servers);
+  }
+
+  static String _randomId() {
+    final random = Random.secure();
+    return List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
+
+  Future<String> _authorization(MediaServer server) async {
+    const key = 'juju.mediaLibrary.deviceId';
+    var device = _store.readString(key);
+    if (device == null || !RegExp(r'^[a-f0-9]{32}$').hasMatch(device)) {
+      device = _randomId();
+      await _store.writeString(key, device);
+    }
+    final scheme = server.kind == MediaServerKind.emby
+        ? 'Emby'
+        : 'MediaBrowser';
+    final token = server.apiKey.trim();
+    if (RegExp(r'["\\\x00-\x1F]').hasMatch(token)) {
+      throw MediaServerException('媒体服务器令牌格式错误，请重新登录');
+    }
+    return '$scheme Client="Liuguang", Device="Liuguang", DeviceId="$device", '
+        'Version="$kAppVersion"'
+        '${token.isEmpty ? '' : ', Token="$token"'}';
+  }
+
+  Future<MediaServerUserInfo?> currentUser(MediaServer server) async {
+    try {
+      final data = await _get(server, '/Users/Me');
+      return MediaServerUserInfo.tryFromJson(data);
+    } catch (_) {
+      final id = server.userId.trim();
+      if (id.isEmpty) return null;
+      return MediaServerUserInfo(id: id, name: server.userName);
+    }
   }
 
   /// 连通性测试（`/System/Info`）。
@@ -183,17 +243,135 @@ class MediaServerService {
     return '$base/Items/${Uri.encodeComponent(item.id)}/Images/Primary?$query';
   }
 
-  /// 原画直通地址（`static=true` 让服务器不转码）。
+  /// 播放列表和历史记录仅用无凭据的条目地址，不提前为整季创建取流会话。
   String streamUrl(MediaServer server, MediaItem item) {
     final base = _normalizeBase(server.baseUrl);
-    final query = Uri(
+    return '$base/Videos/${Uri.encodeComponent(item.id)}/stream';
+  }
+
+  /// 只信任已保存的服务器。用户选中另一集或重试时重新取该集的源和会话。
+  Future<PlayResult> resolveEpisode(String sourceKey, String entryUrl) async {
+    final server = sourceKey.startsWith('media:')
+        ? byId(sourceKey.substring('media:'.length))
+        : null;
+    if (server == null) throw MediaServerException('媒体服务器已移除');
+    final itemId = mediaServerItemIdFromUrl(entryUrl);
+    final entry = Uri.tryParse(entryUrl);
+    final base = _normalizeBase(server.baseUrl);
+    final root = Uri.tryParse(base);
+    if (entry == null ||
+        root == null ||
+        root.host.isEmpty ||
+        (root.scheme != 'https' && root.scheme != 'http') ||
+        root.userInfo.isNotEmpty ||
+        root.hasQuery ||
+        root.hasFragment ||
+        entry.scheme != root.scheme ||
+        entry.host.isEmpty ||
+        entry.origin != root.origin ||
+        entry.userInfo.isNotEmpty ||
+        itemId.isEmpty ||
+        !entry.path.startsWith('${root.path}/')) {
+      throw MediaServerException('媒体服务器或条目标识无效，请重新选择');
+    }
+    final userId = server.userId.trim().isNotEmpty
+        ? server.userId.trim()
+        : (await currentUser(server))?.id ?? '';
+    final path = '/Items/$itemId/PlaybackInfo';
+    // Emby 的 GET 要求 UserId；纯管理 API Key 没有对应用户，使用允许省略
+    // UserId 的 POST，绝不猜测其他用户的 ID。
+    final Map<String, dynamic> info;
+    if (server.kind == MediaServerKind.emby && userId.isEmpty) {
+      final response = await _post(
+        server,
+        path,
+        body: const {'IsPlayback': true},
+      );
+      info = _decodeJson(response.body) ?? const {};
+    } else {
+      info = await _get(
+        server,
+        path,
+        query: {if (userId.isNotEmpty) 'UserId': userId},
+      );
+    }
+    final sources = info['MediaSources'];
+    Map? source;
+    if (sources is List) {
+      for (final candidate in sources.whereType<Map>()) {
+        final id = candidate['Id'];
+        if (id is! String ||
+            id.trim().isEmpty ||
+            candidate['RequiresOpening'] == true) {
+          continue;
+        }
+        source ??= candidate;
+        if (candidate['SupportsDirectPlay'] == true ||
+            candidate['SupportsDirectStream'] == true) {
+          source = candidate;
+          break;
+        }
+      }
+    }
+    if (source == null) {
+      throw MediaServerException('服务器未返回可直接播放的媒体源，请检查播放权限');
+    }
+    final container = (source['Container'] ?? '')
+        .toString()
+        .split(',')
+        .first
+        .trim()
+        .toLowerCase();
+    final ext = RegExp(r'^[a-z0-9]{1,12}$').hasMatch(container)
+        ? '.$container'
+        : '';
+    final session = (info['PlaySessionId'] ?? '').toString().trim();
+    final uri = Uri.parse('$base/Videos/$itemId/stream$ext').replace(
       queryParameters: {
-        'static': 'true',
-        'mediaSourceId': item.id,
-        if (server.apiKey.isNotEmpty) 'api_key': server.apiKey,
+        'Static': 'true',
+        'MediaSourceId': (source['Id'] as String).trim(),
+        'PlaySessionId': session.isEmpty ? _randomId() : session,
       },
-    ).query;
-    return '$base/Videos/${Uri.encodeComponent(item.id)}/stream?$query';
+    );
+    // 使用标准 Authorization，让取流中继在跨域重定向到对象存储时剥离凭据。
+    final auth = await _authorization(server);
+    if (!identical(byId(server.id), server)) {
+      throw MediaServerException('媒体服务器已变更，请重新选择');
+    }
+    return PlayResult(url: uri.toString(), headers: {'Authorization': auth});
+  }
+
+  Future<HttpResponseText> _post(
+    MediaServer server,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final base = _normalizeBase(server.baseUrl);
+    if (base.isEmpty) throw MediaServerException('服务器地址为空');
+    final uri = Uri.parse('$base$path');
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (server.apiKey.isNotEmpty) 'X-Emby-Token': server.apiKey,
+    };
+    try {
+      final res = await _http.postJson(
+        uri.toString(),
+        body: body ?? const {},
+        headers: headers,
+        timeout: const Duration(seconds: 12),
+      );
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        throw MediaServerException('认证失败：请检查 API Key（HTTP ${res.statusCode}）');
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw MediaServerException('服务器返回 HTTP ${res.statusCode}');
+      }
+      return res;
+    } on MediaServerException {
+      rethrow;
+    } catch (e) {
+      throw MediaServerException(describeAppError(e).message);
+    }
   }
 
   Future<Map<String, dynamic>> _get(

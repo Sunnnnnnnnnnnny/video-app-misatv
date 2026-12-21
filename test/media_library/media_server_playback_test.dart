@@ -1,0 +1,198 @@
+// 媒体库条目 → 播放器按条目取源（上游 2b5640d ② c_server 用例适配，
+// 放 test/media_library/ 不照搬 misa_05_02 目录名）：列表只带无凭据
+// 条目地址，点开后播放器请求 PlaybackInfo，打开的 URL 带真实
+// MediaSourceId/PlaySessionId。流光 media 会话仍是 ephemeral、
+// detail.id=标题（raw_play 持久会话不在本批），历史断言按现状：
+// 不记历史、更不落令牌。
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as net;
+import 'package:http/testing.dart';
+import 'package:juju/app.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/media_server.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/media_library_page.dart';
+import 'package:juju/ui/pages/player_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+class _VideoPlatform extends VideoPlayerPlatform {
+  final List<StreamController<VideoEvent>> _events = [];
+  final List<String?> opened = [];
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
+    final id = _events.length;
+    _events.add(StreamController<VideoEvent>());
+    opened.add(options.dataSource.uri);
+    return id;
+  }
+
+  void initialized() => _events.last.add(
+    VideoEvent(
+      eventType: VideoEventType.initialized,
+      duration: const Duration(minutes: 90),
+      size: const Size(640, 360),
+    ),
+  );
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => _events[playerId].stream;
+
+  @override
+  Future<void> dispose(int playerId) async {
+    if (!_events[playerId].isClosed) unawaited(_events[playerId].close());
+  }
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+
+  @override
+  Future<void> play(int playerId) async {}
+
+  @override
+  Future<void> pause(int playerId) async {}
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) => const SizedBox();
+}
+
+Future<AppState> _app() async {
+  final http = AppHttp(
+    client: MockClient((request) async {
+      switch (request.url.path) {
+        case '/Users/user/Views':
+          return net.Response(
+            '{"Items":[{"Id":"collection","Name":"Movies"}]}',
+            200,
+          );
+        case '/Users/user/Items':
+          return net.Response(
+            '{"Items":[{"Id":"item-42","Name":"Demo movie","Type":"Movie"}]}',
+            200,
+          );
+        case '/Items/item-42/PlaybackInfo':
+          return net.Response(
+            '{"MediaSources":[{"Id":"source-23","Container":"mp4","SupportsDirectPlay":true}],"PlaySessionId":"session-65"}',
+            200,
+          );
+        default:
+          return net.Response('{}', 404);
+      }
+    }),
+  );
+  final source = SourceService(
+    CmsSource(http),
+    JsSpiderService(driveTokens: () => const {}, localSeed: () => {}),
+    PySpiderService(driveTokens: () => const {}),
+    JarSpiderService(
+      driveTokens: () => const {},
+      driveSeed: () => {},
+      http: http,
+    ),
+  );
+  final app = AppState(
+    store: await LocalStore.create(),
+    http: http,
+    sourceService: source,
+    searchService: SearchService(source),
+    driveTokens: <String, String>{},
+  );
+  app.playerSettings = app.playerSettings.copyWith(useFfmpeg: false);
+  await app.saveMediaServer(
+    const MediaServer(
+      id: 'srv1',
+      kind: MediaServerKind.jellyfin,
+      name: '家里',
+      baseUrl: 'http://127.0.0.1:8096',
+      apiKey: 'dummy-token',
+      userId: 'user',
+    ),
+  );
+  return app;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  const windowChannel = MethodChannel('window_manager');
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(windowChannel, (call) async {
+          switch (call.method) {
+            case 'isMaximized':
+            case 'isFullScreen':
+            case 'isPreventClose':
+              return false;
+          }
+          return null;
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(windowChannel, null);
+  });
+
+  testWidgets('媒体库实际条目 → 播放器按条目取源', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    final app = await _app();
+    final platform = _VideoPlatform();
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: const MaterialApp(home: MediaLibraryPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(platform.opened, isEmpty);
+    await tester.tap(find.text('Demo movie'));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(PlayerPage), findsOneWidget);
+    final uri = Uri.parse(platform.opened.single!);
+    expect(uri.path, '/Videos/item-42/stream.mp4');
+    expect(uri.queryParameters['MediaSourceId'], 'source-23');
+    expect(uri.queryParameters['PlaySessionId'], 'session-65');
+    expect(uri.toString(), isNot(contains('dummy-token')));
+    platform.initialized();
+    await tester.pump(const Duration(milliseconds: 500));
+    // 流光现状：media 会话 ephemeral，不记历史（更不会落令牌）。
+    expect(app.historyFor('media:srv1', 'item-42'), isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+}

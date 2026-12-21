@@ -871,6 +871,10 @@ class _PlayerPageState extends State<PlayerPage>
   }) async {
     final app = _app;
     if (!mounted || index < 0 || index >= _episodes.length) return false;
+    // 媒体库的 initialPlay 只携带条目标识。每次起播（含切集）都要向
+    // 对应服务器重新获取当前 MediaSourceId 和 PlaySessionId。
+    final mediaServer = _detail.sourceKey.startsWith('media:');
+    if (mediaServer) play = null;
     _cancelHoldRate();
     // 同集重试沿用本次打开的序号，外部切集、换线或重试会作废旧请求。
     if (retryOf != null && retryOf != _openSeq) return false;
@@ -941,7 +945,12 @@ class _PlayerPageState extends State<PlayerPage>
     _loadingIndex = play == null ? index : null;
     PlayResult? resolved;
     try {
-      resolved = play ?? await _resolve(index);
+      resolved = mediaServer
+          ? await app.mediaServers.resolveEpisode(
+              _detail.sourceKey,
+              _episodes[index].url,
+            )
+          : play ?? await _resolve(index);
       if (play == null) _diagStageEnd(diag, PlayStage.link);
     } catch (e) {
       if (seq != _openSeq || !mounted) {
@@ -1876,6 +1885,12 @@ class _PlayerPageState extends State<PlayerPage>
   Future<PlayResult?> _resolve(int index) async {
     if (index < 0 || index >= _episodes.length) return null;
     final app = _app;
+    if (_detail.sourceKey.startsWith('media:')) {
+      return app.mediaServers.resolveEpisode(
+        _detail.sourceKey,
+        _episodes[index].url,
+      );
+    }
     HymsNative.captchaHandler = (url) {
       if (!mounted) return Future.value(null);
       return showHymsCaptchaDialog(context, url);
@@ -4423,7 +4438,13 @@ class _PlayerPageState extends State<PlayerPage>
             'index=$_index 原地址=${redactUrl(play.url)} '
             'MPV地址=${redactUrl(source.url)} len=${source.url.length}',
       );
-      final playlist = await _externalPlaylistPath(currentUrl: source.url);
+      if (_detail.sourceKey.startsWith('media:') && source.headers.isNotEmpty) {
+        _toast('本机中继未就绪，请继续使用内置播放器');
+        return;
+      }
+      final playlist = source.headers.isEmpty
+          ? await _externalPlaylistPath(currentUrl: source.url)
+          : null;
       await MpvExtension.instance.open(
         playlist ?? source.url,
         headers: playlist == null ? source.headers : const {},

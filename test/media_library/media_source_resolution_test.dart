@@ -1,0 +1,288 @@
+// 媒体源解析（上游 2b5640d ②选择性合并）：列表无凭据条目、选中才
+// PlaybackInfo 取真实 MediaSourceId/PlaySessionId、凭据走 Authorization
+// 头经中继且跨域 302 不交给存储端。整取上游同名测试改包名 juju。
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:juju/core/net/app_http.dart';
+import 'package:juju/models/vod.dart';
+import 'package:juju/services/cms_source.dart';
+import 'package:juju/services/jar_spider_service.dart';
+import 'package:juju/services/js_spider_service.dart';
+import 'package:juju/services/py_spider_service.dart';
+import 'package:juju/services/search_service.dart';
+import 'package:juju/services/source_service.dart';
+import 'package:juju/state/app_state.dart';
+import 'package:juju/models/media_server.dart';
+import 'package:juju/services/local_store.dart';
+import 'package:juju/services/media/media_server_service.dart';
+import 'package:juju/services/player/media_server_item_identity.dart';
+import 'package:juju/services/relay/local_relay.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  late LocalStore store;
+  late MediaServerService service;
+  late HttpServer server;
+  late String base;
+  const token = 'test-credential';
+  const source = '00112233445566778899aabbccddeeff';
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    store = await LocalStore.create();
+    final http = AppHttp();
+    addTearDown(http.close);
+    service = MediaServerService(store, http);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    base = 'http://127.0.0.1:${server.port}/library';
+  });
+
+  MediaServer draft(MediaServerKind kind) => MediaServer(
+    id: 'srv',
+    kind: kind,
+    name: 'local',
+    baseUrl: base,
+    apiKey: token,
+    userId: 'u1',
+  );
+
+  for (final kind in MediaServerKind.values) {
+    test('${kind.label} 列表按需取源、会话、跨域 302 → 206，令牌不交给存储端', () async {
+      final storage = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => storage.close(force: true));
+      final paths = <String>[];
+      final container = kind == MediaServerKind.emby ? 'mp4' : 'mkv';
+      final scheme = kind == MediaServerKind.emby ? 'Emby' : 'MediaBrowser';
+      storage.listen((req) async {
+        expect(req.headers.value(HttpHeaders.authorizationHeader), isNull);
+        expect(req.headers.value('x-emby-token'), isNull);
+        expect(req.uri.toString(), isNot(contains(token)));
+        expect(req.headers.value(HttpHeaders.rangeHeader), 'bytes=2-5');
+        req.response.statusCode = 206;
+        req.response.headers.set('Content-Range', 'bytes 2-5/8');
+        req.response.headers.set('Content-Type', 'video/mp4');
+        req.response.contentLength = 4;
+        req.response.add([2, 3, 4, 5]);
+        await req.response.close();
+      });
+      server.listen((req) async {
+        final path = req.uri.path;
+        paths.add(path);
+        expect(req.uri.toString(), isNot(contains(token)));
+        if (path == '/library/Users/u1/Items') {
+          req.response.write(
+            jsonEncode({
+              'Items': [
+                for (final id in ['16', '17'])
+                  {'Id': id, 'Type': 'Episode', 'Name': 'EP$id'},
+              ],
+            }),
+          );
+        } else if (path.endsWith('/PlaybackInfo')) {
+          expect(req.headers.value('X-Emby-Token'), token);
+          expect(req.uri.queryParameters['UserId'], 'u1');
+          final id = req.uri.pathSegments[2];
+          req.response.write(
+            jsonEncode({
+              'MediaSources': [
+                {'Id': '', 'Container': 'mov'},
+                {'Id': 'unavailable', 'RequiresOpening': true},
+                {
+                  'Id': '$source$id',
+                  'Container': '$container,other',
+                  'SupportsDirectStream': true,
+                },
+              ],
+              'PlaySessionId': 'session-$id',
+            }),
+          );
+        } else if (path == '/library/Videos/16/stream.$container') {
+          expect(
+            req.headers.value(HttpHeaders.authorizationHeader),
+            startsWith('$scheme '),
+          );
+          expect(
+            req.headers.value(HttpHeaders.authorizationHeader),
+            contains('Token="$token"'),
+          );
+          expect(req.uri.queryParameters, {
+            'MediaSourceId': '${source}16',
+            'PlaySessionId': 'session-16',
+            'Static': 'true',
+          });
+          req.response.statusCode = 302;
+          req.response.headers.set(
+            'Location',
+            'http://127.0.0.1:${storage.port}/object',
+          );
+        } else {
+          req.response.statusCode = 404;
+        }
+        await req.response.close();
+      });
+      final srv = await service.save(draft(kind));
+      final items = await service.episodes(srv, 'series');
+      final playlist = items
+          .map((item) => service.streamUrl(srv, item))
+          .toList();
+      expect(playlist, ['$base/Videos/16/stream', '$base/Videos/17/stream']);
+      expect(paths, hasLength(1));
+      final play = await service.resolveEpisode('media:srv', playlist.first);
+      expect(mediaServerItemIdFromUrl(play.url), '16');
+      expect(play.url, isNot(contains(token)));
+      expect(paths, [
+        '/library/Users/u1/Items',
+        '/library/Items/16/PlaybackInfo',
+      ]);
+      final temp = await Directory.systemTemp.createTemp('misa-media-relay-');
+      addTearDown(() => temp.delete(recursive: true));
+      final relay = LocalRelay.instance;
+      await relay.start(
+        fileRoot: temp.path,
+        driveTokens: () => {},
+        rules: () => [],
+        purifyEnabled: () => false,
+      );
+      addTearDown(relay.stop);
+      final relayUrl = relay.playUrl(play.url, headers: play.headers);
+      expect(relayUrl, isNot(contains(token)));
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      final req = await client.getUrl(Uri.parse(relayUrl));
+      req.headers.set('Range', 'bytes=2-5');
+      final res = await req.close();
+      expect(res.statusCode, 206);
+      expect(await res.expand((b) => b).toList(), [2, 3, 4, 5]);
+      final next = await service.resolveEpisode('media:srv', playlist.last);
+      final uri = Uri.parse(next.url);
+      expect(uri.path, '/library/Videos/17/stream.$container');
+      expect(uri.queryParameters['PlaySessionId'], 'session-17');
+      expect(uri.queryParameters['MediaSourceId'], '${source}17');
+    });
+  }
+
+  test('从末尾的取流路径提取条目身份，不把代理前缀、封面或媒体源 ID 当成条目', () {
+    expect(
+      mediaServerItemIdFromUrl(
+        'https://example.invalid/videos/emby/Videos/42/stream.mp4?MediaSourceId=other',
+      ),
+      '42',
+    );
+    expect(
+      mediaServerItemIdFromUrl(
+        'https://example.invalid/Items/42/Images/Primary',
+      ),
+      isEmpty,
+    );
+    expect(
+      mediaServerItemIdFromUrl(
+        'https://example.invalid/Videos/demo%2Fother/stream',
+      ),
+      isEmpty,
+    );
+    expect(
+      mediaServerItemIdFromUrl('https://example.invalid/Items/42/PlaybackInfo'),
+      isEmpty,
+    );
+  });
+
+  test('Emby 仅配 API Key 时按需 POST，不伪造用户，兼容缺容器或会话响应', () async {
+    final requests = <String>[];
+    server.listen((req) async {
+      requests.add('${req.method} ${req.uri.path}');
+      if (req.uri.path.endsWith('/Me')) {
+        req.response.statusCode = 401;
+      } else {
+        expect(req.headers.value('X-Emby-Token'), token);
+        expect(req.uri.queryParameters.containsKey('UserId'), isFalse);
+        expect(jsonDecode(await utf8.decoder.bind(req).join()), {
+          'IsPlayback': true,
+        });
+        req.response.write('{"MediaSources":[{"Id":"s-42"}]}');
+      }
+      await req.response.close();
+    });
+    await service.save(draft(MediaServerKind.emby).copyWith(userId: ''));
+    final play = await service.resolveEpisode(
+      'media:srv',
+      '$base/Videos/i-42/stream?mediaSourceId=i-42&api_key=expired',
+    );
+    expect(requests, [
+      'GET /library/Users/Me',
+      'POST /library/Items/i-42/PlaybackInfo',
+    ]);
+    final uri = Uri.parse(play.url);
+    expect(uri.path, '/library/Videos/i-42/stream');
+    expect(uri.queryParameters['MediaSourceId'], 's-42');
+    expect(uri.queryParameters['PlaySessionId'], hasLength(32));
+    expect(uri.queryParameters.containsKey('api_key'), isFalse);
+  });
+
+  test('空源、未知服务器和错误主机均不发出伪造取流请求', () async {
+    var hits = 0;
+    server.listen((req) async {
+      hits++;
+      req.response.write('{"MediaSources":[]}');
+      await req.response.close();
+    });
+    await service.save(draft(MediaServerKind.emby));
+    for (final url in [
+      '$base/Videos/16/stream',
+      'https://other.invalid/Videos/16/stream',
+      'file:///Videos/16/stream',
+    ]) {
+      await expectLater(
+        service.resolveEpisode('media:srv', url),
+        throwsA(isA<MediaServerException>()),
+      );
+    }
+    await service.remove('srv');
+    await expectLater(
+      service.resolveEpisode('media:srv', '$base/Videos/16/stream'),
+      throwsA(isA<MediaServerException>()),
+    );
+    expect(hits, 1);
+  });
+
+  // 救自上游 features_page_test（其余 prefetch/推送用例整组剥）：
+  // 历史只保留可重新取源的条目路径，不落 PlaySessionId/api_key/凭据头。
+  test('媒体服务器历史只保留可重新取源的条目路径', () async {
+    final http = AppHttp();
+    addTearDown(http.close);
+    final source = SourceService(
+      CmsSource(http),
+      JsSpiderService(driveTokens: () => const {}, localSeed: () => {}),
+      PySpiderService(driveTokens: () => const {}),
+      JarSpiderService(
+        driveTokens: () => const {},
+        driveSeed: () => {},
+        http: http,
+      ),
+    );
+    final app = AppState(
+      store: store,
+      http: http,
+      sourceService: source,
+      searchService: SearchService(source),
+      driveTokens: <String, String>{},
+    );
+    const entry = 'https://media.example.test/Videos/16/stream';
+    await app.recordHistory(
+      detail: const VodDetail(id: '16', name: 'movie', sourceKey: 'media:srv'),
+      site: null,
+      flag: 'direct',
+      episodeName: '正片',
+      episodeIndex: 0,
+      url: '$entry.mp4?PlaySessionId=transient',
+      rawUrl: '$entry?api_key=transient-secret',
+      headers: const {'Authorization': 'secret', 'Referer': 'transient'},
+    );
+    final saved = app.historyFor('media:srv', '16')!;
+    expect(saved.url, entry);
+    expect(saved.rawUrl, entry);
+    expect(saved.headers, isEmpty);
+  });
+}
