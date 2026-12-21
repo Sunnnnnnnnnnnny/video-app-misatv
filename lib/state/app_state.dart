@@ -71,6 +71,12 @@ import '../services/torrent/download_manager.dart';
 import '../services/torrent/torrent_play.dart';
 import '../services/torrent/xunlei_cloud.dart';
 import '../services/webdav/dav_service.dart';
+import 'app_exception.dart';
+import 'flow_domain.dart';
+import 'media_library_domain.dart';
+import 'sync_domain.dart';
+
+export 'app_exception.dart' show AppException;
 
 class ImportOutcome {
   const ImportOutcome({
@@ -125,14 +131,8 @@ class ImportPreview {
   bool get isDepot => depotEntries.isNotEmpty;
 }
 
-class AppException implements Exception {
-  AppException(this.message);
-  final String message;
-  @override
-  String toString() => message;
-}
-
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier
+    implements SyncDomainHost, FlowDomainHost, MediaLibraryDomainHost {
   AppState({
     required this.store,
     required this.http,
@@ -169,6 +169,7 @@ class AppState extends ChangeNotifier {
   late final DavService davService = DavService(store);
 
   /// 多端同步设置（设备名 / WebDAV 目标 / 局域网配对码）。
+  @override
   SyncSettings syncSettings = const SyncSettings();
 
   /// Emby / Jellyfin 服务器管理。
@@ -204,6 +205,7 @@ class AppState extends ChangeNotifier {
   );
 
   /// 本机平台标识，流转列表里显示图标用。
+  @override
   String get flowDevicePlatform {
     if (kIsWeb) return 'web';
     return defaultTargetPlatform.name;
@@ -273,6 +275,7 @@ class AppState extends ChangeNotifier {
   bool isPlayingSomething = false;
 
   /// 本机显示名：用户没填时用系统主机名。
+  @override
   String get syncDeviceName {
     final custom = syncSettings.deviceName.trim();
     return custom.isEmpty ? defaultSyncDeviceName() : custom;
@@ -325,6 +328,7 @@ class AppState extends ChangeNotifier {
   final Map<String, String> driveTokens;
 
   bool ready = false;
+  @override
   List<ConfigProfile> profiles = [];
 
   /// 订阅原文快照（每个档案最多 3 份，总量最多 12 份），回滚用。
@@ -411,10 +415,13 @@ class AppState extends ChangeNotifier {
 
   /// 首次启动的用户协议是否已同意（同意后不再弹窗）。
   bool eulaAccepted = false;
+  @override
   List<FavoriteItem> favorites = [];
+  @override
   List<HistoryItem> history = [];
 
   /// 历史墓碑：删除 / 清空的版本号。合并外部历史时用它挡住「复活」。
+  @override
   HistoryTombstones historyTombstones = HistoryTombstones.empty;
   List<String> searchHistory = [];
   PlayerSettings playerSettings = const PlayerSettings();
@@ -425,6 +432,7 @@ class AppState extends ChangeNotifier {
   final Set<String> _refreshingDriveSessions = {};
 
   /// 跳过片头片尾记录（键 `资源|集`；本集无记录时沿用资源最近一次设置）。
+  @override
   Map<String, SkipRecord> skipSegments = {};
 
   /// 按选择时间排列的字幕记忆。旧版无 mode 的记录为在线字幕 p/i/n。
@@ -1042,7 +1050,7 @@ class AppState extends ChangeNotifier {
     if (!playerWindow) xunleiCloudService.load();
     davService.load();
     syncSettings = store.loadSyncSettings();
-    _flowReceiveWanted = store.flowReceiveEnabled;
+    _flowDomain.flowReceiveWanted = store.flowReceiveEnabled;
     mediaServers.load();
     localMedia.load();
     videoDownloads.loadIfNeeded();
@@ -3101,6 +3109,7 @@ class AppState extends ChangeNotifier {
   Future<void> _persistProfiles() => store.saveProfiles(profiles);
 
   /// 供启动清理等服务在批量改档案后落盘（内部用 [_persistProfiles]）。
+  @override
   Future<void> persistProfiles() => _persistProfiles();
 
   Future<void> acceptEula() async {
@@ -3503,6 +3512,7 @@ class AppState extends ChangeNotifier {
   /// 把外部历史（另一台设备 / 独立窗口 / 备份）合并进本地，遵守墓碑规则。
   ///
   /// 返回实际被采纳的事件数；0 表示本地已是最新（不会产生多余写盘）。
+  @override
   Future<int> mergeExternalHistory(
     Iterable<HistorySyncEvent> events, {
     int keepLimit = 200,
@@ -4010,338 +4020,98 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 新增 / 编辑 WebDAV 服务器（保存后刷新设置页与列表）。
-  Future<DavServer> saveDavServer(DavServer server) async {
-    final saved = await davService.save(server);
-    notifyListeners();
-    return saved;
-  }
+  // ---- 多端同步 / 设备流转 / 媒体库（B5 门面外包）----
+  //
+  // 实现已抽到本地独有文件 sync_domain.dart / flow_domain.dart /
+  // media_library_domain.dart；AppState 只持有域对象并转发，公开 API
+  // 签名与 notifyListeners 的时机 / 次数与抽取前完全一致，调用方零改动。
+  // 核心域（源 / 播放 / 设置主状态）不在本批范围。
 
-  Future<void> removeDavServer(String id) async {
-    await davService.remove(id);
-    notifyListeners();
-  }
-
-  // ---- 多端同步 ----
-
-  /// 打包当前的历史 / 收藏 / 片头片尾 / 订阅自定义名称（WebDAV 与局域网共用）。
-  SyncBundle buildSyncBundle() => SyncBundle(
-    exportedAt: DateTime.now().millisecondsSinceEpoch,
-    deviceName: syncDeviceName,
-    history: HistorySyncSnapshot.fromItems(
-      history,
-      deletedVersions: historyTombstones.deletedVersions,
-      clearVersion: historyTombstones.clearVersion,
-    ),
-    favorites: favorites,
-    skips: skipSegments,
-    profileNames: profileNameRecordsOf(profiles),
+  late final SyncDomain _syncDomain = SyncDomain(
+    this,
+    store: store,
+    davService: davService,
+    lanServer: lanServer,
   );
 
-  /// 合并另一台设备的数据包。
-  Future<SyncMergeReport> applySyncBundle(SyncBundle bundle) async {
-    final historyAccepted = await mergeExternalHistory(
-      historyEventsOf(bundle.history),
-    );
-    final mergedFavorites = mergeSyncFavorites(favorites, bundle.favorites);
-    final mergedSkips = mergeSyncSkips(skipSegments, bundle.skips);
-    // 只改订阅名称，不重新拉取 / 解析订阅内容；对端独有的订阅不会在这里导入。
-    final mergedNames = applyProfileNames(profiles, bundle.profileNames);
-    var wrote = false;
-    if (mergedFavorites.changed > 0) {
-      favorites = mergedFavorites.items;
-      await store.saveFavorites(favorites);
-      wrote = true;
-    }
-    if (mergedSkips.changed > 0) {
-      skipSegments = mergedSkips.items;
-      await store.saveSkipSegments(skipSegments);
-      wrote = true;
-    }
-    if (mergedNames.touched > 0) {
-      profiles = mergedNames.items;
-      await _persistProfiles();
-      wrote = true;
-    }
-    if (wrote) notifyListeners();
-    AppLog.i(
-      'sync',
-      '合并同步包「${bundle.deviceName}」：历史 $historyAccepted · '
-          '收藏 ${mergedFavorites.changed} · 片头片尾 ${mergedSkips.changed} · '
-          '订阅名称 ${mergedNames.renamed}',
-    );
-    return SyncMergeReport(
-      historyAccepted: historyAccepted,
-      favoritesChanged: mergedFavorites.changed,
-      skipsChanged: mergedSkips.changed,
-      profileNamesChanged: mergedNames.renamed,
-      remoteDevice: bundle.deviceName,
-    );
-  }
+  late final FlowDomain _flowDomain = FlowDomain(
+    this,
+    store: store,
+    lanServer: lanServer,
+    lanDiscovery: lanDiscovery,
+  );
 
-  Future<void> saveSyncSettings(SyncSettings next) async {
-    final token = next.lanToken.trim();
-    syncSettings = next.copyWith(
-      remotePath: SyncSettings.normalizeRemotePath(next.remotePath),
-      lanToken: token.isEmpty ? newSyncPairingToken() : token,
-    );
-    await store.saveSyncSettings(syncSettings);
-    notifyListeners();
-  }
+  late final MediaLibraryDomain _mediaLibraryDomain = MediaLibraryDomain(
+    this,
+    mediaServers: mediaServers,
+    localMedia: localMedia,
+  );
+
+  /// 新增 / 编辑 WebDAV 服务器（保存后刷新设置页与列表）。
+  Future<DavServer> saveDavServer(DavServer server) =>
+      _syncDomain.saveDavServer(server);
+
+  Future<void> removeDavServer(String id) => _syncDomain.removeDavServer(id);
+
+  /// 打包当前的历史 / 收藏 / 片头片尾 / 订阅自定义名称（WebDAV 与局域网共用）。
+  SyncBundle buildSyncBundle() => _syncDomain.buildSyncBundle();
+
+  /// 合并另一台设备的数据包。
+  Future<SyncMergeReport> applySyncBundle(SyncBundle bundle) =>
+      _syncDomain.applySyncBundle(bundle);
+
+  Future<void> saveSyncSettings(SyncSettings next) =>
+      _syncDomain.saveSyncSettings(next);
 
   /// WebDAV 双向同步：拉取远端 → 合并到本地 → 把合并结果写回远端。
   Future<SyncMergeReport> syncViaWebDav({
     required String serverId,
     String? remotePath,
-  }) async {
-    final server = davService.byId(serverId);
-    if (server == null) {
-      throw AppException('请选择 WebDAV 服务器');
-    }
-    final path = SyncSettings.normalizeRemotePath(
-      remotePath ?? syncSettings.remotePath,
-    );
-    // 记下实际请求的服务器与路径，用户反馈「同步失败」时日志能直接定位。
-    AppLog.i('sync', 'WebDAV 同步开始：${server.url} → $path');
-    try {
-      var report = const SyncMergeReport();
-      final remoteText = await davService.getText(serverId, path);
-      if (remoteText != null && remoteText.trim().isNotEmpty) {
-        Map<String, dynamic>? decoded;
-        try {
-          final raw = jsonDecode(remoteText);
-          if (raw is Map) decoded = Map<String, dynamic>.from(raw);
-        } catch (_) {
-          decoded = null;
-        }
-        if (decoded == null) {
-          throw AppException('远端同步文件不是合法 JSON（$path）');
-        }
-        report = await applySyncBundle(SyncBundle.fromJson(decoded));
-      }
-      final merged = buildSyncBundle();
-      await davService.putText(serverId, path, jsonEncode(merged.toJson()));
-      final now = DateTime.now().millisecondsSinceEpoch;
-      syncSettings = syncSettings.copyWith(
-        davServerId: serverId,
-        remotePath: path,
-        lastSyncAt: now,
-      );
-      await store.saveSyncSettings(syncSettings);
-      notifyListeners();
-      AppLog.i('sync', 'WebDAV 同步完成：$path');
-      return report.copyWith(pushed: true);
-    } catch (e) {
-      AppLog.w('sync', 'WebDAV 同步失败（${server.url} → $path）：$e');
-      rethrow;
-    }
-  }
+  }) => _syncDomain.syncViaWebDav(serverId: serverId, remotePath: remotePath);
 
   /// 局域网双向同步：拉取对端 → 合并 → 把合并结果推回对端。
   Future<SyncMergeReport> syncViaLan({
     required String baseUrl,
     required String token,
-  }) async {
-    final base = normalizeLanBase(baseUrl);
-    if (base.isEmpty) throw AppException('请填写对方设备地址');
-    final code = token.trim();
-    if (code.isEmpty) throw AppException('请填写配对码');
-    final query = 'token=${Uri.encodeQueryComponent(code)}';
-    final remote = await LanClient.getJson(
-      '$base/sync?$query',
-      timeout: const Duration(seconds: 15),
-    );
-    final bundle = SyncBundle.fromJson(remote);
-    final report = await applySyncBundle(bundle);
-    final merged = buildSyncBundle();
-    final reply = await LanClient.postJson(
-      '$base/sync?$query',
-      merged.toJson(),
-      timeout: const Duration(seconds: 25),
-    );
-    // 对端在收到我们的数据后可能又合并出新结果，再应用一次即可两端一致。
-    final replyBundle = reply['bundle'];
-    if (replyBundle is Map) {
-      await applySyncBundle(
-        SyncBundle.fromJson(Map<String, dynamic>.from(replyBundle)),
-      );
-    }
-    syncSettings = syncSettings.copyWith(
-      lastSyncAt: DateTime.now().millisecondsSinceEpoch,
-    );
-    await store.saveSyncSettings(syncSettings);
-    notifyListeners();
-    AppLog.i('sync', '局域网同步完成：$base');
-    return report.copyWith(remoteDevice: bundle.deviceName);
-  }
+  }) => _syncDomain.syncViaLan(baseUrl: baseUrl, token: token);
 
-  Future<int> startLanSyncServer() async {
-    final port = await lanServer.start();
-    _lanServerRunning = true;
-    // 端口可用后立刻进入「被动就绪」：只应答别人的流转探测，不广播。
-    // 这样即使本机从没点过流转，别的设备也能在列表里看到本机。
-    lanDiscovery
-      ..localPort = port
-      ..platform = flowDevicePlatform;
-    // 必须等绑定结果：bind 失败时 UI 仍显示「已开启」，别的设备却永远找不到，
-    // 这是之前最难排查的一种状态。
-    final discoveryReady = await lanDiscovery.listenOnly();
-    if (!discoveryReady) {
-      AppLog.w('lan', 'UDP ${LanDiscovery.discoveryPort} 绑定失败：本机无法被自动发现');
-    }
-    notifyListeners();
-    return port;
-  }
+  Future<int> startLanSyncServer() => _flowDomain.startLanSyncServer();
 
-  Future<void> stopLanSyncServer() async {
-    await lanServer.stop();
-    _lanServerRunning = false;
-    // HTTP 端点已经关了，UDP 侧必须一起停：否则本机仍会应答别人的 probe
-    // 并报出一个已关闭的端口，推送方连上来只会超时。
-    //
-    // 注意顺序：这里**不能**只调 lanDiscovery.stop()（那个是「收起主动寻找」，
-    // 故意保留 socket 以便继续被动应答）。端口没了就要彻底关闭。
-    await lanDiscovery.close();
-    notifyListeners();
-  }
+  Future<void> stopLanSyncServer() => _flowDomain.stopLanSyncServer();
 
-  Future<List<String>> lanSyncAddresses() => lanServer.lanAddresses();
-
-  // ---- 设备流转 ----
+  Future<List<String>> lanSyncAddresses() => _syncDomain.lanSyncAddresses();
 
   /// 设备流转是否已就绪（发现服务在跑）。
-  bool get flowReady => lanDiscovery.running;
+  bool get flowReady => _flowDomain.flowReady;
 
-  /// 本机是否正在**接收**别的设备推来的流转。
-  ///
-  /// 接收与「推送」是两件事：推送必须打开播放器（要有正在播的那一集），
-  /// 而接收只是一个 HTTP 端点 + UDP 被动应答，不需要播放器。
-  /// 以前这个端点随启动常驻、界面上完全看不到，用户想确认「我这台能不能被推」
-  /// 只能靠猜；现在它由功能页显式开关，状态一眼可见。
-  bool get flowReceiveEnabled => _lanServerRunning;
-
-  bool _lanServerRunning = false;
+  /// 本机是否正在**接收**别的设备推来的流转。详见 FlowDomain。
+  bool get flowReceiveEnabled => _flowDomain.flowReceiveEnabled;
 
   /// 用户上次保存的「允许被找到」偏好。启动时 main 据此决定是否拉起接收端。
-  bool _flowReceiveWanted = false;
-  bool get flowReceiveWanted => _flowReceiveWanted;
+  bool get flowReceiveWanted => _flowDomain.flowReceiveWanted;
 
   /// 打开 / 关闭接收端。
-  ///
-  /// 关掉后本机不再应答别人的 probe，也不会再收到流转推送（推送方会超时）。
-  Future<void> setFlowReceiveEnabled(bool enabled) async {
-    if (enabled == _flowReceiveWanted && enabled == flowReceiveEnabled) return;
-    if (enabled) {
-      try {
-        final port = await startLanSyncServer();
-        if (!lanDiscovery.running) {
-          throw AppException(
-            'UDP ${LanDiscovery.discoveryPort} 绑定失败，本机暂时无法被自动发现；'
-            '请在推送端手动填写本机地址，或检查端口占用/防火墙',
-          );
-        }
-        _flowReceiveWanted = true;
-        await store.setFlowReceiveEnabled(true);
-        AppLog.i('lan', '设备流转接收已开启：端口 $port');
-      } catch (e) {
-        await stopLanSyncServer();
-        _flowReceiveWanted = false;
-        await store.setFlowReceiveEnabled(false);
-        rethrow;
-      }
-    } else {
-      await stopLanSyncServer();
-      _flowReceiveWanted = false;
-      await store.setFlowReceiveEnabled(false);
-      AppLog.i('lan', '设备流转接收已关闭');
-    }
-    notifyListeners();
-  }
+  Future<void> setFlowReceiveEnabled(bool enabled) =>
+      _flowDomain.setFlowReceiveEnabled(enabled);
 
-  /// 临时开启设备流转：启动局域网服务 + UDP 发现。
-  ///
-  /// 流转是**一次性**的（像投屏），不持久化开关。每次打开流转面板时调用，
-  /// 面板关闭或流转完成后由 [stopFlow] 收起，不留后台广播。
-  ///
-  /// 复用局域网同步服务的 HTTP 端口（`/flow` 与 `/sync` 同一个服务），
-  /// 所以这里只需要保证服务起来，并把端口告诉发现模块用于公告。
-  Future<void> startFlow() async {
-    try {
-      // 先让 HTTP 端口可用（否则对端 probe 过来时本机应答里没有端口，
-      // 或者对端连不上），再启动 UDP 侧去广播「谁在？」。
-      final port = await startLanSyncServer();
-      lanDiscovery
-        ..localPort = port
-        ..platform = flowDevicePlatform;
-      await lanDiscovery.start();
-      AppLog.i('lan', '设备流转已临时开启：端口 $port');
-      notifyListeners();
-    } catch (e) {
-      AppLog.w('lan', '设备流转启动失败', e);
-      rethrow;
-    }
-  }
+  /// 临时开启设备流转：启动局域网服务 + UDP 发现。详见 FlowDomain。
+  Future<void> startFlow() => _flowDomain.startFlow();
 
-  /// 收起「主动寻找」（面板关闭 / 流转完成 / 用户取消）。
-  ///
-  /// 只停 UDP 广播与设备列表：HTTP 接收端点是常驻的，不受这里影响。
-  Future<void> stopFlow() async {
-    if (!lanDiscovery.running) return;
-    // 只停 UDP（不再广播 / 不再刷新设备列表）。
-    //
-    // **不停 HTTP 服务**：那是接收端点，别的设备要能随时推过来。
-    // 只监听本机端口、不产生任何广播，开销可以忽略；停了会导致本机
-    // 既发现不了别人、也收不到推送。
-    await lanDiscovery.stop();
-    // 用户关掉了「允许被找到」：推送面板用完顺带把临时拉起的接收端也收掉，
-    // 保持功能页开关与实际监听状态一致。
-    if (!_flowReceiveWanted && _lanServerRunning) {
-      await stopLanSyncServer();
-    }
-    AppLog.i('lan', '设备流转已收起');
-    notifyListeners();
-  }
+  /// 收起「主动寻找」（面板关闭 / 流转完成 / 用户取消）。详见 FlowDomain。
+  Future<void> stopFlow() => _flowDomain.stopFlow();
 
-  /// 被推送的设备播完 / 退出播放后触发一次同步。
-  ///
-  /// 只在用户已配置 WebDAV 同步时执行：否则没有远端可写，调了也是白跑，
-  /// 而且会在没配同步的设备上刷出失败日志。
-  Future<bool> syncHistoryAfterFlow() async {
-    if (syncSettings.davServerId.trim().isEmpty) {
-      AppLog.i('lan', '未配置 WebDAV 同步，跳过流转后的历史同步');
-      return false;
-    }
-    try {
-      await syncViaWebDav(serverId: syncSettings.davServerId);
-      AppLog.i('lan', '流转结束，历史已同步一次');
-      return true;
-    } catch (e) {
-      // 同步失败不能影响播放结束流程。
-      AppLog.w('lan', '流转后的历史同步失败（不影响本地记录）', e);
-      return false;
-    }
-  }
+  /// 被推送的设备播完 / 退出播放后触发一次同步。详见 SyncDomain。
+  Future<bool> syncHistoryAfterFlow() => _syncDomain.syncHistoryAfterFlow();
 
-  // ---- 媒体库 ----
+  Future<MediaServer> saveMediaServer(MediaServer server) =>
+      _mediaLibraryDomain.saveMediaServer(server);
 
-  Future<MediaServer> saveMediaServer(MediaServer server) async {
-    final saved = await mediaServers.save(server);
-    notifyListeners();
-    return saved;
-  }
+  Future<void> removeMediaServer(String id) =>
+      _mediaLibraryDomain.removeMediaServer(id);
 
-  Future<void> removeMediaServer(String id) async {
-    await mediaServers.remove(id);
-    notifyListeners();
-  }
+  Future<void> addLocalMediaDir(String dir) =>
+      _mediaLibraryDomain.addLocalMediaDir(dir);
 
-  Future<void> addLocalMediaDir(String dir) async {
-    await localMedia.addDir(dir);
-    notifyListeners();
-  }
-
-  Future<void> removeLocalMediaDir(String dir) async {
-    await localMedia.removeDir(dir);
-    notifyListeners();
-  }
+  Future<void> removeLocalMediaDir(String dir) =>
+      _mediaLibraryDomain.removeLocalMediaDir(dir);
 }
