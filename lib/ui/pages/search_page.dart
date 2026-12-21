@@ -19,6 +19,7 @@ import '../widgets/source_variants_sheet.dart';
 import 'detail_page.dart';
 import 'folder_page.dart';
 import 'home_page.dart';
+part 'search_page_sections.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -607,39 +608,13 @@ class _SearchPageState extends State<SearchPage> {
         ? progress.aggregatedItems
         : (progress.sourceItems[_filterSourceKey] ?? const <VodItem>[]);
 
-    final searchField = CompositedTransformTarget(
-      key: _fieldKey,
-      link: _fieldLink,
-      child: TextField(
-        controller: _controller,
-        focusNode: _focusNode,
-        textInputAction: TextInputAction.search,
-        onSubmitted: _search,
-        onTap: () {
-          if (_controller.text.contains('@')) {
-            _syncSourceOverlay();
-          }
-        },
-        decoration: InputDecoration(
-          hintText: '搜索电影、剧集、动漫…；@ 指定站点，year:/type:/area: 过滤，-词 排除',
-          prefixIcon: const Icon(Icons.search_rounded),
-          // 搜索栏点击热区 ≥44px：16pt 文字约 20px + 上下 12px 内边距。
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 12,
-          ),
-          suffixIcon: _controller.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: '清空',
-                  onPressed: () {
-                    _controller.clear();
-                    _focusNode.requestFocus();
-                  },
-                  icon: const Icon(Icons.close_rounded),
-                ),
-        ),
-      ),
+    final searchField = _SearchField(
+      controller: _controller,
+      focusNode: _focusNode,
+      fieldKey: _fieldKey,
+      fieldLink: _fieldLink,
+      onSubmitted: _search,
+      onSyncOverlay: _syncSourceOverlay,
     );
 
     return LayoutBuilder(
@@ -705,30 +680,7 @@ class _SearchPageState extends State<SearchPage> {
                               // 所有已导入订阅的站（去重、分批、有进度可取消）。
                               if (app.config != null) ...[
                                 const SizedBox(height: 12),
-                                AppleGroup(
-                                  children: [
-                                    // 无障碍：标题文字与开关合并成一个语义节点，
-                                    // 读屏报「搜索全部站」+ 开/关状态（Switch.adaptive
-                                    // 本身是原生语义开关，暴露 opened/closed）。
-                                    MergeSemantics(
-                                      child: AppleGroupRow(
-                                        icon: Icons.public_rounded,
-                                        title: '搜索全部站',
-                                        subtitle: app.searchAllSites
-                                            ? (app.allSitesReady
-                                                  ? '搜所有已导入源的站 · ${app.allSearchableSitesCount} 个，慢一些，有进度'
-                                                  : '正在汇总全部站点…')
-                                            : '只搜当前源的站，速度快',
-                                        trailing: Switch.adaptive(
-                                          value: app.searchAllSites,
-                                          onChanged: (v) => unawaited(
-                                            app.setSearchAllSites(v),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                _SearchAllSitesGroup(app: app),
                               ],
                               // 类型快捷筛选：往搜索框里写 `type:电影` 前缀，
                               // 用户再输片名回车；只在浏览态显示。
@@ -741,34 +693,9 @@ class _SearchPageState extends State<SearchPage> {
                               ],
                               if (pinnedSite != null) ...[
                                 const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.push_pin_rounded,
-                                      size: 15,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '只搜索',
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            color: theme.colorScheme.onSurface
-                                                .withValues(alpha: 0.55),
-                                          ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    InputChip(
-                                      label: Text(pinnedSite.displayName),
-                                      visualDensity: VisualDensity.compact,
-                                      onDeleted: _clearPinnedSite,
-                                      deleteIcon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                      ),
-                                      labelStyle: const TextStyle(fontSize: 11),
-                                    ),
-                                  ],
+                                _PinnedSiteRow(
+                                  site: pinnedSite,
+                                  onClear: _clearPinnedSite,
                                 ),
                               ],
                               if (_showSuggestionsPanel) ...[
@@ -782,63 +709,13 @@ class _SearchPageState extends State<SearchPage> {
                                   progress == null &&
                                   !_showSuggestionsPanel) ...[
                                 const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '最近搜索',
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: theme.colorScheme.onSurface
-                                                .withValues(alpha: 0.5),
-                                          ),
-                                    ),
-                                    const Spacer(),
-                                    // 无障碍：不用裸 GestureDetector 包 Text 当按钮，
-                                    // TextButton 自带按钮语义、按压态与键盘焦点；
-                                    // 最小 44×44pt 热区。
-                                    TextButton(
-                                      onPressed: app.clearSearchHistory,
-                                      style: TextButton.styleFrom(
-                                        minimumSize: const Size(44, 44),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.padded,
-                                      ),
-                                      child: Text(
-                                        '清空',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: theme.colorScheme.primary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                _SearchHistoryHeader(
+                                  onClear: app.clearSearchHistory,
                                 ),
                                 const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    for (final keyword
-                                        in app.searchHistory.take(12))
-                                      ActionChip(
-                                        label: Text(keyword),
-                                        backgroundColor: theme
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.1),
-                                        side: BorderSide.none,
-                                        labelStyle: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: theme.colorScheme.primary,
-                                        ),
-                                        onPressed: () =>
-                                            unawaited(_search(keyword)),
-                                      ),
-                                  ],
+                                _SearchHistoryChips(
+                                  history: app.searchHistory,
+                                  onSelect: _search,
                                 ),
                               ],
                             ],
@@ -895,101 +772,19 @@ class _SearchPageState extends State<SearchPage> {
                           ),
                         )
                       else if (visibleItems.isEmpty && !_searching)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: EmptyState(
-                            icon: selectedSource?.status == 'error'
-                                ? Icons.cloud_off_rounded
-                                : Icons.search_off_rounded,
-                            title: selectedSource?.status == 'error'
-                                ? '这个源搜索失败'
-                                : _filterSourceKey == null
-                                ? '没有找到相关内容'
-                                : '这个源没有返回结果',
-                            message: selectedSource?.status == 'error'
-                                ? (selectedSource!.error.isEmpty
-                                      ? '该源没有返回具体原因'
-                                      : selectedSource.error)
-                                : _filterSourceKey == null
-                                ? (hiddenCount > 0
-                                      ? '命中内容过滤的 $hiddenCount 条已隐藏'
-                                      : '试试更短的关键词，或检查站点是否可用')
-                                : '可以点「全部」看其他源，搜索仍在继续',
-                          ),
+                        _SearchEmptyState(
+                          selectedSource: selectedSource,
+                          filterSourceKey: _filterSourceKey,
+                          hiddenCount: hiddenCount,
                         )
                       else
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            narrow ? 18 : 28,
-                            4,
-                            narrow ? 18 : 28,
-                            12,
-                          ),
-                          sliver: SliverGrid(
-                            gridDelegate:
-                                const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 188,
-                                  mainAxisExtent: 292,
-                                  crossAxisSpacing: 14,
-                                  mainAxisSpacing: 18,
-                                ),
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final item = visibleItems[index];
-                                return PosterCard(
-                                  // 搜索结果是流式返回并会在每次新结果到达后重新排序；
-                                  // 带稳定 key 才能让卡片跟着条目走，而不是按网格位置
-                                  // 复用 —— 否则封面会在结果更新时被换成别的片子、
-                                  // 重新加载时表现为整块空白。
-                                  key: ValueKey(_posterKey(item)),
-                                  item: item,
-                                  showSource: true,
-                                  badge: item.isFolder ? '分类' : '',
-                                  onSecondaryLongPress: () =>
-                                      app.requestSearch(item.name),
-                                  onShowSources: item.sameFromOtherSources > 0
-                                      ? () => _showVariants(item)
-                                      : null,
-                                  onTap: () async {
-                                    _hideSourceOverlay();
-                                    // 网盘型加固源（如「观影」）先给云盘目录，逐层
-                                    // 展开后才到资源列表，不能直接当详情打开。
-                                    if (item.isFolder) {
-                                      openFolderBrowse(context, item);
-                                      return;
-                                    }
-                                    // 条目带 action：走 TVBox 原生配置中心。
-                                    if (await tryHandleSpiderAction(
-                                      context,
-                                      item,
-                                    )) {
-                                      return;
-                                    }
-                                    if (!context.mounted) return;
-                                    if (app.isDoubanSourceKey(item.sourceKey)) {
-                                      app.requestSearch(item.name);
-                                      return;
-                                    }
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => DetailPage(item: item),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                              childCount: visibleItems.length,
-                              // 结果重排时把已存在的卡片状态（已加载的封面等）
-                              // 迁移到新位置，而不是按 index 重建。
-                              findChildIndexCallback: (key) {
-                                if (key is! ValueKey<String>) return null;
-                                final index = visibleItems.indexWhere(
-                                  (item) => _posterKey(item) == key.value,
-                                );
-                                return index < 0 ? null : index;
-                              },
-                            ),
-                          ),
+                        _SearchResultsGrid(
+                          app: app,
+                          items: visibleItems,
+                          narrow: narrow,
+                          posterKey: _posterKey,
+                          onHideOverlay: _hideSourceOverlay,
+                          onShowVariants: _showVariants,
                         ),
                       const SliverToBoxAdapter(child: SizedBox(height: 30)),
                     ],
