@@ -78,3 +78,18 @@
   旧勾选保留。
 - 下一批 B6：核心路径 part 化最后（relay/jar_spider/player
   chrome 纯逻辑外抽，多版渐进）。
+
+## 5. 发版补记（2026-12-21）
+
+- tag `v3.4.5` 指向 `f7debad`（2 个 commit 经 GitHub REST
+  Git Data API 复制推送，本地/远端 SHA 逐一一致；main 与
+  selective/upstream-features 同步快进）。
+- CI 四条全绿：push main（Liuguang build）、Create Release
+  on tag、Build Android APK（release）、Liuguang build
+  （release，Windows）。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.5
+  - 安卓 `Liuguang-android-v3.4.5-arm64.apk` 85,558,159 字节
+  - Windows `Liuguang-windows-v3.4.5-x64.zip` 213,180,205 字节
+  - 双包直链 Range 请求均返回 206 验证通过。
+- 真机清单 v3.4.5 版 72 项（本版 4 新项在前、旧勾选保留）：
+  workspace/proactivity/liuguang-v3.4.5-verification-checklist.html
