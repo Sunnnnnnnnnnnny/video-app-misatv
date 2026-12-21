@@ -560,9 +560,9 @@ Future<void> _importLocalJsonFile(BuildContext context) async {
   try {
     final outcome = await importLocalJsonConfig(context);
     if (outcome == null || !context.mounted) return;
-    _settingsSnack(context, importOutcomeMessage(outcome));
+    settingsSnack(context, importOutcomeMessage(outcome));
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '本地导入失败：$e');
+    if (context.mounted) settingsSnack(context, '本地导入失败：$e');
   }
 }
 
@@ -582,14 +582,14 @@ Future<void> _importLocalPyFiles(
     );
     if (result == null || !context.mounted) return;
     if (result.message != null) {
-      _settingsSnack(context, result.message!);
+      settingsSnack(context, result.message!);
       return;
     }
     if (result.outcome != null) {
-      _settingsSnack(context, importOutcomeMessage(result.outcome!));
+      settingsSnack(context, importOutcomeMessage(result.outcome!));
     }
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '本地 $script 导入失败：$e');
+    if (context.mounted) settingsSnack(context, '本地 $script 导入失败：$e');
   }
 }
 
@@ -600,20 +600,20 @@ Future<void> _importLocalPackage(
   try {
     final outcome = await importLocalPackage(context, zip: zip);
     if (outcome == null || !context.mounted) return;
-    _settingsSnack(context, importOutcomeMessage(outcome));
+    settingsSnack(context, importOutcomeMessage(outcome));
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '本地包导入失败：$e');
+    if (context.mounted) settingsSnack(context, '本地包导入失败：$e');
   }
 }
 
 Future<void> _importKazumiFromRepo(BuildContext context, AppState app) async {
-  _settingsSnack(context, '正在获取 Kazumi 规则仓库…');
+  settingsSnack(context, '正在获取 Kazumi 规则仓库…');
   List<Map<String, dynamic>> index;
   try {
     index = await app.sourceService.kazumi.fetchIndex();
   } catch (e) {
     if (context.mounted) {
-      _settingsSnack(context, '获取 Kazumi 规则仓库失败：$e');
+      settingsSnack(context, '获取 Kazumi 规则仓库失败：$e');
     }
     return;
   }
@@ -621,10 +621,10 @@ Future<void> _importKazumiFromRepo(BuildContext context, AppState app) async {
   final installed = {for (final rule in app.kazumiRules) rule.name};
   final picked = await showDialog<Set<String>>(
     context: context,
-    builder: (_) => _KazumiRulePickerDialog(rules: index, installed: installed),
+    builder: (_) => KazumiRulePickerDialog(rules: index, installed: installed),
   );
   if (picked == null || picked.isEmpty || !context.mounted) return;
-  _settingsSnack(context, '正在下载 ${picked.length} 条规则…');
+  settingsSnack(context, '正在下载 ${picked.length} 条规则…');
   final results = await Future.wait([
     for (final name in picked) _fetchKazumiRule(app, name),
   ]);
@@ -638,12 +638,12 @@ Future<void> _importKazumiFromRepo(BuildContext context, AppState app) async {
     }
   }
   if (rules.isEmpty) {
-    if (context.mounted) _settingsSnack(context, '规则下载失败，请检查网络后重试');
+    if (context.mounted) settingsSnack(context, '规则下载失败，请检查网络后重试');
     return;
   }
   await app.importKazumiRules(rules);
   if (!context.mounted) return;
-  _settingsSnack(
+  settingsSnack(
     context,
     '已导入 ${rules.length} 条 Kazumi 规则'
     '${failed > 0 ? '（$failed 条下载失败）' : ''}；到搜索页即可检索',
@@ -682,15 +682,15 @@ Future<void> _importKazumiFile(BuildContext context, AppState app) async {
       if (rule.valid) rules.add(rule);
     }
     if (rules.isEmpty) {
-      if (context.mounted) _settingsSnack(context, '没有识别到有效的 Kazumi 规则');
+      if (context.mounted) settingsSnack(context, '没有识别到有效的 Kazumi 规则');
       return;
     }
     await app.importKazumiRules(rules);
     if (context.mounted) {
-      _settingsSnack(context, '已导入 ${rules.length} 条 Kazumi 规则');
+      settingsSnack(context, '已导入 ${rules.length} 条 Kazumi 规则');
     }
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '导入 Kazumi 规则失败：$e');
+    if (context.mounted) settingsSnack(context, '导入 Kazumi 规则失败：$e');
   }
 }
 
@@ -719,6 +719,6 @@ Future<void> _deleteKazumiRule(
   if (ok != true) return;
   await app.removeKazumiRule(rule.key);
   if (context.mounted) {
-    _settingsSnack(context, '已删除 Kazumi 规则「${rule.name}」');
+    settingsSnack(context, '已删除 Kazumi 规则「${rule.name}」');
   }
 }

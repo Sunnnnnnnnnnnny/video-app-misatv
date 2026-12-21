@@ -90,7 +90,7 @@ Widget subscriptionSection(BuildContext context, AppState app) {
                     label: '合并导出',
                     onPressed: app.vodProfiles.length < 2
                         ? null
-                        : () => _exportMerged(context),
+                        : () => exportMerged(context),
                   ),
                   const SizedBox.shrink(),
                 ],
@@ -197,17 +197,17 @@ Widget _sourceManagementButtons(
     mainAxisSize: MainAxisSize.min,
     children: [
       if (profile.url.startsWith('http'))
-        _RowIconButton(
+        SettingsRowIconButton(
           icon: Icons.refresh_rounded,
           tooltip: profile.isLazy ? '加载子仓' : '刷新订阅',
           onPressed: () => _refreshProfile(context, app, profile),
         ),
-      _RowIconButton(
+      SettingsRowIconButton(
         icon: Icons.edit_outlined,
         tooltip: '编辑',
         onPressed: () => _editProfile(context, app, profile),
       ),
-      _RowIconButton(
+      SettingsRowIconButton(
         icon: Icons.delete_outline_rounded,
         tooltip: '删除配置',
         onPressed: () => _deleteProfile(context, app, profile),
@@ -226,12 +226,12 @@ Widget _groupManagementButtons(
     mainAxisSize: MainAxisSize.min,
     children: [
       if (group.url.isNotEmpty)
-        _RowIconButton(
+        SettingsRowIconButton(
           icon: Icons.refresh_rounded,
           tooltip: '刷新仓库列表',
           onPressed: () => _refreshGroup(context, app, group),
         ),
-      _RowIconButton(
+      SettingsRowIconButton(
         icon: Icons.delete_outline_rounded,
         tooltip: '删除多仓',
         onPressed: () => _deleteGroup(context, app, group),
@@ -288,14 +288,14 @@ Future<void> _editProfile(
       activate: active,
     );
     if (!context.mounted) return;
-    _settingsSnack(
+    settingsSnack(
       context,
       outcome == null
           ? '已保存「${result.name}」'
           : '已按新地址刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
     );
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '保存失败：$e');
+    if (context.mounted) settingsSnack(context, '保存失败：$e');
   }
 }
 
@@ -310,13 +310,13 @@ Future<void> _refreshProfile(
       activate: app.activeProfileId == profile.id,
     );
     if (context.mounted) {
-      _settingsSnack(
+      settingsSnack(
         context,
         '已刷新「${outcome.profile.name}」：${outcome.profile.siteCount} 个站点',
       );
     }
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '刷新失败：$e');
+    if (context.mounted) settingsSnack(context, '刷新失败：$e');
   }
 }
 
@@ -353,7 +353,7 @@ Future<void> _refreshGroup(
   try {
     final outcome = await app.refreshDepot(group.id);
     if (context.mounted) {
-      _settingsSnack(
+      settingsSnack(
         context,
         outcome.profile.isLazy
             ? '已刷新多仓「${group.name}」：正在后台加载「${outcome.profile.name}」'
@@ -361,7 +361,7 @@ Future<void> _refreshGroup(
       );
     }
   } catch (e) {
-    if (context.mounted) _settingsSnack(context, '刷新多仓失败：$e');
+    if (context.mounted) settingsSnack(context, '刷新多仓失败：$e');
   }
 }
 

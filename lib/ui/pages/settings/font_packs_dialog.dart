@@ -57,10 +57,7 @@ class _HeroFontsDialogState extends State<_HeroFontsDialog> {
         }
       }
       if (mounted) {
-        _settingsSnack(
-          context,
-          failed == 0 ? '字体包下载完成' : '字体包下载完成，$failed 个失败',
-        );
+        settingsSnack(context, failed == 0 ? '字体包下载完成' : '字体包下载完成，$failed 个失败');
       }
     } finally {
       if (mounted) setState(() => _bulk = false);
@@ -173,9 +170,9 @@ class _HeroFontTile extends StatelessWidget {
   Future<void> _download(BuildContext context) async {
     try {
       await HeroFontService.instance.install(pack);
-      if (context.mounted) _settingsSnack(context, '${pack.title} 已安装');
+      if (context.mounted) settingsSnack(context, '${pack.title} 已安装');
     } catch (e) {
-      if (context.mounted) _settingsSnack(context, '下载失败：$e');
+      if (context.mounted) settingsSnack(context, '下载失败：$e');
     }
   }
 
@@ -188,17 +185,17 @@ class _HeroFontTile extends StatelessWidget {
     try {
       await HeroFontService.instance.importLocal(pack, path);
       if (context.mounted) {
-        _settingsSnack(context, '已导入到「${pack.title}」槽位');
+        settingsSnack(context, '已导入到「${pack.title}」槽位');
       }
     } catch (e) {
-      if (context.mounted) _settingsSnack(context, '导入失败：$e');
+      if (context.mounted) settingsSnack(context, '导入失败：$e');
     }
   }
 
   Future<void> _remove(BuildContext context) async {
     await HeroFontService.instance.remove(pack.role);
     if (context.mounted) {
-      _settingsSnack(context, '${pack.title} 已删除，重启后彻底释放');
+      settingsSnack(context, '${pack.title} 已删除，重启后彻底释放');
     }
   }
 

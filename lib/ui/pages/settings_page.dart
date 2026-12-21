@@ -9,25 +9,16 @@ import '../../state/app_scope.dart';
 import '../../core/app_version.dart';
 import '../../core/theme/apple_tokens.dart';
 import '../../core/logging/app_log.dart';
-import '../../core/net/proxy_config.dart';
 import '../../core/net/proxy_runtime.dart';
 import '../../core/platform/player_window.dart';
 import '../../core/platform/window_service.dart';
 import '../../core/utils/responsive.dart';
-import '../../models/dav.dart';
 import '../../models/player_fit.dart';
 import '../../models/site_config.dart';
 import '../../models/source_health.dart';
 import '../../models/user_data.dart';
-import '../../services/artwork/artwork_service.dart';
-import '../../services/artwork/tmdb_auth.dart';
-import '../../services/backup_data.dart';
-import '../../services/boss_key/boss_key_service.dart';
 import '../../services/bundled_runtime.dart';
 import '../../services/update/update_service.dart';
-import '../../services/danmaku/danmaku_endpoints.dart';
-import '../../services/danmaku/danmaku_models.dart';
-import '../../services/danmaku/danmaku_settings.dart';
 import '../../services/drive_login_service.dart';
 import '../../services/file_dialog_service.dart';
 import '../../services/fonts/hero_fonts.dart';
@@ -35,9 +26,7 @@ import '../../services/jvm/arm_bridge_runtime.dart';
 import '../../services/kazumi/kazumi_rule.dart';
 import '../../services/jvm/jvm_runtime.dart';
 import '../../services/mpv_extension.dart';
-import '../../services/player/external_players.dart';
 import '../../services/py_runtime_service.dart';
-import '../../services/relay/local_relay.dart';
 import '../../state/app_state.dart';
 import '../widgets/apple_widgets.dart';
 import '../widgets/drive_cookie_dialog.dart';
@@ -50,17 +39,24 @@ import '../widgets/play_diagnosis_panel.dart';
 import '../widgets/source_site_accordion.dart';
 import '../widgets/uc_tv_login_dialog.dart';
 import '../widgets/update_dialog.dart';
-import '../widgets/xunlei_login_dialog.dart';
-import 'dav_browse_page.dart';
 import 'downloads_page.dart';
 import 'media_library_page.dart';
 import 'settings/builtin_source_tiles.dart';
+import 'settings/settings_artwork_dialog.dart';
+import 'settings/settings_backup_dialogs.dart';
+import 'settings/settings_boss_key_dialog.dart';
+import 'settings/settings_danmaku_dialogs.dart';
+import 'settings/settings_dav_dialogs.dart';
+import 'settings/settings_dialog_common.dart';
+import 'settings/settings_download_dialogs.dart';
+import 'settings/settings_kazumi_dialog.dart';
+import 'settings/settings_player_dialogs.dart';
+import 'settings/settings_proxy_dialogs.dart';
 import 'sync_page.dart';
 import 'video_downloads_page.dart';
 
 part 'settings/backup_section.dart';
 part 'settings/common_tiles.dart';
-part 'settings/dialogs.dart';
 part 'settings/font_packs_dialog.dart';
 part 'settings/import_section.dart';
 part 'settings/runtime_tiles.dart';
@@ -180,7 +176,7 @@ class SettingsPageState extends State<SettingsPage> {
           child: SingleChildScrollView(
             child: ListenableBuilder(
               listenable: app,
-              builder: (ctx, _) => _DavServerList(app: app),
+              builder: (ctx, _) => DavServerList(app: app),
             ),
           ),
         ),
@@ -311,7 +307,7 @@ class SettingsPageState extends State<SettingsPage> {
                                     ),
                                     const SizedBox(height: 6),
                                     for (final rule in app.kazumiRules)
-                                      _KazumiRuleRow(
+                                      KazumiRuleRow(
                                         rule: rule,
                                         onDelete: () => _deleteKazumiRule(
                                           context,
@@ -334,7 +330,7 @@ class SettingsPageState extends State<SettingsPage> {
                               _ActionRow(
                                 icon: Icons.cloud_outlined,
                                 title: '网盘账户',
-                                subtitle: _driveAccountsSubtitle(app),
+                                subtitle: driveAccountsSubtitle(app),
                                 onTap: () => _openDriveAccounts(context),
                               ),
                               Divider(
@@ -441,7 +437,7 @@ class SettingsPageState extends State<SettingsPage> {
                                       ),
                                     );
                                     if (!context.mounted) return;
-                                    _settingsSnack(
+                                    settingsSnack(
                                       context,
                                       !value
                                           ? '内置播放器已改为嵌入主界面'
@@ -466,11 +462,11 @@ class SettingsPageState extends State<SettingsPage> {
                               _ActionRow(
                                 icon: Icons.image_outlined,
                                 title: 'TMDB 封面',
-                                subtitle: _tmdbCredentialLabel(
+                                subtitle: tmdbCredentialLabel(
                                   app.playerSettings.tmdbApiKey,
                                   app.playerSettings.tmdbReadToken,
                                 ),
-                                onTap: () => _openArtworkSettings(context, app),
+                                onTap: () => openArtworkSettings(context, app),
                               ),
                             ],
                           ),
@@ -898,7 +894,7 @@ class SettingsPageState extends State<SettingsPage> {
                                     '${app.playerSettings.bufferMinSec.toStringAsFixed(1)}s · '
                                     '最大缓冲 '
                                     '${app.playerSettings.bufferMaxSec.toStringAsFixed(0)}s',
-                                onTap: () => _editBufferSettings(context, app),
+                                onTap: () => editBufferSettings(context, app),
                               ),
                               SwitchListTile.adaptive(
                                 value: app.playerSettings.streamCache,
@@ -917,13 +913,13 @@ class SettingsPageState extends State<SettingsPage> {
                                 subtitle:
                                     '${app.playerSettings.streamCacheMb} MB'
                                     '（超出后按最久未使用淘汰）',
-                                onTap: () => _pickStreamCacheSize(context, app),
+                                onTap: () => pickStreamCacheSize(context, app),
                               ),
                               _ActionRow(
                                 icon: Icons.cleaning_services_outlined,
                                 title: '清空播放缓存',
                                 subtitle: '只清理边播缓存目录，不影响收藏 / 历史 / 订阅',
-                                onTap: () => _clearStreamCache(context),
+                                onTap: () => clearStreamCache(context),
                               ),
                             ],
                           ),
@@ -939,7 +935,7 @@ class SettingsPageState extends State<SettingsPage> {
                           ),
                           summary: Text(
                             '${playerFitLabel(app.playerSettings.fit)}'
-                            ' · ${_defaultPlayerLabel(app)}',
+                            ' · ${defaultPlayerLabel(app)}',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurface.withValues(
                                 alpha: 0.45,
@@ -955,7 +951,7 @@ class SettingsPageState extends State<SettingsPage> {
                                 subtitle: playerFitLabel(
                                   app.playerSettings.fit,
                                 ),
-                                onTap: () => _pickPlayerFit(context, app),
+                                onTap: () => pickPlayerFit(context, app),
                               ),
                               if (!kIsWeb &&
                                   defaultTargetPlatform ==
@@ -963,8 +959,8 @@ class SettingsPageState extends State<SettingsPage> {
                                 _ActionRow(
                                   icon: Icons.play_circle_outline_rounded,
                                   title: '默认播放器',
-                                  subtitle: _defaultPlayerLabel(app),
-                                  onTap: () => _pickDefaultPlayer(context, app),
+                                  subtitle: defaultPlayerLabel(app),
+                                  onTap: () => pickDefaultPlayer(context, app),
                                 ),
                                 _ActionRow(
                                   icon: Icons.open_in_new_rounded,
@@ -973,7 +969,7 @@ class SettingsPageState extends State<SettingsPage> {
                                       app.playerSettings.externalPlayers.isEmpty
                                       ? '未添加；可直接选择播放器 exe，无需安装识别'
                                       : '已添加 ${app.playerSettings.externalPlayers.length} 个播放器',
-                                  onTap: () => _editExternalPlayers(context),
+                                  onTap: () => editExternalPlayers(context),
                                 ),
                               ],
                             ],
@@ -1020,7 +1016,7 @@ class SettingsPageState extends State<SettingsPage> {
                                     ? '${app.xunleiAccount.displayName} · '
                                           '磁力优先走云端离线下载'
                                     : '未登录；支持账号密码（含短信验证）或刷新令牌',
-                                onTap: () => _editXunlei(context, app),
+                                onTap: () => editXunlei(context, app),
                               ),
                               SwitchListTile.adaptive(
                                 value: app.xunleiAccount.enabled,
@@ -1042,7 +1038,7 @@ class SettingsPageState extends State<SettingsPage> {
                                     ? '默认：应用数据目录/bt（点击自定义）'
                                     : app.playerSettings.magnetDownloadDir,
                                 onTap: () =>
-                                    _pickMagnetDownloadDir(context, app),
+                                    pickMagnetDownloadDir(context, app),
                               ),
                             ],
                           ),
@@ -1133,7 +1129,7 @@ class SettingsPageState extends State<SettingsPage> {
                                 title: '网络代理',
                                 // 显示实际生效的上游：跟随系统代理时能看到解析到的地址。
                                 subtitle: ProxyRuntime.instance.summary,
-                                onTap: () => _editProxy(context),
+                                onTap: () => editProxy(context),
                               ),
                             ],
                           ),
@@ -1167,15 +1163,15 @@ class SettingsPageState extends State<SettingsPage> {
                                 subtitle: app.assrtToken.isEmpty
                                     ? '未配置（SubtitleCat 免 token，仍可在线搜字幕）'
                                     : '已配置（在线字幕会同时查 assrt 与 SubtitleCat）',
-                                onTap: () => _editAssrtToken(context),
+                                onTap: () => editAssrtToken(context),
                               ),
                               _ActionRow(
                                 icon: Icons.link_rounded,
                                 title: '自定义字幕 API',
                                 subtitle: app.customSubtitleApis.trim().isEmpty
                                     ? '未配置；支持返回 JSON 列表或字幕文件的 URL 模板'
-                                    : '已配置 ${_customLineCount(app.customSubtitleApis)} 个接口',
-                                onTap: () => _editSubtitleApis(context),
+                                    : '已配置 ${customLineCount(app.customSubtitleApis)} 个接口',
+                                onTap: () => editSubtitleApis(context),
                               ),
                               SwitchListTile.adaptive(
                                 value: app.danmakuSettings.enabled,
@@ -1196,15 +1192,15 @@ class SettingsPageState extends State<SettingsPage> {
                                     '速度 ${app.danmakuSettings.speed.round()} · '
                                     '偏移 ${app.danmakuSettings.offset.toStringAsFixed(1)}s'
                                     '${app.danmakuSettings.blockWords.isEmpty ? '' : ' · 屏蔽 ${app.danmakuSettings.blockWords.length} 词'}',
-                                onTap: () => _editDanmakuStyle(context),
+                                onTap: () => editDanmakuStyle(context),
                               ),
                               _ActionRow(
                                 icon: Icons.travel_explore_rounded,
                                 title: '弹幕接口',
-                                subtitle: _danmakuEndpointsSubtitle(
+                                subtitle: danmakuEndpointsSubtitle(
                                   app.danmakuSettings,
                                 ),
-                                onTap: () => _editDanmakuEndpoints(context),
+                                onTap: () => editDanmakuEndpoints(context),
                               ),
                             ],
                           ),
@@ -1365,7 +1361,7 @@ class SettingsPageState extends State<SettingsPage> {
                                     ? '${bossKeyLabel(app.playerSettings.bossKey)}'
                                           ' · 暂停视频并收进托盘；沉浸观影模式下不生效'
                                     : '未设置 · 默认不占用任何全局热键，点此选择组合',
-                                onTap: () => _openBossKeySettings(context, app),
+                                onTap: () => openBossKeySettings(context, app),
                               ),
                             ],
                           ),
@@ -1486,11 +1482,11 @@ class SettingsPageState extends State<SettingsPage> {
 
   /// 手动检查更新：没有新版本就给一条提示，有就直接弹更新框。
   Future<void> _checkUpdates(BuildContext context) async {
-    _settingsSnack(context, '正在检查更新…');
+    settingsSnack(context, '正在检查更新…');
     final release = await UpdateService().check();
     if (!context.mounted) return;
     if (release == null) {
-      _settingsSnack(context, '已经是最新版本（v$kAppVersion）');
+      settingsSnack(context, '已经是最新版本（v$kAppVersion）');
       return;
     }
     await showUpdateDialog(context, release);
