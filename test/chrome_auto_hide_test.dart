@@ -11,9 +11,11 @@ void main() {
 
   PlayerChromeAutoHide build({
     Duration delay = const Duration(milliseconds: 50),
+    Duration exitDelay = const Duration(milliseconds: 500),
   }) {
     return PlayerChromeAutoHide(
       hideDelay: delay,
+      pointerExitDelay: exitDelay,
       isPlaying: () => playing,
       onHide: () => hideCount++,
     );
@@ -104,6 +106,39 @@ void main() {
     chrome.setHovering(false); // 本来就 false，不该重置
     await Future<void>.delayed(const Duration(milliseconds: 40));
     expect(hideCount, 1, reason: '未变化时不应延长显示时间');
+    chrome.dispose();
+  });
+
+  test('鼠标离开画面快速收起，回来恢复正常延时', () async {
+    final chrome = build(
+      delay: const Duration(milliseconds: 200),
+      exitDelay: const Duration(milliseconds: 40),
+    );
+    chrome.schedule();
+    chrome.setPointerOutside(true);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(hideCount, 1, reason: '离开后按 pointerExitDelay 收起');
+    chrome.setPointerOutside(false);
+    chrome.schedule();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(hideCount, 1, reason: '回来后恢复 hideDelay，不快速收起');
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    expect(hideCount, 2);
+    chrome.dispose();
+  });
+
+  test('悬停中离开画面立即清 hovering 并快速收起', () async {
+    final chrome = build(
+      delay: const Duration(milliseconds: 200),
+      exitDelay: const Duration(milliseconds: 40),
+    );
+    chrome.setHovering(true);
+    expect(chrome.isPending, isFalse);
+    chrome.setPointerOutside(true);
+    expect(chrome.hovering, isFalse);
+    expect(chrome.isPending, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(hideCount, 1);
     chrome.dispose();
   });
 }

@@ -3,6 +3,7 @@
 // 取链返回后仍等 dispose gate；退出后迟到回调不创建控制器、不重播。
 // 骨架按流光 test/hold_to_speed_rate_test.dart 适配（无成员/沉浸/material_ui）。
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:juju/services/py_spider_service.dart';
 import 'package:juju/services/search_service.dart';
 import 'package:juju/services/source_service.dart';
 import 'package:juju/state/app_state.dart';
+import 'package:juju/ui/pages/player/chrome_visibility.dart';
 import 'package:juju/ui/pages/player_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
@@ -359,6 +361,58 @@ void main() {
     expect(platform.callLog, isNot(contains('play:0')));
     expect(platform.disposeCalls, [0]);
     _expectNoPageException(tester);
+    await tester.pump(const Duration(seconds: 3));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows 真实播放页鼠标离开快速淡出，反复唤出仍保留语义节点', (tester) async {
+    final http = AppHttp();
+    final source = _LifecycleSource(
+      http,
+      (_) async =>
+          const PlayResult(url: 'https://example.invalid/A1.mp4', flag: 'A'),
+    );
+    final app = await _app(source, http);
+    final platform = _LifecycleVideoPlatform();
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.binding.setSurfaceSize(const Size(1280, 320));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_wrap(app, _page()));
+    await _pump(tester);
+    platform.finishOpen(0);
+    await _pump(tester);
+    final pin = find.byTooltip('窗口置顶（仅本次播放）');
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: const Offset(500, 160));
+    await pointer.moveTo(const Offset(501, 160));
+    await tester.pump(const Duration(milliseconds: 300));
+    final id = tester.getSemantics(pin).id;
+    for (var i = 0; i < 3; i++) {
+      await pointer.moveTo(const Offset(1300, 160));
+      await tester.pump(const Duration(milliseconds: 550));
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(
+        tester
+            .widget<PlayerChromeVisibility>(find.byType(PlayerChromeVisibility))
+            .visible,
+        isFalse,
+      );
+      await pointer.moveTo(const Offset(500, 160));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester
+            .widget<PlayerChromeVisibility>(find.byType(PlayerChromeVisibility))
+            .visible,
+        isTrue,
+      );
+      expect(tester.getSemantics(pin).id, id);
+    }
+    await pointer.removePointer();
+    _expectNoPageException(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    semantics.dispose();
     await tester.pump(const Duration(seconds: 3));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

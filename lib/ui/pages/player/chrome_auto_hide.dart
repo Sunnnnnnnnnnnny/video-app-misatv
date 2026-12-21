@@ -11,15 +11,20 @@ import 'dart:async';
 ///    这时候整条栏消失会直接打断操作。
 /// 3. 鼠标离开后重新开始倒计时，与「唤出后不作任何操作」行为一致。
 /// 4. 收起后移动鼠标只负责显示光标，不重新唤出控制栏。
+/// 5. 鼠标离开画面（pointerExit）后 500ms 快速收起，回来恢复正常延时。
 class PlayerChromeAutoHide {
   PlayerChromeAutoHide({
     required this.hideDelay,
+    this.pointerExitDelay = const Duration(milliseconds: 500),
     required this.onHide,
     required this.isPlaying,
   });
 
   /// 无操作多久后收起。
   final Duration hideDelay;
+
+  /// 鼠标离开画面后多久收起（比 [hideDelay] 快）。
+  final Duration pointerExitDelay;
 
   /// 真正执行收起（把 `_controls` 置 false）。
   final void Function() onHide;
@@ -32,6 +37,8 @@ class PlayerChromeAutoHide {
   /// 鼠标是否停在顶栏 / 底栏上。
   bool hovering = false;
 
+  bool _pointerOutside = false;
+
   /// 倒计时是否在走（供测试断言）。
   bool get isPending => _timer?.isActive ?? false;
 
@@ -39,10 +46,19 @@ class PlayerChromeAutoHide {
   void schedule() {
     _timer?.cancel();
     if (hovering) return;
-    _timer = Timer(hideDelay, () {
+    _timer = Timer(_pointerOutside ? pointerExitDelay : hideDelay, () {
       if (hovering || !isPlaying()) return;
       onHide();
     });
+  }
+
+  /// 离开画面时更快收起；返回画面后恢复正常等待时间。
+  /// 流光无 TV 焦点保持（focusHolding），离开时直接清 hovering。
+  void setPointerOutside(bool value) {
+    if (_pointerOutside == value) return;
+    _pointerOutside = value;
+    if (value) hovering = false;
+    schedule();
   }
 
   /// 鼠标进入 / 离开顶栏与底栏。返回是否有状态变化。

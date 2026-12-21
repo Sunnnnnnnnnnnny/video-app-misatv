@@ -4447,6 +4447,7 @@ class _PlayerPageState extends State<PlayerPage>
           : null;
       await MpvExtension.instance.open(
         playlist ?? source.url,
+        playlist: playlist != null,
         headers: playlist == null ? source.headers : const {},
         startSeconds: playlist == null ? _position.inSeconds : 0,
       );
@@ -4572,6 +4573,8 @@ class _PlayerPageState extends State<PlayerPage>
               cursor: _cursorVisible
                   ? MouseCursor.defer
                   : SystemMouseCursors.none,
+              onEnter: (_) => _chromeAutoHide.setPointerOutside(false),
+              onExit: (_) => _chromeAutoHide.setPointerOutside(true),
               // 鼠标移动只维持光标可见，不唤出控制栏（单击才唤出）。
               onHover: (_) => _onPointerMove(),
               child: Stack(

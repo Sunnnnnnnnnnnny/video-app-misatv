@@ -138,6 +138,7 @@ class DefaultExternalPlayer {
         }
         await MpvExtension.instance.open(
           playlist ?? source.url,
+          playlist: playlist != null,
           headers: playlist == null ? source.headers : const {},
           startSeconds: playlist == null ? seconds : 0,
         );
