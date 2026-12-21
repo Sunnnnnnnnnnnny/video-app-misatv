@@ -1433,6 +1433,17 @@ class SettingsPageState extends State<SettingsPage> {
                                 ),
                               ),
                               const SizedBox(height: 8),
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('启动时自动检查更新'),
+                                subtitle: const Text('仅检查流光新版本，关闭后仍可手动检查'),
+                                value: app.playerSettings.checkUpdatesOnStartup,
+                                onChanged: (value) => app.setPlayerSettings(
+                                  app.playerSettings.copyWith(
+                                    checkUpdatesOnStartup: value,
+                                  ),
+                                ),
+                              ),
                               _ActionRow(
                                 icon: Icons.system_update_alt_rounded,
                                 title: '检查更新',

@@ -410,6 +410,7 @@ class PlayerSettings {
     this.bossKey = kUnsetBossKey,
     this.useFfmpeg = true,
     this.miniWindowDragAnywhere = false,
+    this.checkUpdatesOnStartup = true,
     this.driveGuestLinks = false,
   });
   final double speed;
@@ -465,6 +466,7 @@ class PlayerSettings {
   /// 关掉保持现状：只有顶栏能拖窗口。开启后小窗里按住画面即可挪位置，
   /// 代价是小窗里画面上的左右滑动（调进度 / 音量）会被窗口拖动接管。
   final bool miniWindowDragAnywhere;
+  final bool checkUpdatesOnStartup;
 
   /// [popOutPlayer] 的实际生效值（保留一层封装，供调用方统一判断）。
   bool get effectivePopOutPlayer => popOutPlayer;
@@ -519,6 +521,7 @@ class PlayerSettings {
     bool? doubleTapPlayback,
     double? holdToSpeedRate,
     bool? miniWindowDragAnywhere,
+    bool? checkUpdatesOnStartup,
     String? tmdbApiKey,
     String? tmdbReadToken,
     String? bossKey,
@@ -557,6 +560,7 @@ class PlayerSettings {
     ),
     miniWindowDragAnywhere:
         miniWindowDragAnywhere ?? this.miniWindowDragAnywhere,
+    checkUpdatesOnStartup: checkUpdatesOnStartup ?? this.checkUpdatesOnStartup,
     tmdbApiKey: tmdbApiKey ?? this.tmdbApiKey,
     tmdbReadToken: tmdbReadToken ?? this.tmdbReadToken,
     bossKey: normalizeBossKey(bossKey ?? this.bossKey),
@@ -643,6 +647,7 @@ class PlayerSettings {
     'doubleTapPlayback': doubleTapPlayback,
     'holdToSpeedRate': holdToSpeedRate,
     'miniWindowDragAnywhere': miniWindowDragAnywhere,
+    'checkUpdatesOnStartup': checkUpdatesOnStartup,
     'tmdbApiKey': tmdbApiKey,
     'tmdbReadToken': tmdbReadToken,
     'bossKey': bossKey,
@@ -705,6 +710,7 @@ class PlayerSettings {
       holdToSpeedRate: normalizeHoldToSpeedRate(j['holdToSpeedRate']),
       // 默认关：保持「只有顶栏能拖窗口」的现状，避免误触。
       miniWindowDragAnywhere: (j['miniWindowDragAnywhere'] as bool?) ?? false,
+      checkUpdatesOnStartup: j['checkUpdatesOnStartup'] != false,
       tmdbApiKey: (j['tmdbApiKey'] ?? '').toString().trim(),
       tmdbReadToken: (j['tmdbReadToken'] ?? '').toString().trim(),
       bossKey: normalizeBossKey((j['bossKey'] ?? '').toString()),
