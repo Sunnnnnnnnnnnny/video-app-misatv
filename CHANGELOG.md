@@ -1,5 +1,15 @@
 # 更新日志
 
+## [3.4.2] — 2026-12-21
+
+重构 B2 便宜断环 + 死代码清理。Boss 2026-12-21 批准 B1–B6 一批一版慢慢做，本版是第二批：断掉审计点名的 26 文件循环依赖、删明确死代码、给 test-only 公开声明加标记。行为与界面零变化，覆盖安装即可。
+
+- **断 26 文件循环依赖**：`AppScope` 与两个全局 Notifier 原先定义在 `lib/app.dart`，而 app.dart 又组装 shell/页面，拖出 26 文件的 import 环。本版挪到独立文件 `lib/state/app_scope.dart`（本地独有新文件，不改目录/上游同名文件名），环断开。另两个小环（jar_spider↔jar_spider_android 的 export、home_cache↔home_cache_store_io 的条件 export）是平台分发结构，未动，留待后续批次评估。
+- **死代码清理（净删约 330 行）**：text_utils 前 127 行直播 M3U 解析残留（流光无直播）；6 个零引用公开函数；3 个零引用共享 Widget（AppleSectionHeader/ApplePill/SectionHeader，同步改 smoke/golden 测试并重生成 2 张 golden 基准）；2 个仅测试在用的 barrel 文件（danmaku.dart/subtitle.dart，测试改直引具体文件）。逐个 grep 验证零残留。
+- **test-only 声明标注**：123 个「跨库只有测试引用」的公开声明加 `@visibleForTesting`（如 discover 的 parseDouban* 群、subtitle 解析群、xunlei_cloud 协议函数群），以后死代码审计可自动化区分「有意暴露给单测」与真死代码。跳过 viewer_identity（成员档案预埋，待 Boss 定性）与 kUnsetBossKey。meta 转为直接依赖，纯 Dart 服务层只引 meta 不引 flutter。
+- **没动的**：14 个内置源；无直播/TV/一起看/功能 tab/推送；导入只在设置；选择器只在设置；审计跳 JAR 站；直播站过滤；网盘登录保留；换源保集保进度未碰；不改目录/上游同名文件名。Web/macOS 平台层、viewer_identity、Boss 键、history_page 水波纹（留 B4）未动。
+- **验证状态（如实）**：见开发日志 `docs/DEV-LOG-v3.4.2.md`。analyze 无问题；本地全量 test 1464 过 / 53 skip / 2 已知 JVM 本机失败（CI Windows 通过）；golden 本地零 diff（CI 跳过，平台字体差异）。真机待验：冷启动进首页、tab 切换、设置/搜索/播放各打开一次确认与 v3.4.1 无异；既有未验项继续。
+
 ## [3.4.1] — 2026-12-21
 
 重构 B1 安全网补强。Boss 2026-12-21 批准 B1–B6 一批一版慢慢做，本版是第一批：只补测试网（smoke/golden/coverage 基线），生产代码原则上 0 行，唯一例外是新测试抓出的一个真 bug 小修。功能与界面零变化，覆盖安装即可。
