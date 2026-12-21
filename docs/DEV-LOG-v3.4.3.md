@@ -73,4 +73,18 @@ Boss 键去留、history_page 水波纹（留 B4）未动。
 
 ## 5. 发版
 
-（发版后补记：tag / CI / 双包大小 / 直链验证。）
+tag `v3.4.3` → `08c17ed`，远端 main/selective 同步（Git Data
+API 复制，5 commit SHA 一致）。自动 Release + 双端构建，
+CI 四条全绿（push Liuguang build / Create Release / Build
+Android APK / Liuguang build release）。安卓
+Liuguang-android-v3.4.3-arm64.apk 85,556,063 B；Windows
+Liuguang-windows-v3.4.3-x64.zip 213,173,021 B；直链 Range
+206 验证。Release:
+https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.3
+
+注：首次打 tag（aaf0a29）CI 格式检查失败——
+settings_proxy_dialogs 的 foundation import 是格式化后补加
+的、import 顺序不合 dart format。链接未交付，取消在跑构建、
+删除 Release 与 tag，修格式（08c17ed）后重新打 tag 发版；
+全仓 `dart format --set-exit-if-changed lib test` 已本地
+验过 0 changed。
