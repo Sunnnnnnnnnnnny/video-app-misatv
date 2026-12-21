@@ -19,6 +19,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/poster_card.dart';
+part 'home_page_sections.dart';
 
 /// 只有明确标记为豆瓣/推荐型的源才用全源搜索代替详情页。
 ///
@@ -647,50 +648,11 @@ class _HomePageState extends State<HomePage> {
     if (site != null && isDriveConfigSource(site) && _driveConfigFallback) {
       // 根部不用 LayoutBuilder（见下方主分支注释：SliverFillRemaining
       // 查询内在高度时它在 debug 下抛异常）；宽度取 MediaQuery，等价。
-      return Builder(
-        builder: (context) {
-          final width = MediaQuery.sizeOf(context).width;
-          final isNarrow = width < 720;
-          return Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: width),
-              child: CustomScrollView(
-                controller: _scrollController,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        isNarrow ? 18 : 28,
-                        8,
-                        isNarrow ? 18 : 28,
-                        12,
-                      ),
-                      child: _Header(hidden: 0),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 760),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-                          child: DriveConfigPanel(
-                            app: app,
-                            site: site,
-                            classNames: [
-                              for (final c in _data?.classes ?? const [])
-                                c.name,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+      return _DriveConfigFallbackView(
+        app: app,
+        site: site,
+        classNames: [for (final c in _data?.classes ?? const []) c.name],
+        scrollController: _scrollController,
       );
     }
 
@@ -706,7 +668,6 @@ class _HomePageState extends State<HomePage> {
     // 始终占满视口宽度，改用 MediaQuery 宽度，等价且不再触发内在高度查询。
     return Builder(
       builder: (context) {
-        final theme = Theme.of(context);
         final waterfall = app.homeBrowseMode == 1;
         final width = MediaQuery.sizeOf(context).width;
         final isNarrow = width < 720;
@@ -801,53 +762,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     if (_folders.isNotEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            isNarrow ? 18 : 28,
-                            0,
-                            isNarrow ? 18 : 28,
-                            8,
-                          ),
-                          child: Row(
-                            children: [
-                              TextButton.icon(
-                                onPressed: _leaveFolder,
-                                icon: const Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  _folders.last.parentName.isEmpty
-                                      ? '返回分类'
-                                      : '返回「${_folders.last.parentName}」',
-                                ),
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _folders
-                                      .map((folder) => folder.name)
-                                      .join(' / '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.55),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      _FolderBreadcrumb(
+                        folders: _folders,
+                        isNarrow: isNarrow,
+                        onLeaveFolder: _leaveFolder,
                       ),
                     if (_loading && !_revalidating) ...[
                       SliverToBoxAdapter(
@@ -899,74 +817,15 @@ class _HomePageState extends State<HomePage> {
                       )
                     else ...[
                       if (_revalidating)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              isNarrow ? 18 : 28,
-                              0,
-                              isNarrow ? 18 : 28,
-                              10,
-                            ),
-                            child: Row(
-                              children: [
-                                const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    '正在更新「${site.displayName}」的最新内容…',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: theme.colorScheme.onSurface
-                                              .withValues(alpha: 0.6),
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        _RevalidatingBanner(
+                          siteName: site.displayName,
+                          isNarrow: isNarrow,
                         ),
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          isNarrow ? 18 : 28,
-                          4,
-                          isNarrow ? 18 : 28,
-                          12,
-                        ),
-                        sliver: SliverGrid(
-                          gridDelegate: gridDelegate,
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final item = _items[index];
-                            // 云盘配置操作项不用海报卡片：蜘蛛给的 vod_pic 是图床
-                            // URL，缺参数/签名时图床回一张 HTTP 200 的错误图
-                            // （白底裂图 + 「参数错误」四字），Flutter 认为加载
-                            // 成功，errorBuilder 永远不触发。只画图标 + 名字，
-                            // 点按走网盘配置面板（_openDetail 里拦截）。
-                            if (isDriveConfigItem(item)) {
-                              return _DriveConfigTile(
-                                item: item,
-                                onTap: () => _openDetail(context, item),
-                              );
-                            }
-                            return PosterCard(
-                              item: item,
-                              badge: item.isFolder ? '分类' : '',
-                              onTap: () => _openDetail(context, item),
-                              onSecondaryLongPress: () =>
-                                  AppScope.of(context).requestSearch(item.name),
-                            );
-                          }, childCount: _items.length),
-                        ),
+                      _HomePosterGrid(
+                        items: _items,
+                        gridDelegate: gridDelegate,
+                        isNarrow: isNarrow,
+                        onOpenDetail: _openDetail,
                       ),
                     ],
                     if (!_loading && _items.isNotEmpty && _tid != null)
@@ -1004,42 +863,12 @@ class _HomePageState extends State<HomePage> {
                 ),
                 // 换页模式不展示「回到顶部」；瀑布模式保留。
                 if (waterfall)
-                  Positioned(
-                    right: 18,
-                    bottom: 16,
-                    child: IgnorePointer(
-                      ignoring: !_showBackToTop,
-                      child: AnimatedOpacity(
-                        opacity: _showBackToTop ? 1 : 0,
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        child: Tooltip(
-                          message: '回到顶部',
-                          child: Material(
-                            color: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.9),
-                            elevation: 3,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => _scrollController.animateTo(
-                                0,
-                                duration: const Duration(milliseconds: 320),
-                                curve: Curves.easeOutCubic,
-                              ),
-                              child: SizedBox(
-                                width: 42,
-                                height: 42,
-                                child: Icon(
-                                  Icons.vertical_align_top_rounded,
-                                  size: 20,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                  _BackToTopButton(
+                    visible: _showBackToTop,
+                    onTap: () => _scrollController.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
                     ),
                   ),
               ],
