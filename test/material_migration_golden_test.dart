@@ -68,28 +68,31 @@ void main() {
                   color: AppleTokens.card(b),
                   borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
                 ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.subscriptions_outlined),
-                      title: const Text('订阅与站点'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {},
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    ListTile(
-                      leading: const Icon(Icons.cloud_outlined),
-                      title: const Text('网盘账户'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {},
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    SwitchListTile(
-                      title: const Text('启动时检查更新'),
-                      value: true,
-                      onChanged: (_) {},
-                    ),
-                  ],
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.subscriptions_outlined),
+                        title: const Text('订阅与站点'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {},
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      ListTile(
+                        leading: const Icon(Icons.cloud_outlined),
+                        title: const Text('网盘账户'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {},
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      SwitchListTile(
+                        title: const Text('启动时检查更新'),
+                        value: true,
+                        onChanged: (_) {},
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
