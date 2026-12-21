@@ -1,7 +1,7 @@
 // B3 拆分：自 settings dialogs.dart 独立成库（行为零变化）。
-import 'package:flutter/foundation.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../state/app_scope.dart';
