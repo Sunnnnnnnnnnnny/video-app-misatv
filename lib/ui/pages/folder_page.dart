@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../models/site_config.dart';
 import '../../models/vod.dart';
 import '../spider_action_opener.dart';

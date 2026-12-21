@@ -7,33 +7,18 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 
 import 'core/platform/window_service.dart';
 import 'core/theme/app_theme.dart';
+import 'state/app_scope.dart';
 import 'state/app_state.dart';
+
 import 'ui/shell/app_shell.dart';
 import 'ui/widgets/app_backdrop.dart';
 import 'ui/widgets/app_title_bar.dart';
 import 'ui/widgets/update_gate.dart';
 
-class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({super.key, required AppState state, required super.child})
-    : super(notifier: state);
-
-  static AppState of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
-    assert(scope != null, 'AppScope not found');
-    return scope!.notifier!;
-  }
-}
-
-/// 是否显示自绘窗口标题栏：只在首页 / 底部导航各页显示。
-///
-/// 进入详情、播放器、直播播放等**带返回按钮**的二级页面时隐藏，让内容铺满整个
-/// 窗口；返回上一层后自动恢复。只统计 [PageRoute]，对话框 / 底部弹层不影响。
-final ValueNotifier<bool> appTitleBarVisible = ValueNotifier<bool>(true);
-
-/// 全局 Navigator：流转接收等需要在任意位置执行返回 / 导航时使用。
-final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'app-navigator',
-);
+// B2 断环：AppScope/appTitleBarVisible/appNavigatorKey 已挪到
+// state/app_scope.dart；此处 export 兼容既有测试 import 与上游对位，
+// lib 内新代码请直接 import state/app_scope.dart。
+export 'state/app_scope.dart';
 
 class _AppTitleBarObserver extends NavigatorObserver {
   final Set<Route<dynamic>> _pages = <Route<dynamic>>{};

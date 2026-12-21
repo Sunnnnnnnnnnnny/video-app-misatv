@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../widgets/library_tabs.dart';
 import '../widgets/page_title_bar.dart';
 import 'favorites_page.dart';

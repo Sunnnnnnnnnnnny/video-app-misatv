@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../models/download_task.dart';
 import '../../models/video_download_record.dart';
 import '../../services/download/video_download_manager.dart';

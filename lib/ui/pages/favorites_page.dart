@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../models/user_data.dart';
 import '../../models/vod.dart';
 import '../../state/app_state.dart';

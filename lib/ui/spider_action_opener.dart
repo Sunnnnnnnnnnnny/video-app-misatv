@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../app.dart';
+import '../state/app_scope.dart';
 import '../core/logging/app_log.dart';
 import '../models/site_config.dart';
 import '../models/spider_action.dart';

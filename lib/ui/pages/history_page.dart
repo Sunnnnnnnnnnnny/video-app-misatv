@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/utils/text_utils.dart';
 import '../../models/site_config.dart';
 import '../../models/user_data.dart';

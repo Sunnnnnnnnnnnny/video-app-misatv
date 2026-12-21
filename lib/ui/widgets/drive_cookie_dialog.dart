@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/logging/app_log.dart';
 import '../../services/drive/baidu_session.dart';
 import '../../services/drive/bili_session.dart';

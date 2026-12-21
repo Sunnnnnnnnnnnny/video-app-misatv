@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/app_version.dart';
 import '../../core/theme/apple_tokens.dart';
 import '../../core/logging/app_log.dart';

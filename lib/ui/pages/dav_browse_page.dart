@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../models/dav.dart';
 import '../../models/vod.dart';
 import '../../services/player/external_players.dart';

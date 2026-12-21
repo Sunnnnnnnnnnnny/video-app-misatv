@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/errors/app_error.dart';
 import '../../services/webdav/dav_service.dart';
 import '../../state/app_state.dart';

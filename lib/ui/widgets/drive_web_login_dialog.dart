@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/logging/app_log.dart';
 import '../../services/jar_spider_service.dart';
 import '../../services/drive/baidu_session.dart';

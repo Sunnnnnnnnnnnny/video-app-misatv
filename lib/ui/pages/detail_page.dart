@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import '../../core/platform/window_service.dart';

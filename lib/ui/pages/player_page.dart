@@ -11,7 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
 import 'player/chrome_auto_hide.dart';

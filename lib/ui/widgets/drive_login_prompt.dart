@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../services/drive/drive_line_hint.dart';
 import 'drive_cookie_dialog.dart';
 import 'drive_web_login_dialog.dart';

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../models/site_config.dart';
 import '../../state/app_state.dart';
 import 'accordion_row.dart';

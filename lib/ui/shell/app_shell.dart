@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/theme/apple_tokens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/responsive.dart';

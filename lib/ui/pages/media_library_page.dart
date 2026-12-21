@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../core/errors/app_error.dart';
 import '../../models/local_media.dart';
 import '../../models/media_server.dart';

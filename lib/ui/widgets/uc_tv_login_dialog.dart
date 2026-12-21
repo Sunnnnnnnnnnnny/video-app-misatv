@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app.dart';
+import '../../state/app_scope.dart';
 import '../../services/uc_tv_token_service.dart';
 
 /// UC TV 授权：扫码后把 token 对写入本机（非会员 UC 原画所需）。
