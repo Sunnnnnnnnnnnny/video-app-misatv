@@ -193,5 +193,21 @@ flutter）；换源硬规则（按集名/集号匹配、缺集不回退第 1 集
 
 ## 6. 发版补记（2026-12-21）
 
-（待 CI 全绿后追加：推送方式、tag、CI 三条状态、双包大小与直链
-验证、上游基线推进。）
+- 推送：本地 8 个 commit（8a76d76/376ab8d/127ab97/df1bf5d/627b0ff/
+  cc3b8ab/893924f/fcc8f01）经 GitHub REST Git Data API 复制到远端，
+  SHA 逐一一致，main 与 selective/upstream-features 同步到
+  fcc8f01，tag v3.3.1 指向 fcc8f01。脚本存目标 hidden_files/
+  release-v3.3.1/。
+- 自动发版链路：Create Release on tag 成功（RELEASE_PAT 刷新后
+  第二次正式发版），Release 自动创建并触发双端构建，无需 API 兜底。
+- CI 全绿：Liuguang build（push main）success、Build Android APK
+  （release）success、Liuguang build（release/Windows）success；
+  Windows job 本版新增 shims 重建+ZIP 双份 SHA-256 校验三步
+  首次实跑通过。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.3.1
+  - Liuguang-android-v3.3.1-arm64.apk，85,515,101 B
+  - Liuguang-windows-v3.3.1-x64.zip，213,139,307 B
+  - 双包直链 range 请求验证 206 可下载。
+- 上游基线推进到本批四组（0cb0f71/a8d4692/f671b97/2b5640d）区域；
+  范围外 f8512dc（semantics crash+material_ui）未取，下次每日检查
+  与该基线对比，暂缓池见 §2，不要重复汇报。
