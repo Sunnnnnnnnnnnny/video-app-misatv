@@ -1,5 +1,14 @@
 # 更新日志
 
+## [3.4.7] — 2026-12-21
+
+重构 B6b 核心路径纯逻辑外抽（jar_spider）。Boss 2026-12-21 批准 B1–B6 一批一版慢慢做，本版是最后一批 B6 的第二个子批：把 JAR 蜘蛛 jar_spider（6,121 行单类）里的无状态纯逻辑抽到本地独有新文件，原文件留薄转发与 re-export。行为与界面零变化，覆盖安装即可。
+
+- **jar_spider 纯逻辑外抽**：文件头纯函数（首页条目合并、JAR 字节判定、嗷呜壳/B 站线路/shim 失效判定、网盘负缓存 key）、预热 key、首页首次调用重试判定、网盘线路判定（夸克/UC/百度/B 站/115/迅雷/光鸭）、本机 chunk 地址判定与 thread/chunk 调参、响应头定位、payload shim 合成与 AwInit 垫片、尾部数据类共 21 项 → `lib/services/jar_spider/jar_pure_logic.dart`（446 行）；jar_spider.dart 6,121 → 5,710 行。原 import 路径经 re-export 保持，私有类用 typedef 别名、静态方法薄转发，全部调用点零改动；`_invoke`、进程/dex 转换/常驻 host/扫码桥本体、时序、重试、超时、回调顺序一律未动。
+- **测试补强**：新增 10 条纯逻辑单测钉住抽取前行为（预热 key、重试判定、网盘线路顺序、chunk/proxy 判定等）；既有 aowu/chunk/drive_share_key/home_merge/payload_shim/配置对话框测试继续通过。
+- **没动的**：14 个内置源；无直播/TV/一起看/功能 tab/推送；导入只在设置；选择器只在设置；审计跳 JAR 站；直播站过滤；网盘登录保留；换源保集保进度未碰；不改目录/上游同名文件名。Web/macOS 平台层、viewer_identity、Boss 键去留未动。
+- **验证状态（如实）**：见开发日志 `docs/DEV-LOG-v3.4.7.md`。analyze 无问题；全仓 format 0 changed；本地全量 test 见开发日志（2 已知 JVM 本机失败，CI Windows 通过）；golden 本地零 diff（CI 跳过，平台字体差异）。真机待验：JAR 蜘蛛站首页/搜索/播放各抽查一个、网盘线路播放一集，与 v3.4.6 无异；既有未验项继续。
+
 ## [3.4.6] — 2026-12-21
 
 重构 B6a 核心路径纯逻辑外抽（relay）。Boss 2026-12-21 批准 B1–B6 一批一版慢慢做，本版是最后一批 B6 的第一个子批：把本地中继 local_relay_io（2,946 行单类）里的无状态纯逻辑抽到本地独有新文件，原文件留薄转发。行为与界面零变化，覆盖安装即可。
