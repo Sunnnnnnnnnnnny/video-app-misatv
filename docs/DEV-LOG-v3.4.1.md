@@ -75,8 +75,8 @@ B4 build 瘦身时顺手；不影响功能。
   runtime_direct JVM 本机失败，Windows/macOS 才过、CI 绿；
   golden 本地跑、CI 跳过）。
 - coverage 基线：lcov 覆盖 lib 281/366 个文件，行覆盖 23,035/48,273 = 47.7%；分域 ui/widgets 33.1%（40 文件）、ui/pages 36.9%（34）、services 54.5%（155）、state 39.8%、core 50.5%；19 个 >50 行文件零命中（多为平台/进程本体，本机跑不了）。此为 B1 基线，后续批次以此对照不退步。
-- CI：见发版补记（本文件随 tag 提交，CI 结果发版后补记）。
-- 双包：见发版补记。
+- CI 三条全绿：Create Release on tag、Build Android APK（release）、Liuguang build（release + push main，含 Windows flutter test，golden CI 跳过）。tag `00b7fd9`，远端 main/selective 同步至发版补记 commit。
+- 双包：安卓 `Liuguang-android-v3.4.1-arm64.apk` 85,554,803 B；Windows `Liuguang-windows-v3.4.1-x64.zip` 213,167,799 B；Release https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.1 ，双直链 Range 请求 206 验证可下载。
 
 ## 4. 没动的（铁律核对）
 
