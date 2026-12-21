@@ -1555,7 +1555,10 @@ class _SettingsCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: child,
+        // B1 smoke 暴露：卡片 DecoratedBox 直接包 ListTile 会触发
+        // framework 断言且水波纹被底色盖住；透明 Material 让
+        // ListTile 在卡片内自绘背景/水波，视觉底色不变。
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
@@ -1742,7 +1745,12 @@ class _SectionState extends State<_Section> {
                   horizontal: 16,
                   vertical: 6,
                 ),
-                child: showBody ? widget.child : widget.summary!,
+                // 同 _SettingsCard：透明 Material 隔开卡片底色与内部
+                // ListTile，避免 framework 断言且水波纹被底色盖住。
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: showBody ? widget.child : widget.summary!,
+                ),
               ),
             ),
         ],

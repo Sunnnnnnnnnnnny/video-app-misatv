@@ -58,10 +58,16 @@ class AppleGroup extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppleTokens.radiusGroup),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: separated,
+      // 透明 Material 隔开卡片底色与行内 InkWell/ListTile：
+      // 否则水波纹画在更外层 Material 上被卡片底色盖住，
+      // ListTile 还会触发 framework 断言（B1 smoke 暴露）。
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: separated,
+        ),
       ),
     );
   }
