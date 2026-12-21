@@ -83,3 +83,18 @@
   Release + 双端构建。CI 结果、双包大小、直链验证见发版补记。
 - 真机清单 v3.4.7 版：本版新项在前（JAR 站抽查），旧勾选保留。
 - 下一子批 B6c：player chrome 纯逻辑外抽（播放主流程不动）。
+
+## 5. 发版补记（2026-12-21）
+
+- tag `v3.4.7` 指向 `46b2bd2`（2 个 commit 经 GitHub REST
+  Git Data API 复制推送，本地/远端 SHA 逐一一致；main 与
+  selective/upstream-features 同步快进）。
+- CI 四条全绿：push main（Liuguang build）、Create Release
+  on tag、Build Android APK（release）、Liuguang build
+  （release，Windows）。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.7
+  - 安卓 `Liuguang-android-v3.4.7-arm64.apk` 85,557,973 字节
+  - Windows `Liuguang-windows-v3.4.7-x64.zip` 213,180,422 字节
+  - 双包直链 Range 请求均返回 206 验证通过。
+- 真机清单 v3.4.7 版 80 项（本版 4 新项在前、旧勾选保留）：
+  workspace/proactivity/liuguang-v3.4.7-verification-checklist.html
