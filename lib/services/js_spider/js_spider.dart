@@ -9,6 +9,7 @@ import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/logging/app_log.dart';
 import '../../core/net/url_utils.dart';
 import '../../core/utils/file_url.dart';
 import '../../models/site_config.dart';
@@ -16,6 +17,7 @@ import '../../models/vod.dart';
 import '../movie_parser.dart';
 import '../play_result_parser.dart';
 import '../drive/drive_ext.dart';
+import 'js_android_curl_runtime.dart';
 import 'js_spider_worker.dart';
 import 'js_asset_key.dart';
 import 'node_cat_vod.dart';
@@ -50,6 +52,19 @@ class JsSpiderService {
 
   /// 注入 `local` 的种子键（如 UC TV Token 的 `Wex_ucpan_token`）。
   final Map<String, String> Function()? localSeed;
+
+  // ADR 003：worker spawn 的可选 curl 通道参数（上游 #97 选择性合并）。
+  // Windows/macOS/Linux 路径与历史一致（全为 null）；Android 在
+  // `_ensureWorker` spawn 前解析内置运行时并赋值：
+  //   jsCurlExe  ← MethodChannel(com.juju.player/node)#nativeLibraryDir
+  //                拼 <dir>/libcurl.so 并 exists 校验；
+  //   jsCaBundle ← 释放 assets/curl_runtime/cacert.pem 后的绝对路径；
+  //   jsTempDir  ← getTemporaryDirectory()/juju_js 专用可写目录。
+  // 解析失败保持 null，worker 回退探测 /system/bin/curl，缺失即
+  // curl_unavailable（不再尝试不存在的 /usr/bin/curl）。
+  String? jsCurlExe;
+  String? jsCaBundle;
+  String? jsTempDir;
 
   final Map<String, _CachedScript> _scripts = {};
   final Map<String, String> _libs = {};
@@ -253,6 +268,19 @@ class JsSpiderService {
     final receive = ReceivePort();
     try {
       await _loadLibs();
+      // ADR 003：Android 上在 spawn 前一次性解析内置 curl
+      // （nativeLibraryDir/libcurl.so + 释放 CA + 专用 temp 目录）。
+      // 失败时 ensureAndroidCurlRuntime 已记录日志并返回 null，三字段保持
+      // null，worker 沿用系统 curl 探测 / curl_unavailable 回退。
+      if (Platform.isAndroid && jsCurlExe == null) {
+        final runtime = await ensureAndroidCurlRuntime();
+        if (runtime != null) {
+          jsCurlExe = runtime.curlExe;
+          jsCaBundle = runtime.caBundle;
+          jsTempDir = runtime.tempDir;
+        }
+      }
+      _attachCurlLogPort(handle);
       final support = await getApplicationSupportDirectory();
       // 每个执行器使用独立的 local 存储文件，避免多个 isolate 同时写同一份
       // 脚本本地状态；slot 0 沿用旧的 js_local.json，保证默认单执行器升级不丢状态。
@@ -274,7 +302,20 @@ class JsSpiderService {
       });
       handle.isolate = await Isolate.spawn(
         jsSpiderWorkerMain,
-        {'ready': receive.sendPort, 'libs': _libs, 'storage': storage},
+        {
+          'ready': receive.sendPort,
+          'libs': _libs,
+          'storage': storage,
+          // ADR 003：Android 内置 curl 注入；未赋值时为 null，worker 经
+          // JsCurlLocator 解析（Windows curl.exe、macOS/Linux /usr/bin/curl、
+          // Android 探测 /system/bin/curl，缺失返回 curl_unavailable）。
+          'curlExe': jsCurlExe,
+          'caBundle': jsCaBundle,
+          'tempDir': jsTempDir,
+          // worker→host 结构化 curl 诊断（jsCurlLog），与 ready 端口分离，
+          // 长期有效；ready 端口在启动完成后立即关闭。
+          'logPort': handle.logPort!.sendPort,
+        },
         onError: receive.sendPort,
         onExit: receive.sendPort,
         errorsAreFatal: false,
@@ -329,6 +370,7 @@ class JsSpiderService {
   void _restartWorker(int slot) {
     if (slot < 0 || slot >= _workers.length) return;
     final handle = _workers[slot];
+    // 刻意保留 handle.logPort：新 isolate spawn 时复用同一 SendPort/ReceivePort。
     handle.port = null;
     handle.readySites.clear();
     final isolate = handle.isolate;
@@ -351,6 +393,30 @@ class JsSpiderService {
     }
   }
 
+  /// 为 worker 句柄挂载长期 curl 诊断端口（ADR 003）。
+  ///
+  /// worker 经该端口发送 `{op: 'jsCurlLog', level, event, kind, status, ...}`，
+  /// 主 isolate 统一转入 [AppLog]（tag `js-curl`）落盘；端口随 handle 存活，
+  /// 仅在 [_disposeWorkers] 时关闭，避免与启动后即关闭的 ready 端口混用。
+  void _attachCurlLogPort(_JsWorkerHandle handle) {
+    if (handle.logPort != null) return;
+    final port = ReceivePort();
+    port.listen((message) {
+      if (message is! Map || message['op'] != 'jsCurlLog') return;
+      final text = message['message']?.toString() ?? '';
+      if (text.isEmpty) return;
+      final level = message['level']?.toString() ?? 'w';
+      if (level == 'i') {
+        AppLog.i('js-curl', text);
+      } else if (level == 'e') {
+        AppLog.e('js-curl', text);
+      } else {
+        AppLog.w('js-curl', text);
+      }
+    });
+    handle.logPort = port;
+  }
+
   void _disposeWorkers() {
     for (final handle in _workers) {
       try {
@@ -362,6 +428,8 @@ class JsSpiderService {
       handle.port = null;
       handle.isolate = null;
       handle.readySites.clear();
+      handle.logPort?.close();
+      handle.logPort = null;
     }
     _workers.clear();
   }
@@ -575,6 +643,10 @@ class _CachedScript {
 class _JsWorkerHandle {
   Isolate? isolate;
   SendPort? port;
+
+  /// 该 worker 生命周期内长期存在的 curl 诊断端口（ADR 003），
+  /// worker 重启时复用，dispose 时才关闭。
+  ReceivePort? logPort;
   Future<void>? starting;
   final Set<String> readySites = {};
 }

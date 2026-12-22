@@ -85,5 +85,7 @@ flutter:
     - assets/jvm/
     - assets/jvm/shell-real/
     - assets/aria2/
+    # 安卓 JS 蜘蛛内置 curl 的 cacert.pem / 许可证 / manifest（构建期生成，目录常驻）。
+    - assets/curl_runtime/
     # 内置源清单：用户在设置页手动点「导入默认源」（见 lib/services/builtin_sources.dart）。
     - assets/builtin-sources.json
