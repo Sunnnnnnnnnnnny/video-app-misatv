@@ -227,6 +227,25 @@ class _PlayDiagnosisBodyState extends State<PlayDiagnosisBody> {
               ' · 屏幕刷新率 ${report.displayRefreshHz?.toStringAsFixed(1) ?? '未知'} Hz'
               '（标称值，不代表实际呈现帧率）',
             ),
+          if (report.renderStats case final stats?) ...[
+            Text(
+              'D3D11 纹理 ${stats['textureWidth']}×${stats['textureHeight']} · 解码器 ${stats.decoder}',
+            ),
+            Text(
+              'MDK 渲染 ${stats['renders']} 次 · 同时间戳 ${stats['repeatedPts']} 次'
+              '${stats.renderFps == null ? '' : ' · 最近 ${stats.renderFps!.toStringAsFixed(1)} 次/秒'}',
+            ),
+            Text(
+              '纹理复制 ${stats['copies']} 次 · 复用 ${stats['reused']} 次 · 取用前更新 ${stats['superseded']} 次',
+            ),
+            if (stats['copies'] > 0)
+              Text(
+                '平均每次复制提交 ${(stats['submitUs'] / stats['copies']).round()} μs（CPU 端）',
+              ),
+            if (_unevenCadence(report.sourceFps, report.displayRefreshHz))
+              const Text('按原速播放时，屏幕刷新率与片源帧率不成整数倍，移动镜头可能不均匀。'),
+            const Text('渲染次数不等于屏幕实际显示帧数。'),
+          ],
           if (report.performance case final perf?)
             Text(
               '性能窗口：回调 ${perf.toJson()['playerCallbacks']} 次'
@@ -542,4 +561,11 @@ class _RecentLineStatsBodyState extends State<RecentLineStatsBody> {
       ),
     );
   }
+}
+
+// 兼容 23.976/119.88、29.97/60 等近似整数倍，不据此推断解码丢帧。
+bool _unevenCadence(double? fps, double? hz) {
+  if (fps == null || hz == null || fps < 1 || hz < 1) return false;
+  final ratio = hz / fps;
+  return (ratio - ratio.round()).abs() > 0.01;
 }

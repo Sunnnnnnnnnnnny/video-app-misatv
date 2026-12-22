@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart' show visibleForTesting;
 
 import 'player_fit.dart';
+import 'windows_render.dart';
 
 class FavoriteItem {
   const FavoriteItem({
@@ -413,6 +414,7 @@ class PlayerSettings {
     this.tmdbReadToken = '',
     this.bossKey = kUnsetBossKey,
     this.useFfmpeg = true,
+    this.windowsRender = const WindowsRender(),
     this.miniWindowDragAnywhere = false,
     this.checkUpdatesOnStartup = true,
     this.driveGuestLinks = false,
@@ -424,6 +426,9 @@ class PlayerSettings {
   /// 封装与编码（与 FongMi/TV 同款解码能力），关掉则回落到系统 ExoPlayer。
   /// 桌面端始终使用 fvp，该开关仅影响安卓。
   final bool useFfmpeg;
+
+  /// Windows MDK 渲染偏好（上游 94b532f）；默认全为现行为。
+  final WindowsRender windowsRender;
 
   /// 播放失败时自动换线路；当前源线路耗尽后搜索其他源的相同片名。
   final bool autoSwitchLine;
@@ -530,10 +535,12 @@ class PlayerSettings {
     String? tmdbReadToken,
     String? bossKey,
     bool? useFfmpeg,
+    WindowsRender? windowsRender,
     bool? driveGuestLinks,
   }) => PlayerSettings(
     speed: speed ?? this.speed,
     useFfmpeg: useFfmpeg ?? this.useFfmpeg,
+    windowsRender: windowsRender ?? this.windowsRender,
     autoPlayNext: autoPlayNext ?? this.autoPlayNext,
     autoSwitchLine: autoSwitchLine ?? this.autoSwitchLine,
     magnetDownloadDir: magnetDownloadDir ?? this.magnetDownloadDir,
@@ -624,6 +631,7 @@ class PlayerSettings {
   Map<String, dynamic> toJson() => {
     'speed': speed,
     'useFfmpeg': useFfmpeg,
+    'windowsRender': windowsRender.toJson(),
     'autoPlayNext': autoPlayNext,
     'autoSwitchLine': autoSwitchLine,
     'magnetDownloadDir': magnetDownloadDir,
@@ -667,6 +675,7 @@ class PlayerSettings {
     return PlayerSettings(
       speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
       useFfmpeg: (j['useFfmpeg'] as bool?) ?? true,
+      windowsRender: WindowsRender.fromJson(j['windowsRender']),
       autoPlayNext: (j['autoPlayNext'] as bool?) ?? true,
       autoSwitchLine: (j['autoSwitchLine'] as bool?) ?? false,
       magnetDownloadDir: (j['magnetDownloadDir'] ?? '').toString().trim(),

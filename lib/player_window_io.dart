@@ -41,7 +41,6 @@ import 'ui/widgets/drive_web_login_dialog.dart';
 /// 本机中继（9978 被主窗口占用时自动换临时端口），然后只渲染播放器页。
 /// 主窗口的 UI 不会被遮挡。
 Future<void> runStandalonePlayerWindow(String payloadPath) async {
-  setupPlayerEngine();
   final imageCache = PaintingBinding.instance.imageCache;
   imageCache.maximumSizeBytes = 48 << 20;
   imageCache.maximumSize = 220;
@@ -75,6 +74,7 @@ Future<void> runStandalonePlayerWindow(String payloadPath) async {
   }
 
   final store = await LocalStore.create();
+  setupPlayerEngine(store.loadPlayerSettings().windowsRender);
   final http = AppHttp();
   final driveTokens = <String, String>{};
   final driveSeed = <String, String>{};

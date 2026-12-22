@@ -202,6 +202,7 @@ class PlayDiagnosisReport {
     this.sourceFps,
     this.displayRefreshHz,
     this.performance,
+    this.renderStats,
   });
 
   final String requestId;
@@ -242,6 +243,7 @@ class PlayDiagnosisReport {
   final double? sourceFps;
   final double? displayRefreshHz;
   final PlayPerformanceSample? performance;
+  final WindowsRenderStats? renderStats;
 
   Map<String, dynamic> toJson() => {
     'schema': 'play-diagnosis/v1',
@@ -268,6 +270,7 @@ class PlayDiagnosisReport {
     if (sourceFps != null) 'sourceFps': sourceFps,
     if (displayRefreshHz != null) 'displayRefreshHz': displayRefreshHz,
     if (performance != null) 'performanceWindow': performance!.toJson(),
+    if (renderStats != null) 'windowsRender': renderStats!.toJson(),
     'bufferingCount': bufferingCount,
     'bufferingTotalMs': bufferingTotalMs,
     'playbackObserved': playbackObserved,
@@ -626,4 +629,5 @@ class _RequestRecord {
   double? sourceFps;
   double? displayRefreshHz;
   PlayPerformanceSample? performance;
+  WindowsRenderStats? renderStats;
 }

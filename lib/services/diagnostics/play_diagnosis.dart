@@ -15,8 +15,10 @@ import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart' show visibleForTesting;
 
 import 'play_performance.dart';
+import 'windows_render_stats.dart';
 
 export 'play_performance.dart';
+export 'windows_render_stats.dart';
 
 part 'play_diagnosis_models_part.dart';
 part 'play_diagnosis_recorder_part.dart';

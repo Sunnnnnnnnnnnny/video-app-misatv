@@ -150,8 +150,6 @@ Future<void> _bootstrap(
     }
   });
 
-  setupPlayerEngine();
-
   // 数据与运行时默认放在软件安装目录（<exe>/userdata），实现便携/绿色版；
   // 安装目录不可写（Program Files 等）时回落到系统默认目录。
   // v2.0.0 起不迁移旧版数据：包名与应用名已变，旧版是一只独立应用，
@@ -194,6 +192,8 @@ Future<void> _bootstrap(
     AppLog.w('app', 'LocalStore 首次创建失败，重试一次', e);
     store = await LocalStore.create();
   }
+  // Windows 渲染偏好在注册引擎时一次性生效，必须等 LocalStore 就绪。
+  setupPlayerEngine(store.loadPlayerSettings().windowsRender);
   // 窗口尺寸记忆存在便携目录的偏好里，必须等 LocalStore 就绪后再建窗口。
   await setupDesktopWindow(size: store.loadWindowSize());
   final http = AppHttp();

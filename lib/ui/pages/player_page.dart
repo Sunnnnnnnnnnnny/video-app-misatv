@@ -23,6 +23,7 @@ import 'player/seek_gesture.dart';
 import 'player/subtitle_menu.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/logging/log_redact.dart';
+import '../../core/platform/player_engine.dart';
 import '../../core/platform/sleep_inhibitor.dart';
 import '../../core/platform/window_service.dart';
 import '../../models/player_fit.dart';

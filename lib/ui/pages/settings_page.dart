@@ -17,6 +17,7 @@ import '../../models/player_fit.dart';
 import '../../models/site_config.dart';
 import '../../models/source_health.dart';
 import '../../models/user_data.dart';
+import '../../models/windows_render.dart';
 import '../../services/bundled_runtime.dart';
 import '../../services/update/update_service.dart';
 import '../../services/drive_login_service.dart';
@@ -278,6 +279,14 @@ class SettingsPageState extends State<SettingsPage> {
                             defaultTargetPlatform ==
                                 TargetPlatform.android) ...[
                           _DecoderSection(app: app),
+                          const SizedBox(height: 16),
+                        ],
+                        // Windows MDK 渲染偏好（上游 94b532f）：仅 Windows
+                        // 内置播放器有实际作用，其他平台不显示死开关。
+                        if (!kIsWeb &&
+                            defaultTargetPlatform ==
+                                TargetPlatform.windows) ...[
+                          _WindowsRenderSection(app: app),
                           const SizedBox(height: 16),
                         ],
                         _BufferCacheSection(app: app),

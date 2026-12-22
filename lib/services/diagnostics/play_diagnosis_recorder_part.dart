@@ -200,6 +200,7 @@ class PlayDiagnosisRecorder {
     );
     request.attempts.add(attempt);
     request.latestAttempt = attempt;
+    request.renderStats = null;
     return token;
   }
 
@@ -299,6 +300,12 @@ class PlayDiagnosisRecorder {
     if (sample.notable || request.performance?.notable != true) {
       request.performance = sample;
     }
+  }
+
+  void recordWindowsRender(int requestId, WindowsRenderStats stats) {
+    final request = _requests[requestId];
+    if (request == null || request.ephemeral || !request.playing) return;
+    request.renderStats = stats;
   }
 
   void setPlaybackRates(
@@ -856,6 +863,7 @@ class PlayDiagnosisRecorder {
       sourceFps: request.sourceFps,
       displayRefreshHz: request.displayRefreshHz,
       performance: request.performance,
+      renderStats: request.renderStats,
       bufferingCount: bufferingCount,
       bufferingTotalMs: bufferingMs,
       recorded:

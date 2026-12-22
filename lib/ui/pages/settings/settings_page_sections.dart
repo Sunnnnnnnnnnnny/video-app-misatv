@@ -1241,3 +1241,94 @@ class _AboutSection extends StatelessWidget {
     );
   }
 }
+
+/// 设置「播放」页 Windows 视频渲染分组（上游 94b532f 选择性合并，
+/// 仅 Windows 显示，条件留在 build）。默认全为现行为。
+class _WindowsRenderSection extends StatelessWidget {
+  const _WindowsRenderSection({required this.app});
+
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final value = app.playerSettings.windowsRender;
+    void update(WindowsRender v) =>
+        app.setPlayerSettings(app.playerSettings.copyWith(windowsRender: v));
+    return _Section(
+      title: '视频渲染',
+      collapsible: true,
+      initiallyExpanded: false,
+      trailing: Text(
+        '${value.decoder.label} · ${value.limit.label}',
+        style: theme.textTheme.labelSmall,
+      ),
+      summary: Text(
+        'Windows 内置 MDK 播放器的解码与纹理选项，默认即现行为',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('适用于 Windows 内置 MDK 播放器。更改解码或纹理选项后，请重启应用。'),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<WindowsDecoder>(
+            key: ValueKey(value.decoder),
+            initialValue: value.decoder,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '视频解码器'),
+            items: [
+              for (final item in WindowsDecoder.values)
+                DropdownMenuItem(value: item, child: Text(item.label)),
+            ],
+            onChanged: (v) {
+              if (v != null) update(value.copyWith(decoder: v));
+            },
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<TextureLimit>(
+            key: ValueKey(value.limit),
+            initialValue: value.limit,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '输出纹理尺寸'),
+            items: [
+              for (final item in TextureLimit.values)
+                DropdownMenuItem(value: item, child: Text(item.label)),
+            ],
+            onChanged: (v) {
+              if (v != null) update(value.copyWith(limit: v));
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '限制输出可降低显存占用，不改变片源。匹配窗口仅在开播时取尺寸，之后全屏可能变模糊。',
+            style: theme.textTheme.bodySmall,
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('复用未变化的纹理（实验性）'),
+            subtitle: const Text('仅在两次取图间没有新渲染时跳过复制。出现画面异常时请关闭。'),
+            value: value.reuse,
+            onChanged: (v) => update(value.copyWith(reuse: v)),
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('视频性能统计'),
+            subtitle: const Text('点播时在播放诊断和本地日志中记录渲染、复制和界面耗时。下次播放生效。'),
+            value: value.statistics,
+            onChanged: (v) => update(value.copyWith(statistics: v)),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => update(const WindowsRender()),
+              child: const Text('恢复渲染默认值'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
