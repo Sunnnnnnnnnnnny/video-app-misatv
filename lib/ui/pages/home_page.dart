@@ -79,6 +79,10 @@ class _HomePageState extends State<HomePage> {
   /// 这时不再显示骨架屏（已有内容可看），只在网格上方挂一条「正在更新」。
   bool _revalidating = false;
 
+  /// 刷新返回空结果、正在显示上次目录（上游 a2a82a2）：不冲掉已有
+  /// 内容，网格上方挂提示条可手动刷新。
+  bool _cachedOnly = false;
+
   /// 配置源（云盘配置 / 配置中心）拉不到原生首页时，回落到宿主自建的网盘面板。
   bool _driveConfigFallback = false;
 
@@ -250,6 +254,7 @@ class _HomePageState extends State<HomePage> {
     // 部分加固壳在桌面端会卡在解包 / 初始化，首页永远等不到结果。
     final configSource = site != null && isDriveConfigSource(site);
     if (configSource) _driveConfigFallback = false;
+    _cachedOnly = false;
     if (site == null) {
       _loadSeq++;
       _stopSlowHint();
@@ -363,6 +368,19 @@ class _HomePageState extends State<HomePage> {
           );
       if (!mounted || seq != _loadSeq) return;
       _stopSlowHint();
+      // 已显示上次目录时刷新返回空：保留旧条目（分类有新的就换新的），
+      // 不把整页冲成空态；配置源仍走网盘面板回落，不在此保留。
+      if (_items.isNotEmpty && result.items.isEmpty && !configSource) {
+        final freshClasses = _visibleClasses(app, result.classes);
+        setState(() {
+          if (freshClasses.isNotEmpty) {
+            _data = CmsResult(classes: freshClasses, items: _items.toList());
+          }
+          _loading = _slowLoading = _revalidating = false;
+          _cachedOnly = true;
+        });
+        return;
+      }
       final visible = _visibleItems(app, result.items);
       final classes = _visibleClasses(app, result.classes);
       final data = CmsResult(
@@ -820,6 +838,16 @@ class _HomePageState extends State<HomePage> {
                         _RevalidatingBanner(
                           siteName: site.displayName,
                           isNarrow: isNarrow,
+                        ),
+                      if (_cachedOnly && _tid == null)
+                        SliverToBoxAdapter(
+                          child: ListTile(
+                            title: const Text('站点未返回新内容，正在显示上次的目录'),
+                            trailing: TextButton(
+                              onPressed: _retry,
+                              child: const Text('刷新'),
+                            ),
+                          ),
                         ),
                       _HomePosterGrid(
                         items: _items,

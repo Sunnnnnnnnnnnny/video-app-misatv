@@ -22,6 +22,7 @@ import '../../core/utils/file_url.dart';
 import '../../models/site_config.dart';
 import '../../models/spider_dialog.dart';
 import '../../models/vod.dart';
+import 'catalog_fallback.dart';
 import '../drive/baidu_native.dart';
 import '../drive/drive_descriptor.dart';
 import '../drive/drive_ext.dart';
@@ -565,6 +566,7 @@ class JarSpiderService {
         );
         if (extra.trim().isNotEmpty) {
           final more = MovieParser.parseJson(extra);
+          if (classes.isEmpty) classes = more.classes;
           final extraItems = MovieParser.toItems(more.movie, site.key);
           if (extraItems.isNotEmpty) {
             final before = items.length;
@@ -581,21 +583,13 @@ class JarSpiderService {
       }
     }
     if (items.isEmpty && classes.isNotEmpty) {
-      try {
-        final fallback = await category(site, classes.first.id, '1', const {});
-        if (fallback.items.isNotEmpty) {
-          return CmsResult(
-            classes: classes,
-            items: fallback.items,
-            page: fallback.page,
-            pagecount: fallback.pagecount == 0 ? 1 : fallback.pagecount,
-            total: fallback.total == 0 ? fallback.items.length : fallback.total,
-            homeFallback: true,
-          );
-        }
-      } catch (_) {
-        // 回退失败不影响分类浏览
-      }
+      // 首页只有分类、没有条目时回落到分类内容（最多试三个分类，
+      // 推荐/筛选类常不返回第一页）；分类必须一起带回去。
+      final fallback = await firstAvailableCategory(
+        classes,
+        (id) => category(site, id, '1', const {}),
+      );
+      if (fallback != null) return fallback;
     }
     return CmsResult(
       classes: classes,
