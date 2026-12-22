@@ -63,6 +63,7 @@ import '../../services/player/skip_segments.dart';
 import '../../services/player/sleep_timer.dart';
 import '../../services/player/track_language.dart';
 import '../../services/relay/local_relay.dart';
+import '../../services/relay/play_response_watch.dart';
 import '../../services/relay/play_seek_probe.dart';
 import '../../services/relay/play_speed_meter.dart';
 import '../../services/jar_spider/hyms_native.dart';
@@ -1286,7 +1287,11 @@ class _PlayerPageState extends State<PlayerPage>
           'url=${redactUrl(source.url)}',
     );
     var attemptInitialized = false;
+    PlayResponseWatch? responseWatch;
     try {
+      if (LocalRelay.instance.isRelayUrl(source.url)) {
+        responseWatch = PlayResponseWatch.start(source.url);
+      }
       final controller = VideoPlayerController.networkUrl(
         Uri.parse(source.url),
         httpHeaders: source.headers,
@@ -1338,6 +1343,7 @@ class _PlayerPageState extends State<PlayerPage>
         }
       } finally {
         deathWatch.cancel();
+        responseWatch?.close();
       }
       _diagStageEnd(diag, PlayStage.init);
       attemptInitialized = true;
@@ -1511,9 +1517,14 @@ class _PlayerPageState extends State<PlayerPage>
         return false;
       }
       final timedOut = e is TimeoutException;
-      final diagFailure = timedOut
+      // 初始化期间中继实测的上游状态（上游 a2a82a2）：明确被拒时
+      // 不再按超时/格式猜测，也不再等满重试链。
+      final upstreamStatus = attemptInitialized ? null : responseWatch?.status;
+      final rejected = upstreamStatus != null && upstreamStatus >= 400;
+      final diagFailure = timedOut && !rejected
           ? DiagnoseFailure.initTimeout
           : PlayDiagnosisRecorder.classifyFailure(
+              upstreamStatus: upstreamStatus,
               kind:
                   _looksLikeDashUrl(target.url) ||
                       PlayPageUnwrap.isDriveCdnUrl(target.url)
@@ -1556,6 +1567,27 @@ class _PlayerPageState extends State<PlayerPage>
           startMs: startMs,
           retryOf: seq,
           remainingChoices: remainingChoices.skip(1).toList(growable: false),
+          stayPaused: stayPaused,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
+        );
+      }
+      // 已经明确收到 HTTP 拒绝，先用源在同一集提供的其他清晰度。
+      // 只消费本次取链的去重候选，不循环重取同一个失效地址。
+      final backupChoices =
+          remainingChoices ??
+          _episodeQualities?.backups(target) ??
+          const <PlayResult>[];
+      if (!autoAttempt &&
+          const {403, 404, 410}.contains(upstreamStatus) &&
+          backupChoices.isNotEmpty) {
+        AppLog.w('player', '上游 HTTP $upstreamStatus，尝试同集备用清晰度');
+        return _openEpisode(
+          index: index,
+          play: backupChoices.first,
+          startMs: startMs,
+          retryOf: seq,
+          remainingChoices: backupChoices.skip(1).toList(growable: false),
           stayPaused: stayPaused,
           validateSourceDurationMs: validateSourceDurationMs,
           confirmedContinuation: confirmedContinuation,
@@ -1726,7 +1758,9 @@ class _PlayerPageState extends State<PlayerPage>
       // 网络或防盗链问题，换线路才有用 —— 给出可操作的说明，而不是英文原文。
       // 实测：wex 的 BiliGuard（高中课堂 / 少儿教育）只下发 dash+xml。
       final dashLine = _looksLikeDashUrl(target.url);
-      final message = timedOut
+      final message = rejected
+          ? '上游服务器返回 HTTP $upstreamStatus，请切换线路或更新订阅'
+          : timedOut
           ? '播放器加载超时：该线路可能是 4K / HDR 或编码不受支持，请换线路或改用外部播放器'
           : dashLine
           ? '该线路是 DASH(MPD) 格式，内置播放内核不支持；请切换到其它线路'

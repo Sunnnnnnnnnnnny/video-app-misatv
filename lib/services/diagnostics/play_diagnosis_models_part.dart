@@ -54,6 +54,7 @@ enum DiagnoseFailure {
   linkFailed,
   parseFailed,
   relayFailed,
+  upstreamForbidden,
   initTimeout,
   initFailed,
   formatError,

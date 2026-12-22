@@ -30,6 +30,7 @@ class PlayDiagnosisText {
     DiagnoseFailure.linkFailed => '取链失败',
     DiagnoseFailure.parseFailed => '解析失败',
     DiagnoseFailure.relayFailed => '中继失败',
+    DiagnoseFailure.upstreamForbidden => '上游服务器拒绝访问（HTTP 403）',
     DiagnoseFailure.initTimeout => '初始化超时',
     DiagnoseFailure.initFailed => '初始化失败',
     DiagnoseFailure.formatError => '格式错误或不受支持',

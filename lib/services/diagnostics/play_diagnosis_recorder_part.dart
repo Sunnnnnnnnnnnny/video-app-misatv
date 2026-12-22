@@ -48,10 +48,17 @@ class PlayDiagnosisRecorder {
 
   /// 账号登录失效 / 取链超时等分类仅由调用方给定的固定枚举决定。
   static DiagnoseFailure classifyFailure({
+    int? upstreamStatus,
     String? kind,
     String? message,
     bool timedOut = false,
   }) {
+    // 中继实测的上游状态优先于异常文案猜测（上游 a2a82a2）。
+    if (upstreamStatus == 403) return DiagnoseFailure.upstreamForbidden;
+    if (upstreamStatus == 401) return DiagnoseFailure.authExpired;
+    if (upstreamStatus != null && upstreamStatus >= 400) {
+      return DiagnoseFailure.linkFailed;
+    }
     final text = (message ?? '').toLowerCase();
     if (text.contains('登录') ||
         text.contains('cookie') ||
@@ -907,6 +914,7 @@ class PlayDiagnosisRecorder {
         return const [AdviceCode.reloginAccount, AdviceCode.switchLine];
       case DiagnoseFailure.linkTimeout:
         return const [AdviceCode.retry, AdviceCode.switchLine];
+      case DiagnoseFailure.upstreamForbidden:
       case DiagnoseFailure.linkFailed:
         return const [AdviceCode.switchLine, AdviceCode.switchSource];
       case DiagnoseFailure.parseFailed:
