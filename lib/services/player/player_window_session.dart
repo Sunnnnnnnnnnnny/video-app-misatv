@@ -40,7 +40,7 @@ class VodWindowSession {
     'flag': flag,
     'episodeIndex': episodeIndex,
     'episodes': episodes.map((e) => e.toJson()).toList(),
-    'initialPlay': initialPlay?.toJson(),
+    'initialPlay': initialPlay?.toJson(includeAlternatives: true),
     'startPositionMs': startPositionMs,
     'ephemeral': ephemeral,
     'loadFullDetail': loadFullDetail,
