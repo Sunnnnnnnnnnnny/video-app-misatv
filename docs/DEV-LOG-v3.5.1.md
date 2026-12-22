@@ -113,6 +113,26 @@ source_web_fallback（硬编码两站不在 14 源内）、时间轴标签
   （本版安卓仅源目录与清晰度数据层）。既有未验项继续
   （含删旧订阅重导入 14 源）。
 
-## 6. 发版补记
+## 6. 发版补记（2026-12-22）
 
-见文末追加（CI 结果、双包大小、直链验证）。
+- 本地验证：format 全仓 609 文件 0 changed；analyze 无问题；
+  全量 flutter test +1624 ~60 −2（2 为已知 JVM 本机失败
+  runtime_direct，CI Windows 通过；golden 在全量内零差异，
+  本版无视觉变化，清晰度入口仅多清晰度时出现）。
+- tag `v3.5.1` 指向 `7f1c280`（8 个 commit 经 GitHub REST
+  Git Data API 复制推送，本地/远端 SHA 逐一一致；main 与
+  selective/upstream-features 同步快进）。
+- CI 四条全绿：push main（Liuguang build，含 format/
+  analyze/全量 test 与 Windows 原生探针编译）、Create
+  Release on tag、Build Android APK（release）、Liuguang
+  build（release，Windows 打包）。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.5.1
+  - 安卓 `Liuguang-android-v3.5.1-arm64.apk` 86,501,108 字节
+    （v3.5.0 为 86,487,998，+13,110）
+  - Windows `Liuguang-windows-v3.5.1-x64.zip` 213,238,482 字节
+    （v3.5.0 为 213,198,068，+40,414）
+  - 双包直链 Range 请求均返回 206 验证通过。
+- 合并记录：hidden_files/merge-v171-batch3-2026-12-22.md。
+  上游 v1.7.1 三批至此全部完成；合并基线推进到上游
+  a2a82a2/94b532f 的非 UI 部分（UI 重做/TV/导航位置/
+  网盘分享浏览明确不取，见第 3 节）。
