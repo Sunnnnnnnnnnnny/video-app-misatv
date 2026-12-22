@@ -480,6 +480,12 @@ class _PlayerPageState extends State<PlayerPage>
   int _diagLastPositionMs = 0;
   DiagnoseFailure _lastDiagFailure = DiagnoseFailure.unknown;
   _PerformanceLog? _performanceLog;
+
+  // Windows 的纹理由内核独立提交。进度回调只通知实际需要刷新的区域，
+  // 不反复构建视频、焦点树和整组控制栏。（上游 a2a82a2）
+  final _timelineTick = ValueNotifier<int>(0);
+  final _danmakuTick = ValueNotifier<int>(0);
+  final _detailsTick = ValueNotifier<int>(0);
   bool _diagHadRequest = false;
 
   /// 光标自动隐藏的计时器（只负责光标）。
@@ -797,6 +803,7 @@ class _PlayerPageState extends State<PlayerPage>
     final controller = _controller;
     if (controller == null || !mounted || _exiting) return;
     final value = controller.value;
+    final previousResolution = _resolutionLabel;
     _syncResolutionLabel(value);
     // libmdk 对未知时长的直播会给一个接近 Duration 上限的时长；识别到以后
     // 不再显示进度、弹幕与片头片尾逻辑。
@@ -807,18 +814,47 @@ class _PlayerPageState extends State<PlayerPage>
         _lastGoodPositionMs = value.position.inMilliseconds;
       }
     }
-    setState(() {
-      _live = live;
+    final positionChanged = _position != value.position;
+    // 纯进度回调（Windows）：只刷时间轴/弹幕/详情分区，不整页 setState。
+    final progressOnly =
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows &&
+        value.isInitialized &&
+        !_resolving &&
+        !value.hasError &&
+        !value.isCompleted &&
+        _error.isEmpty &&
+        _playing == value.isPlaying &&
+        _buffering == value.isBuffering &&
+        _live == live &&
+        _duration == value.duration &&
+        previousResolution == _resolutionLabel &&
+        (value.isPlaying || _cursorVisible);
+    if (progressOnly) {
       _position = value.position;
-      _duration = value.duration;
-      _playing = value.isPlaying;
-      _buffering = value.isBuffering;
-      if (!value.isPlaying) _cursorVisible = true;
-      if (value.hasError) {
-        _error = value.errorDescription ?? '播放失败';
-        _buffering = false;
+      if (_controls && !_mini && !live) _timelineTick.value++;
+      if (positionChanged &&
+          _danmakuEnabled &&
+          _danmaku.isNotEmpty &&
+          !live &&
+          !_mini) {
+        _danmakuTick.value++;
       }
-    });
+      if (_detailsVisible && !_mini) _detailsTick.value++;
+    } else {
+      setState(() {
+        _live = live;
+        _position = value.position;
+        _duration = value.duration;
+        _playing = value.isPlaying;
+        _buffering = value.isBuffering;
+        if (!value.isPlaying) _cursorVisible = true;
+        if (value.hasError) {
+          _error = value.errorDescription ?? '播放失败';
+          _buffering = false;
+        }
+      });
+    }
     _syncBufferingHint(_buffering);
     _diagTrackBuffering(value);
     _performanceLog?.update(value);
@@ -3804,6 +3840,9 @@ class _PlayerPageState extends State<PlayerPage>
     _exiting = true;
     WidgetsBinding.instance.removeObserver(this);
     _stopPerformanceLog();
+    _timelineTick.dispose();
+    _danmakuTick.dispose();
+    _detailsTick.dispose();
     _diagClosePlayback();
     _holdRateChipTimer?.cancel();
     _holdRateChipTimer = null;
@@ -4037,7 +4076,7 @@ class _PlayerPageState extends State<PlayerPage>
     _updateDetailsStats();
     _detailsTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateDetailsStats();
-      if (mounted) setState(() {});
+      if (mounted) _detailsTick.value++;
     });
   }
 
@@ -4740,23 +4779,26 @@ class _PlayerPageState extends State<PlayerPage>
                       fit: StackFit.expand,
                       children: [
                         _videoView(),
-                        DanmakuOverlay(
-                          items: _danmaku,
-                          position:
-                              _position +
-                              Duration(
-                                milliseconds:
-                                    (_app.danmakuSettings.offset * 1000)
-                                        .round(),
-                              ),
-                          enabled: _danmakuEnabled && !_live && !_mini,
-                          playing: _playing && !_buffering && !_resolving,
-                          rate: _rate,
-                          fontSize: _app.danmakuSettings.fontSize,
-                          opacity: _app.danmakuSettings.opacity,
-                          speed: _app.danmakuSettings.speed,
-                          density: _app.danmakuSettings.density,
-                          regionRatio: _app.danmakuSettings.regionRatio,
+                        ListenableBuilder(
+                          listenable: _danmakuTick,
+                          builder: (context, _) => DanmakuOverlay(
+                            items: _danmaku,
+                            position:
+                                _position +
+                                Duration(
+                                  milliseconds:
+                                      (_app.danmakuSettings.offset * 1000)
+                                          .round(),
+                                ),
+                            enabled: _danmakuEnabled && !_live && !_mini,
+                            playing: _playing && !_buffering && !_resolving,
+                            rate: _rate,
+                            fontSize: _app.danmakuSettings.fontSize,
+                            opacity: _app.danmakuSettings.opacity,
+                            speed: _app.danmakuSettings.speed,
+                            density: _app.danmakuSettings.density,
+                            regionRatio: _app.danmakuSettings.regionRatio,
+                          ),
                         ),
                         if (_bufferingHint || _resolving)
                           const Center(
@@ -4893,7 +4935,11 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                         _seekDragHud(),
                         _androidBrightnessHud(),
-                        if (_detailsVisible && !_mini) _detailsOverlay(context),
+                        if (_detailsVisible && !_mini)
+                          ListenableBuilder(
+                            listenable: _detailsTick,
+                            builder: (context, _) => _detailsOverlay(context),
+                          ),
                       ],
                     ),
                   ),
@@ -4953,7 +4999,10 @@ class _PlayerPageState extends State<PlayerPage>
                                 ],
                               ),
                             ),
-                          _bottomBar(context),
+                          ListenableBuilder(
+                            listenable: _timelineTick,
+                            builder: (context, _) => _bottomBar(context),
+                          ),
                         ],
                       ),
                     ),

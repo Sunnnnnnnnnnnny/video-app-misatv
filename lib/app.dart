@@ -60,6 +60,66 @@ class _AppTitleBarObserver extends NavigatorObserver {
 
 final NavigatorObserver _titleBarObserver = _AppTitleBarObserver();
 
+/// 业务数据变化仍通过 AppScope 通知页面，只有窗口配置变化才重建
+/// MaterialApp（上游 94b532f 选择性合并；流光无沉浸模式，元组去掉该项）。
+class WindowSettingsBuilder extends StatefulWidget {
+  const WindowSettingsBuilder({
+    super.key,
+    required this.state,
+    required this.builder,
+  });
+
+  final AppState state;
+  final WidgetBuilder builder;
+
+  @override
+  State<WindowSettingsBuilder> createState() => _WindowSettingsBuilderState();
+}
+
+class _WindowSettingsBuilderState extends State<WindowSettingsBuilder> {
+  (Color, ThemeMode, bool) get _settings {
+    final app = widget.state;
+    return (
+      app.accentColor,
+      app.themeMode,
+      app.playerSettings.checkUpdatesOnStartup,
+    );
+  }
+
+  late (Color, ThemeMode, bool) _previous;
+
+  @override
+  void initState() {
+    super.initState();
+    _previous = _settings;
+    widget.state.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(WindowSettingsBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.state != widget.state) {
+      oldWidget.state.removeListener(_changed);
+      widget.state.addListener(_changed);
+    }
+    _previous = _settings;
+  }
+
+  void _changed() {
+    final next = _settings;
+    if (_previous != next) setState(() => _previous = next);
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
 class JuJuApp extends StatelessWidget {
   const JuJuApp({super.key, required this.state, this.rootBuilder});
 
@@ -75,9 +135,9 @@ class JuJuApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      child: AnimatedBuilder(
-        animation: state,
-        builder: (context, _) {
+      child: WindowSettingsBuilder(
+        state: state,
+        builder: (context) {
           final seed = state.accentColor;
           return MaterialApp(
             title: '流光',
