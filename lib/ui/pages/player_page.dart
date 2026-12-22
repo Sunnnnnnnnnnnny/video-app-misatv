@@ -14,6 +14,7 @@ import 'package:video_player/video_player.dart';
 import '../../state/app_scope.dart';
 import '../../core/utils/responsive.dart';
 import '../parse_play.dart';
+import 'player/android_video_release.dart';
 import 'player/player_chrome_logic.dart';
 import 'player/chrome_auto_hide.dart';
 import 'player/chrome_visibility.dart';
@@ -310,6 +311,9 @@ class _PlayerPageState extends State<PlayerPage>
   double _lastSecondaryTapDx = 0;
 
   bool _landscapeUiApplied = false;
+  bool _exiting = false;
+  // 旧页异步释放播放器时，不能覆盖新播放页的屏幕方向。
+  final _androidDisplay = AndroidVideoDisplay();
   static const MethodChannel _androidDeviceChannel = MethodChannel(
     'com.juju.player/sleep_inhibitor',
   );
@@ -653,6 +657,7 @@ class _PlayerPageState extends State<PlayerPage>
       return;
     }
     _opened = true;
+    if (_isAndroid) _androidDisplay.claim();
     _app = AppScope.of(context);
     // 安卓端：用户开启 FFmpeg 内核时让 fvp 接管 video_player（桌面端已在启动处注册）。
     _ensureFvp();
@@ -767,7 +772,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _onPlayerValue() {
     final controller = _controller;
-    if (controller == null || !mounted) return;
+    if (controller == null || !mounted || _exiting) return;
     final value = controller.value;
     _syncResolutionLabel(value);
     // libmdk 对未知时长的直播会给一个接近 Duration 上限的时长；识别到以后
@@ -855,7 +860,9 @@ class _PlayerPageState extends State<PlayerPage>
     bool confirmedContinuation = false,
   }) async {
     final app = _app;
-    if (!mounted || index < 0 || index >= _episodes.length) return false;
+    if (!mounted || _exiting || index < 0 || index >= _episodes.length) {
+      return false;
+    }
     // 媒体库的 initialPlay 只携带条目标识。每次起播（含切集）都要向
     // 对应服务器重新获取当前 MediaSourceId 和 PlaySessionId。
     final mediaServer = _detail.sourceKey.startsWith('media:');
@@ -2684,8 +2691,14 @@ class _PlayerPageState extends State<PlayerPage>
     Duration wait = const Duration(seconds: 5),
   }) async {
     final old = _controller;
-    _controller = null;
     if (old == null) return;
+    // 硬筛选和自动换线可能直接等待释放。Android 必须立即触发旧视图卸载，
+    // 等 SurfaceView 拆除完成再释放控制器（上游 830f0b1）。
+    if (_isAndroid && mounted) {
+      setState(() => _controller = null);
+    } else {
+      _controller = null;
+    }
     old.removeListener(_onPlayerValue);
     // 先断开旧画面和声音，再释放其取流会话。即使原生销毁阻塞也不继续播放。
     // 自动换线同理：旧线路的转发会话必须先掐掉，否则它会继续占着带宽。
@@ -2696,6 +2709,10 @@ class _PlayerPageState extends State<PlayerPage>
     _deadControllerPending = false;
 
     Future<void> retire() async {
+      if (_isAndroid) {
+        await releaseAndroidVideo(old);
+        return;
+      }
       if (old.value.isInitialized) {
         try {
           await Future.wait<void>([old.pause(), old.setVolume(0)])
@@ -3689,6 +3706,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   @override
   void dispose() {
+    _exiting = true;
     WidgetsBinding.instance.removeObserver(this);
     _diagClosePlayback();
     _holdRateChipTimer?.cancel();
@@ -3742,7 +3760,22 @@ class _PlayerPageState extends State<PlayerPage>
     _volumeHudTimer?.cancel();
     _fsAnim.dispose();
     _controller?.removeListener(_onPlayerValue);
-    _controller?.dispose();
+    if (_isAndroid) {
+      // 等 SurfaceView 拆除完成再释放控制器，系统栏/方向也在释放后
+      // 恢复，避免解绑期间转屏（上游 830f0b1）。流光无沉浸模式，
+      // keepLandscape 恒 false。
+      unawaited(
+        _androidDisplay.close(
+          _controller,
+          pending: _controllerDisposePending,
+          keepLandscape: false,
+          restoreBars: _landscapeUiApplied || _fullscreen,
+          restoreOrientation: _opened,
+        ),
+      );
+    } else {
+      _controller?.dispose();
+    }
     final isDesktop =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
@@ -3753,14 +3786,15 @@ class _PlayerPageState extends State<PlayerPage>
     // 锁定的方向解除，交还系统。
     if (_fullscreen && isDesktop) {
       setWindowFullscreen(false);
-    } else if (_fullscreen && !isDesktop) {
+    } else if (!_isAndroid && _fullscreen && !isDesktop) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    } else if (_landscapeUiApplied && !isDesktop) {
+    } else if (!_isAndroid && _landscapeUiApplied && !isDesktop) {
       // 手动切方向隐藏了系统栏，离开播放器恢复（与全屏恢复一致）。
+      // Android 走 _androidDisplay.close，释放后再恢复。
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     // 移动端：离开播放器时恢复方向（手动切过方向也解除锁定），交还系统。
-    if (_opened && _isMobile) {
+    if (_opened && _isMobile && !_isAndroid) {
       unawaited(
         SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
       );
@@ -4446,7 +4480,10 @@ class _PlayerPageState extends State<PlayerPage>
       return const SizedBox.expand();
     }
     final value = controller.value;
-    final video = VideoPlayer(controller);
+    final video = VideoPlayer(
+      controller,
+      key: _isAndroid ? ObjectKey(controller) : null,
+    );
     final aspect = value.aspectRatio <= 0 ? 16 / 9 : value.aspectRatio;
     final width = value.size.width <= 0 ? 1280.0 : value.size.width;
     final height = value.size.height <= 0 ? 720.0 : value.size.height;
@@ -4484,6 +4521,24 @@ class _PlayerPageState extends State<PlayerPage>
 
   @override
   Widget build(BuildContext context) {
+    final page = _buildPage(context);
+    if (!_isAndroid) return page;
+    return PopScope<Object?>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) return;
+        // 包括系统手势返回。趁 Surface 还在，停止送帧，并作废正在初始化的旧请求。
+        _exiting = true;
+        _openSeq++;
+        final controller = _controller;
+        if (controller != null && controller.value.isInitialized) {
+          unawaited(controller.pause().catchError((_) {}));
+        }
+      },
+      child: page,
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: AnimatedBuilder(

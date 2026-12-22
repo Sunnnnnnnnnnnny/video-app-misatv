@@ -546,6 +546,11 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    "awaitVideoSurfaceDisposal" -> {
+                        // Flutter 已在卸载帧发出 platform_views.dispose。和平台视图
+                        // 一样在主线程处理，再排到队尾，等原生 Surface 回调退出。
+                        mainHandler.post { result.success(null) }
+                    }
                     else -> result.notImplemented()
                 }
             }
