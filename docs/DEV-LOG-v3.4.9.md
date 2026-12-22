@@ -68,8 +68,11 @@ a2a82a2/94b532f 第 3 批。未动：14 内置源、无直播/TV/一起看/
   parse_service + local_relay + play_relay 55 过；
   android_video_release + player_lifecycle 7 过；
   player_lifecycle（含长闲置）5 过。
-- `flutter analyze`（全仓）与全仓 format、全量 `flutter test`
-  结果见发版补记（推前在确切发布树上跑）。
+- 全仓 `dart format --set-exit-if-changed lib test`：594 文件
+  0 changed。`flutter analyze`（全仓）：No issues found。
+- 本地全量 `flutter test`：+1523 ~53 −2（基线 1512 + 本版
+  11；2 失败为已知 runtime_direct JVM 本机用例，CI Windows
+  通过；golden 在全量内本地零 diff，CI 跳过）。
 
 ## 4. 发版
 
@@ -82,6 +85,17 @@ a2a82a2/94b532f 第 3 批。未动：14 内置源、无直播/TV/一起看/
   与安卓各一）；带标记 md5 的 JAR 源 Windows 能打开（若有）；
   既有未验项继续。
 
-## 5. 发版补记
+## 5. 发版补记（2026-12-22）
 
-（CI 完成后补记）
+- tag `v3.4.9` 指向 `e220241`（6 个 commit 经 GitHub REST
+  Git Data API 复制推送，本地/远端 SHA 逐一一致；main 与
+  selective/upstream-features 同步快进）。
+- CI 四条全绿：push main（Liuguang build）、Create Release
+  on tag、Build Android APK（release，含新增 Maven 镜像
+  步骤）、Liuguang build（release，Windows）。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.4.9
+  - 安卓 `Liuguang-android-v3.4.9-arm64.apk` 85,563,578 字节
+  - Windows `Liuguang-windows-v3.4.9-x64.zip` 213,186,153 字节
+  - 双包直链 Range 请求均返回 206 验证通过。
+- 合并记录：hidden_files/merge-v171-batch1-2026-12-22.md。
+  第 2 批 #97、第 3 批 a2a82a2/94b532f 非 UI 部分待续。
