@@ -64,6 +64,24 @@ extension _PlayerPlaybackExt on _PlayerPageState {
                       onTap: _showAudioTracks,
                     ),
                   item(
+                    icon: Icons.high_quality_outlined,
+                    title: '清晰度',
+                    subtitle: _qualityOptions.length > 1
+                        ? _qualitySummary
+                        : '$_qualitySummary · 暂无其他清晰度',
+                    enabled: _qualityOptions.length > 1,
+                    onTap: _showQuality,
+                  ),
+                  item(
+                    icon: Icons.link_rounded,
+                    title: '复制视频链接',
+                    subtitle: _currentVideoLink != null
+                        ? '复制当前线路和清晰度的播放直链'
+                        : '当前视频暂无可复制的播放直链',
+                    enabled: _currentVideoLink != null,
+                    onTap: _copyVideoLink,
+                  ),
+                  item(
                     icon: Icons.chat_bubble_outline_rounded,
                     title: '弹幕设置',
                     subtitle: _danmakuSummary(),
@@ -141,6 +159,110 @@ extension _PlayerPlaybackExt on _PlayerPageState {
         );
       },
     );
+  }
+
+  /// 清晰度选择（上游 a2a82a2）：只在同次取链给出多清晰度时可用，
+  /// 切换保进度与暂停状态，失败恢复原清晰度。
+  Future<void> _showQuality() async {
+    final options = _qualityOptions;
+    final current = _currentPlay;
+    if (options.length < 2 || current == null) return;
+    final seq = _openSeq;
+    final index = _index;
+    final picked = await showModalBottomSheet<PlayResult>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('清晰度', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              for (final option in options)
+                ListTile(
+                  key: ValueKey('quality-${option.qualityLabel}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    option.url == current.url
+                        ? Icons.check_circle_rounded
+                        : Icons.high_quality_outlined,
+                    color: option.url == current.url
+                        ? Theme.of(ctx).colorScheme.primary
+                        : null,
+                  ),
+                  title: Text(option.qualityLabel),
+                  subtitle: option.url == current.url
+                      ? const Text('当前清晰度')
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(option),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted ||
+        seq != _openSeq ||
+        index != _index ||
+        _resolving ||
+        picked == null ||
+        picked.url == current.url) {
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    await _openEpisode(
+      index: index,
+      play: picked,
+      startMs: controller.value.position.inMilliseconds,
+      stayPaused: !controller.value.isPlaying,
+      manualQualityChange: true,
+      remainingChoices: [current],
+    );
+  }
+
+  /// 当前可复制的播放直链（上游 a2a82a2）：本机中继、内网与带
+  /// userInfo 的地址不给复制，避免把临时/凭据地址发出去。
+  String? get _currentVideoLink {
+    if (_exiting ||
+        _resolving ||
+        _error.isNotEmpty ||
+        _controller?.value.isInitialized != true) {
+      return null;
+    }
+    final play = _cachedCurrentPlay;
+    if (play == null) return null;
+    final url = splitUrlHeadersClean(play.url);
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        !const {'http', 'https', 'rtsp', 'rtmp'}.contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        LocalRelay.instance.isRelayUrl(url) ||
+        const {'localhost', '::1', '0.0.0.0', '::'}.contains(uri.host) ||
+        uri.host.startsWith('127.')) {
+      return null;
+    }
+    // 不重组查询参数，以免改变 CDN 签名。
+    return url;
+  }
+
+  Future<void> _copyVideoLink() async {
+    // 弹层打开期间可能自动切集，点击时再次核对当前播放。
+    final url = _currentVideoLink;
+    if (url == null) {
+      _toast('当前视频暂无可复制的播放直链');
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } catch (_) {
+      _toast('复制失败，请检查剪贴板权限');
+      return;
+    }
+    _toast('已复制视频链接');
   }
 
   Future<void> _showHoldToSpeedRate() async {

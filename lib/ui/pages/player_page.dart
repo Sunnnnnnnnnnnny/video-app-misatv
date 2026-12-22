@@ -49,7 +49,9 @@ import '../../services/download/video_download_service.dart';
 import '../../services/torrent/magnet.dart';
 import '../../services/boss_key/boss_key_service.dart';
 import '../../services/artwork/artwork_service.dart';
+import '../../core/utils/text_utils.dart' show splitUrlHeadersClean;
 import '../../services/player/auto_line_switch.dart';
+import '../../services/player/episode_qualities.dart';
 import '../../services/player/drive_slow_switch.dart';
 import '../../services/player/history_playlist.dart';
 import '../../services/player/network_speed_smoother.dart';
@@ -436,6 +438,23 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// `_currentPlay` 在线路中的集数下标，换线路或换源时清空。
   int? _currentPlayIndex;
+
+  /// 本集同次取链的多清晰度组（上游 a2a82a2）；单清晰度为 null。
+  EpisodeQualities? _episodeQualities;
+
+  List<PlayResult> get _qualityOptions {
+    final current = _currentPlay;
+    if (current == null || _currentPlayIndex != _index || _resolving || _live) {
+      return const [];
+    }
+    return _episodeQualities?.options(current) ?? const [];
+  }
+
+  String get _qualitySummary {
+    final label = _currentPlay?.qualityLabel ?? '';
+    if (label.isNotEmpty) return label;
+    return _resolutionLabel.isNotEmpty ? _resolutionLabel : '默认';
+  }
 
   PlayResult? get _cachedCurrentPlay {
     final play = _currentPlay;
@@ -858,6 +877,12 @@ class _PlayerPageState extends State<PlayerPage>
 
     /// 用户已在确认框里明确选择续播：时长不兼容时从头播而不是跳过候选。
     bool confirmedContinuation = false,
+
+    /// 清晰度切换/备用恢复时剩余可试的同集地址；非空表示本次打开
+    /// 不重新建立清晰度组。手动切换失败时恢复原清晰度。
+    List<PlayResult>? remainingChoices,
+    bool stayPaused = false,
+    bool manualQualityChange = false,
   }) async {
     final app = _app;
     if (!mounted || _exiting || index < 0 || index >= _episodes.length) {
@@ -909,6 +934,12 @@ class _PlayerPageState extends State<PlayerPage>
       unawaited(_disposeControllerForSwitch(wait: const Duration(seconds: 8)));
     }
     _saveTimer?.cancel();
+    if (_index != index) {
+      // 切集后取链可能先于建播放器失败：清晰度组与当前地址必须指向
+      // 刚选的那一集，不得沿用上一集（上游 a2a82a2）。
+      _currentPlayIndex = null;
+      _episodeQualities = null;
+    }
     setState(() {
       _playing = false;
       _resolving = true;
@@ -1109,6 +1140,11 @@ class _PlayerPageState extends State<PlayerPage>
       return false;
     }
     if (play == null) _loadingIndex = null;
+    if (remainingChoices == null) {
+      _episodeQualities = target.alternatives.isEmpty
+          ? null
+          : EpisodeQualities(target);
+    }
     // ★ 这条线路先前已被证实「网盘直链读不出尾部索引」，直接走壳内取流。
     //
     //   否则用户每换一集都要再白等一次 25 秒超时（实测 18:11:53 → 18:12:18
@@ -1394,7 +1430,7 @@ class _PlayerPageState extends State<PlayerPage>
         await controller.seekTo(Duration(milliseconds: appliedStart));
       }
       if (!isCurrent()) return false;
-      await controller.play();
+      if (!stayPaused) await controller.play();
       if (!isCurrent()) return false;
       _diagFreezeStartup(diag);
       AppLog.i(
@@ -1508,6 +1544,23 @@ class _PlayerPageState extends State<PlayerPage>
       //     期间**一次也没请求文件尾部**；mkv 的 Cues 索引在文件尾，
       //     读不到索引就只有黑屏。同一部剧的「叫金钗 DV」走 JVM `/chunk`：
       //     18:13:50 开始 → 18:13:53 就绪，initialize=2768ms。
+      // 手动切的清晰度打不开：恢复原清晰度（remainingChoices 首个），
+      // 保进度与暂停状态，不走通用重试把新地址反复试。
+      if (manualQualityChange &&
+          remainingChoices != null &&
+          remainingChoices.isNotEmpty) {
+        _toast('所选清晰度无法播放，正在恢复原清晰度');
+        return _openEpisode(
+          index: index,
+          play: remainingChoices.first,
+          startMs: startMs,
+          retryOf: seq,
+          remainingChoices: remainingChoices.skip(1).toList(growable: false),
+          stayPaused: stayPaused,
+          validateSourceDurationMs: validateSourceDurationMs,
+          confirmedContinuation: confirmedContinuation,
+        );
+      }
       final driveDirect = PlayPageUnwrap.isDriveCdnUrl(target.url);
       if (!autoAttempt &&
           timedOut &&
@@ -5295,6 +5348,20 @@ class _PlayerPageState extends State<PlayerPage>
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
+                                if (_qualityOptions.length > 1)
+                                  Tooltip(
+                                    message: '清晰度 · $_qualitySummary',
+                                    child: _barAction(
+                                      icon: Icons.high_quality_outlined,
+                                      label: _qualitySummary == '默认'
+                                          ? '清晰度'
+                                          : _qualitySummary,
+                                      active: true,
+                                      onTap: _showQuality,
+                                      compact: compact,
+                                      largeTargets: tablet,
+                                    ),
+                                  ),
                                 if (!_live)
                                   Tooltip(
                                     message: '弹幕：点击开关，长按调节速度 / 屏占 / 屏蔽词',
