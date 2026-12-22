@@ -199,6 +199,9 @@ class PlayDiagnosisReport {
     this.playbackObserved = false,
     this.playbackInterruption = DiagnoseFailure.none,
     this.playing = false,
+    this.sourceFps,
+    this.displayRefreshHz,
+    this.performance,
   });
 
   final String requestId;
@@ -235,6 +238,11 @@ class PlayDiagnosisReport {
   final DiagnoseFailure playbackInterruption;
   final bool playing;
 
+  /// 片源标称帧率和屏幕刷新率，均不代表实际呈现帧率。（上游 a2a82a2）
+  final double? sourceFps;
+  final double? displayRefreshHz;
+  final PlayPerformanceSample? performance;
+
   Map<String, dynamic> toJson() => {
     'schema': 'play-diagnosis/v1',
     'requestId': requestId,
@@ -257,6 +265,9 @@ class PlayDiagnosisReport {
     },
     'attempts': attempts.map((e) => e.toJson()).toList(),
     'firstFrame': firstFrameAvailability.name,
+    if (sourceFps != null) 'sourceFps': sourceFps,
+    if (displayRefreshHz != null) 'displayRefreshHz': displayRefreshHz,
+    if (performance != null) 'performanceWindow': performance!.toJson(),
     'bufferingCount': bufferingCount,
     'bufferingTotalMs': bufferingTotalMs,
     'playbackObserved': playbackObserved,
@@ -612,4 +623,7 @@ class _RequestRecord {
   FirstFrameAvailability firstFrameAvailability =
       FirstFrameAvailability.unknown;
   int? mediaBitrateBps;
+  double? sourceFps;
+  double? displayRefreshHz;
+  PlayPerformanceSample? performance;
 }

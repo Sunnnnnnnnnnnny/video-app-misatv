@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FlutterView, FrameTiming;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -91,6 +92,7 @@ part 'player/cast_part.dart';
 part 'player/danmaku_part.dart';
 part 'player/download_part.dart';
 part 'player/flow_part.dart';
+part 'player/performance_part.dart';
 part 'player/playback_part.dart';
 part 'player/subtitle_part.dart';
 
@@ -477,6 +479,7 @@ class _PlayerPageState extends State<PlayerPage>
   bool _diagBufferingActive = false;
   int _diagLastPositionMs = 0;
   DiagnoseFailure _lastDiagFailure = DiagnoseFailure.unknown;
+  _PerformanceLog? _performanceLog;
   bool _diagHadRequest = false;
 
   /// 光标自动隐藏的计时器（只负责光标）。
@@ -818,6 +821,7 @@ class _PlayerPageState extends State<PlayerPage>
     });
     _syncBufferingHint(_buffering);
     _diagTrackBuffering(value);
+    _performanceLog?.update(value);
     if (value.hasError) {
       _diagNotePlaybackFailure();
     }
@@ -1439,6 +1443,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (!stayPaused) await controller.play();
       if (!isCurrent()) return false;
       _diagFreezeStartup(diag);
+      _startPerformanceLog(diag, controller);
       AppLog.i(
         'player',
         '打开成功 ${_detail.name} · ${_episodeName.isEmpty ? '正片' : _episodeName} '
@@ -3344,6 +3349,7 @@ class _PlayerPageState extends State<PlayerPage>
     var safe = target;
     if (safe < Duration.zero) safe = Duration.zero;
     if (total > Duration.zero && safe > total) safe = total;
+    _performanceLog?.seek();
     controller.seekTo(safe);
   }
 
@@ -3751,6 +3757,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Future<void> _exitPage() async {
+    _stopPerformanceLog();
     _diagClosePlayback();
     // 独立窗口关闭后主窗口会重新读盘，先把最后进度落下来。
     try {
@@ -3785,6 +3792,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _performanceLog?.lifecycle(state);
     // 切后台、锁屏或窗口失焦：结束长按加速并恢复普通倍速，不留下临时状态。
     if (state != AppLifecycleState.resumed && _holdingRate) {
       unawaited(_endHoldRate());
@@ -3795,6 +3803,7 @@ class _PlayerPageState extends State<PlayerPage>
   void dispose() {
     _exiting = true;
     WidgetsBinding.instance.removeObserver(this);
+    _stopPerformanceLog();
     _diagClosePlayback();
     _holdRateChipTimer?.cancel();
     _holdRateChipTimer = null;
@@ -4228,6 +4237,22 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Future<void> _showPlayDiagnosis() async {
+    _performanceLog?.flush(force: true);
+    final diag = _diag;
+    // 查看时刷新片源信息，避免在播放进度回调里查询原生媒体信息。
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows &&
+        !_ephemeral &&
+        diag != null &&
+        _diagInitialized &&
+        _controller?.value.isInitialized == true) {
+      final fps = _readMediaStats()?.fps;
+      PlayDiagnosisRecorder.instance.setPlaybackRates(
+        diag.requestId,
+        sourceFps: fps != null && fps > 0 ? fps : null,
+        displayRefreshHz: View.of(context).display.refreshRate,
+      );
+    }
     await showPlayDiagnosisSheet(
       context,
       recorder: PlayDiagnosisRecorder.instance,

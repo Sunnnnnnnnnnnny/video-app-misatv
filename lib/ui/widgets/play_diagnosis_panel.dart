@@ -221,6 +221,20 @@ class _PlayDiagnosisBodyState extends State<PlayDiagnosisBody> {
             FirstFrameAvailability.noRealEvent => '首帧：未观测到真实首帧（仅初始化完成）',
             FirstFrameAvailability.unknown => '首帧：未知（无法测量）',
           }, key: const Key('play-diagnosis-first-frame')),
+          if (report.sourceFps != null || report.displayRefreshHz != null)
+            Text(
+              '片源帧率 ${report.sourceFps?.toStringAsFixed(3) ?? '未知'}'
+              ' · 屏幕刷新率 ${report.displayRefreshHz?.toStringAsFixed(1) ?? '未知'} Hz'
+              '（标称值，不代表实际呈现帧率）',
+            ),
+          if (report.performance case final perf?)
+            Text(
+              '性能窗口：回调 ${perf.toJson()['playerCallbacks']} 次'
+              ' · 最大回调间隔 ${perf.toJson()['maxCallbackGapMs']} ms'
+              ' · 进度不变最长 ${perf.toJson()['maxUnchangedPositionMs']} ms'
+              ' · 界面慢帧 build ${perf.toJson()['flutterSlowBuilds']}'
+              ' / raster ${perf.toJson()['flutterSlowRasters']}',
+            ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,

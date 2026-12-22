@@ -292,6 +292,28 @@ class PlayDiagnosisRecorder {
     if (attempt != null) attempt.mediaBitrateBps = bps;
   }
 
+  void recordPerformance(int requestId, PlayPerformanceSample sample) {
+    final request = _requests[requestId];
+    if (request == null || request.ephemeral || !request.playing) return;
+    // 导出时保留最近一次异常窗口，避免打开诊断前已恢复而丢失线索。
+    if (sample.notable || request.performance?.notable != true) {
+      request.performance = sample;
+    }
+  }
+
+  void setPlaybackRates(
+    int requestId, {
+    required double? sourceFps,
+    required double displayRefreshHz,
+  }) {
+    final request = _requests[requestId];
+    if (request == null || request.ephemeral || !request.playing) return;
+    double? valid(double? rate) =>
+        rate != null && rate.isFinite && rate > 0 ? rate : null;
+    request.sourceFps = valid(sourceFps);
+    request.displayRefreshHz = valid(displayRefreshHz);
+  }
+
   /// 真实首帧事件；没有该事件时不要调用。
   void markFirstFrame(int requestId, PlayAttemptToken token) {
     final attempt = _attemptOf(requestId, token);
@@ -831,6 +853,9 @@ class PlayDiagnosisRecorder {
       stages: stageMap,
       attempts: attemptReports,
       firstFrameAvailability: request.firstFrameAvailability,
+      sourceFps: request.sourceFps,
+      displayRefreshHz: request.displayRefreshHz,
+      performance: request.performance,
       bufferingCount: bufferingCount,
       bufferingTotalMs: bufferingMs,
       recorded:

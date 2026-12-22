@@ -14,6 +14,10 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart' show visibleForTesting;
 
+import 'play_performance.dart';
+
+export 'play_performance.dart';
+
 part 'play_diagnosis_models_part.dart';
 part 'play_diagnosis_recorder_part.dart';
 part 'play_diagnosis_text_part.dart';
