@@ -114,3 +114,23 @@ debug 兜底、build-android-tv.yml、test_tv_apk.py/tv_apk.py、
   抽查 1–2 个；ccdyd 官源 [js] 站抽查 1 个。Windows JS 站
   抽查 1 个确认无回归。既有未验项继续（含删旧订阅重导入
   14 源——不重导入看不到 qist 等新源）。
+
+## 6. 发版补记（2026-12-22）
+
+- tag `v3.5.0` 指向 `ef8189e`（2 个 commit 经 GitHub REST
+  Git Data API 复制推送，本地/远端 SHA 逐一一致；main 与
+  selective/upstream-features 同步快进）。
+- CI 四条全绿：push main（Liuguang build，含 format/
+  analyze/全量 test）、Create Release on tag、Build Android
+  APK（release，含 NDK/CMake 安装、prepare_android_curl
+  源码构建、APK 内 libcurl.so ELF/DT_NEEDED/CA/许可证/
+  manifest 校验与 16KB 对齐校验）、Liuguang build
+  （release，Windows）。
+- Release：https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.5.0
+  - 安卓 `Liuguang-android-v3.5.0-arm64.apk` 86,487,998 字节
+    （v3.4.9 为 85,563,578，+924,420，内置 curl+CA 的增量）
+  - Windows `Liuguang-windows-v3.5.0-x64.zip` 213,198,068 字节
+    （v3.4.9 为 213,186,153，+11,915）
+  - 双包直链 Range 请求均返回 206 验证通过。
+- 合并记录：hidden_files/merge-v171-batch2-2026-12-22.md。
+  第 3 批 a2a82a2/94b532f 非 UI 部分待续。
