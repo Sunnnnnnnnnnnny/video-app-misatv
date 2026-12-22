@@ -174,7 +174,10 @@ class PlayPageUnwrap {
   }
 
   Future<PlayResult> unwrap(PlayResult play) async {
-    if (play.parse != 0 || !play.playable) return play;
+    // 嗅探已确认是媒体（可能无扩展名）：不再当播放页抓取拆解。
+    if (play.webMediaKind != null || play.parse != 0 || !play.playable) {
+      return play;
+    }
     final url = play.url.trim();
     if (!needsUnwrap(url)) return play;
     final cached = _cache[url];

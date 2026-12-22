@@ -2761,6 +2761,7 @@ class AppState extends ChangeNotifier
     // 少了中继注入的 Referer/UA 会 403。B 站课堂类源（wex 的 BiliGuard）
     // 返回的就是 `/proxy?do=bili&...&type=mpd` + `application/dash+xml`。
     return play.headers.isNotEmpty ||
+        play.webMediaKind == WebMediaKind.hls ||
         lower.contains('.m3u8') ||
         lower.contains('m3u8') ||
         lower.contains('.mpd') ||
@@ -2798,6 +2799,8 @@ class AppState extends ChangeNotifier
           headers: stripped,
           message: play.message,
           externalLink: play.externalLink,
+          guest: play.guest,
+          webMediaKind: play.webMediaKind,
         );
       }
     }
@@ -2816,6 +2819,7 @@ class AppState extends ChangeNotifier
         message: play.message,
         externalLink: play.externalLink,
         guest: true,
+        webMediaKind: play.webMediaKind,
       );
     }
     final provider = _providerForPlay(url, play.flag);
@@ -2830,6 +2834,7 @@ class AppState extends ChangeNotifier
       url,
       headers: play.headers,
       provider: provider,
+      hls: play.webMediaKind == WebMediaKind.hls,
     );
     if (wrapped == url) return play;
     return PlayResult(
@@ -2840,6 +2845,7 @@ class AppState extends ChangeNotifier
       headers: const {},
       message: play.message,
       externalLink: play.externalLink,
+      webMediaKind: play.webMediaKind,
     );
   }
 

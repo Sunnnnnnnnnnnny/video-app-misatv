@@ -508,6 +508,7 @@ class LocalRelay {
     Map<String, String> headers = const {},
     String provider = '',
     bool guest = false,
+    bool hls = false,
   }) {
     if (!running) return url;
     if (isRelayUrl(url)) return url;
@@ -517,6 +518,9 @@ class LocalRelay {
     } else {
       query['url'] = url;
     }
+    // 嗅探确认的 HLS 有时没有后缀，响应也仅标 text/plain。
+    // 提示仅用于本地路由，不能修改带签名的源地址或传给分片。
+    if (hls) query['hls'] = '1';
     final headerToken = _rememberPlayHeaders(headers);
     if (headerToken.isNotEmpty) query['hk'] = headerToken;
     // ★ 游客（免登录）直链不能带账号 Cookie：只打 `ng` 标记，绝不写 `ck`。
@@ -785,6 +789,7 @@ class LocalRelay {
     final cacheKey = StreamDiskCache.keyOf(target);
     if (range == null &&
         request.method == 'GET' &&
+        query['hls'] != '1' &&
         !target.toLowerCase().contains('.m3u8')) {
       final cached = await _streamCache?.lookup(cacheKey);
       if (cached != null) {
@@ -888,6 +893,7 @@ class LocalRelay {
     }
     final contentType = _responseContentType(upstream);
     final looksM3u8 =
+        query['hls'] == '1' ||
         finalUrl.toLowerCase().contains('.m3u8') ||
         contentType.contains('mpegurl') ||
         contentType.contains('application/vnd.apple');

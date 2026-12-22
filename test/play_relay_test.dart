@@ -64,6 +64,17 @@ void main() {
         AppState.needsRelayForPlay(const PlayResult(url: ''), ''),
         isFalse,
       );
+      // 嗅探确认的无扩展名 HLS：没有 header 也要经中继改写分片。
+      expect(
+        AppState.needsRelayForPlay(
+          const PlayResult(
+            url: 'https://a.test/play/42',
+            webMediaKind: WebMediaKind.hls,
+          ),
+          '',
+        ),
+        isTrue,
+      );
     });
 
     test('本机取流地址带 header / 去广告也不套中继', () {

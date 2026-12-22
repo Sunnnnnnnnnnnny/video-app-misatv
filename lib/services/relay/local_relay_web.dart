@@ -38,5 +38,6 @@ class LocalRelay {
     Map<String, String> headers = const {},
     String provider = '',
     bool guest = false,
+    bool hls = false,
   }) => url;
 }
