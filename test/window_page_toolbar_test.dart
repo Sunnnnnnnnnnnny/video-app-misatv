@@ -38,21 +38,22 @@ void main() {
     );
     await tester.pump();
     if (!hasCustomWindowChrome) {
-      expect(find.byTooltip('最小化'), findsNothing);
-      expect(find.byTooltip('关闭'), findsNothing);
+      expect(find.byIcon(Icons.remove_rounded), findsNothing);
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
       return;
     }
-    expect(find.byTooltip('最小化'), findsOneWidget);
-    expect(find.byTooltip('最大化'), findsOneWidget);
-    expect(find.byTooltip('关闭'), findsOneWidget);
+    // _CaptionButton 自带悬停标签（无 Tooltip widget），按图标找。
+    expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.crop_square_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     await tester.drag(find.text('多端同步'), const Offset(40, 0));
     await tester.pump();
     expect(calls, contains('startDragging'));
-    await tester.tap(find.byTooltip('最小化'));
+    await tester.tap(find.byIcon(Icons.remove_rounded));
     await tester.pump();
-    await tester.tap(find.byTooltip('最大化'));
+    await tester.tap(find.byIcon(Icons.crop_square_rounded));
     await tester.pump();
-    await tester.tap(find.byTooltip('关闭'));
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pump();
     expect(calls, containsAll(['minimize', 'maximize', 'close']));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -67,8 +68,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byTooltip('最小化'), findsNothing);
-    expect(find.byTooltip('关闭'), findsNothing);
+    expect(find.byIcon(Icons.remove_rounded), findsNothing);
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
     expect(find.text('多端同步'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
