@@ -10,6 +10,7 @@ import '../../services/download/video_download_service.dart';
 import '../../services/relay/local_relay.dart';
 import '../../services/torrent/download_folder.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/app_title_bar.dart';
 
 /// 下载管理：手动下载的记录（暂停 / 继续 / 删除）+ 边播缓存统计与清理。
 class VideoDownloadsPage extends StatefulWidget {
@@ -279,7 +280,7 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
             .length;
         final dir = videoDownloadDir();
         return Scaffold(
-          appBar: AppBar(
+          appBar: windowPageToolbar(
             title: const Text('下载管理'),
             actions: [
               PopupMenuButton<String>(

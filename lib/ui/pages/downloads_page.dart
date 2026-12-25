@@ -6,6 +6,7 @@ import '../../models/download_task.dart';
 import '../../services/torrent/download_folder.dart';
 import '../../services/torrent/download_manager.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/app_title_bar.dart';
 
 /// aria2 下载管理器：任务列表、添加、暂停 / 继续 / 删除。
 class DownloadsPage extends StatefulWidget {
@@ -115,7 +116,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
         final theme = Theme.of(context);
         final tasks = manager.tasks;
         return Scaffold(
-          appBar: AppBar(
+          appBar: windowPageToolbar(
             title: const Text('下载管理'),
             actions: [
               IconButton(

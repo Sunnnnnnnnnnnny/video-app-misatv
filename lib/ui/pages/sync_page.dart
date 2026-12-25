@@ -5,6 +5,7 @@ import '../../state/app_scope.dart';
 import '../../core/errors/app_error.dart';
 import '../../services/webdav/dav_service.dart';
 import '../../state/app_state.dart';
+import '../widgets/app_title_bar.dart';
 
 /// 多端同步：WebDAV 双向同步 + 局域网同步。
 class SyncPage extends StatefulWidget {
@@ -212,7 +213,7 @@ class _SyncPageState extends State<SyncPage> {
     final running = app.lanServer.running;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: windowPageToolbar(
         title: const Text('多端同步'),
         actions: [
           if (_busy)

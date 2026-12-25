@@ -7,6 +7,7 @@ import '../spider_action_opener.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/poster_card.dart';
 import 'detail_page.dart';
+import '../widgets/app_title_bar.dart';
 
 /// 打开 `vod_tag=1/folder` 条目的目录列表。
 ///
@@ -138,7 +139,7 @@ class _FolderBrowsePageState extends State<FolderBrowsePage> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: windowPageToolbar(
           leading: IconButton(
             tooltip: _stack.length > 1 ? '返回上一级' : '返回',
             onPressed: _back,

@@ -11,6 +11,7 @@ import '../../services/media/media_server_service.dart';
 import '../../state/app_state.dart';
 import '../raw_play.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/app_title_bar.dart';
 
 /// 媒体库：Emby / Jellyfin 服务器 + 本地文件夹。
 class MediaLibraryPage extends StatefulWidget {
@@ -300,7 +301,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage> {
       }
     }
     return Scaffold(
-      appBar: AppBar(
+      appBar: windowPageToolbar(
         title: _localTab
             ? const Text('本地视频')
             : (server == null ? const Text('媒体库') : Text(server.name)),
