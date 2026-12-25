@@ -18,7 +18,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call.method);
-          return call.method == 'isMaximized' ? false : null;
+          // startDragging 内部先问 isFullScreen，maximize 前问
+          // isMaximized：bool 方法一律回 false，null 会 TypeError。
+          return call.method.startsWith('is') ? false : null;
         });
   });
 
