@@ -484,6 +484,8 @@ class SearchProgress {
     required this.done,
     required this.total,
     this.finished = false,
+    this.skipped = 0,
+    this.generation = 0,
     this.sourceItems = const {},
     this.allItems,
     this.filterSummary = '',
@@ -495,6 +497,13 @@ class SearchProgress {
   final List<SearchPerSource> perSource;
   final int done;
   final int total;
+
+  /// 已计入 done 但因冷却等原因未派发的站点。
+  final int skipped;
+
+  /// 搜索代际号；0 表示占位快照（不可停止）。停止按钮按代际取消，
+  /// 避免误停用户随后新开的一轮。
+  final int generation;
   final bool finished;
 
   /// 是否因为整轮时间预算到期而提前收口（部分源未返回，已返回结果保留）。
@@ -545,6 +554,8 @@ class SearchProgress {
       done: done,
       total: total,
       finished: finished,
+      skipped: skipped,
+      generation: generation,
       timedOut: timedOut,
       filterSummary: filterSummary,
     );

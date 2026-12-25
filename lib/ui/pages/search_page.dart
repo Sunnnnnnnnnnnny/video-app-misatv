@@ -735,6 +735,9 @@ class _SearchPageState extends State<SearchPage> {
                               progress: progress,
                               keyword: _keyword,
                               searching: _searching,
+                              onStop: () => app.searchService.cancelActiveRound(
+                                generation: progress.generation,
+                              ),
                               selectedKey: _filterSourceKey,
                               hidden: hiddenCount,
                               onSelect: (key) => setState(() {
@@ -804,6 +807,7 @@ class _ProgressPanel extends StatelessWidget {
     required this.progress,
     required this.keyword,
     required this.searching,
+    required this.onStop,
     required this.selectedKey,
     required this.onSelect,
     this.hidden = 0,
@@ -811,6 +815,7 @@ class _ProgressPanel extends StatelessWidget {
   final SearchProgress progress;
   final String keyword;
   final bool searching;
+  final VoidCallback onStop;
   final String? selectedKey;
   final ValueChanged<String?> onSelect;
 
@@ -820,7 +825,9 @@ class _ProgressPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final errors = progress.perSource.where((s) => s.status == 'error').length;
+    final errors =
+        progress.perSource.where((s) => s.status == 'error').length -
+        progress.skipped;
     final hits = progress.perSource.where((s) => s.status == 'ok').length;
     // 只展示真正有结果的源：空结果 / 失败源不占按钮位置，也不再用红字抢注意力。
     final hitSources = [
@@ -866,8 +873,10 @@ class _ProgressPanel extends StatelessWidget {
               Expanded(
                 child: Text(
                   searching
-                      ? '正在搜索「$keyword」 · ${progress.done}/${progress.total}$filterLabel'
+                      ? '正在搜索「$keyword」 · 已处理 ${progress.done}/${progress.total} 站$filterLabel'
                       : '「$keyword」找到 $visibleCount 条结果$filterLabel'
+                            '${progress.total > 1 ? ' · 已处理 ${progress.done}/${progress.total} 站' : ''}'
+                            '${progress.skipped > 0 ? ' · 跳过 ${progress.skipped} 站' : ''}'
                             '${progress.filterSummary.isEmpty ? '' : ' · ${progress.filterSummary}'}'
                             '${hidden > 0 ? ' · 已屏蔽 $hidden 条' : ''}'
                             '${progress.timedOut ? ' · 部分源未返回' : ''}',
@@ -883,10 +892,20 @@ class _ProgressPanel extends StatelessWidget {
                     color: theme.colorScheme.primary,
                   ),
                 ),
+              if (searching && progress.generation > 0)
+                IconButton(
+                  tooltip: '停止搜索并保留结果',
+                  onPressed: onStop,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                ),
               if (errors > 0) ...[
                 const SizedBox(width: 8),
                 Text(
-                  '$errors 个源无结果',
+                  '$errors 个源出错',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),

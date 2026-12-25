@@ -26,7 +26,11 @@ class _RecordingSearchService extends SearchService {
   final List<List<SourceBean>> calls = [];
 
   @override
-  Stream<SearchProgress> search(String keyword, List<SourceBean> sites) {
+  Stream<SearchProgress> search(
+    String keyword,
+    List<SourceBean> sites, {
+    bool autoSwitch = false,
+  }) {
     calls.add(List<SourceBean>.from(sites));
     return Stream<SearchProgress>.value(
       SearchProgress(

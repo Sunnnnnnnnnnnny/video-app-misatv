@@ -2340,7 +2340,7 @@ class _PlayerPageState extends State<PlayerPage>
     final sites = filter.active
         ? app.usableSites.where((s) => !filter.blocksSource(s)).toList()
         : app.usableSites;
-    final stream = app.searchService.search(keyword, sites);
+    final stream = app.searchService.search(keyword, sites, autoSwitch: true);
     final fetched = <String, List<VodItem>>{};
     final done = _autoSearchDone = Completer<void>();
     final sub = _autoSearchSub = stream.listen(

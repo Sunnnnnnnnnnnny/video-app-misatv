@@ -59,6 +59,8 @@ class JarSpiderService {
   /// Web 版没有 serve host：没有正在跑的搜索调用可取消、可计数。
   int get activeSearchCount => 0;
 
+  int? get searchPoolLimit => null;
+
   Future<void> cancelSiteSearch(String siteKey) async {}
 
   Future<PlayResult?> play(
