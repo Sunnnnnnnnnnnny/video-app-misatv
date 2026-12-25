@@ -99,10 +99,28 @@
 
 ## 4. 验证
 
-- 本地：format（CI 方式）/ analyze / flutter test 全跑，数字见
-  发版补记。本地装 gtk/x11/xi dev 包后 native assets 可构建；
-  2 个 runtime_direct JVM 本机失败为已知（CI 为准）。
-- CI 四条与双包核验见发版补记。
+- 本地：format CI 方式 `dart format --output=none
+  --set-exit-if-changed lib test tool` 0 changed（614 files）；
+  `flutter analyze` No issues；`flutter test` 全跑
+  +1655 ~61 -2，2 个失败已定位为已知 runtime_direct JVM 本机
+  失败（「JVM 直连随包根目录…」「只读安装目录回落 userdata
+  副本」），CI 为准。相关组批量：搜索组 35 passed，组 2–9
+  相关 65 passed 2 skipped。本地装 gtk/x11/xi dev 包后 native
+  assets 可构建。
+- CI：首打 tag 后 analyze+test 红——新增 window_page_toolbar
+  例在 Windows 上 byTooltip 找不到（_CaptionButton 自带悬停
+  标签、无 Tooltip widget），修为按图标找（79bb7ef）；重打后
+  又因 window_manager mock 对 isFullScreen 回 null 抛
+  TypeError，修为 is* 方法回 false（1b19420）。两次均在链接
+  交付前删 Release+tag 重打、资产重建。最终 tag 指向
+  1b19420，四条全绿：Create Release on tag、Liuguang build
+  (push main)、Liuguang build (release，含 analyze+test 与
+  Windows 构建)、Build Android APK (release)。
+- 双包核验：Release
+  https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.5.2
+  ；Android `Liuguang-android-v3.5.2-arm64.apk` 86,588,221 B，
+  Windows `Liuguang-windows-v3.5.2-x64.zip` 213,394,020 B；
+  双端直链 Range 请求均 206。
 - 真机待验新项：搜索中可停+结果分批上屏（安卓/桌面）、自动换源
   仍 35s 收口、relay 切集/拖动、guest 免登录 HLS 直链、弹幕拖
   进度不消失/不重叠、Windows 续播缓冲重连、Windows 六个二级页
