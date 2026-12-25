@@ -15,6 +15,7 @@ Future<Map<String, String>?> showPlayerSubtitleMenu(
   required String mode,
   required int? activeIndex,
   required String status,
+  List<String> sidecars = const [],
   int offsetMs = 0,
   bool offsetEnabled = true,
   ValueChanged<int>? onOffsetPreview,
@@ -92,6 +93,18 @@ Future<Map<String, String>?> showPlayerSubtitleMenu(
                 ),
               const Divider(),
               section('外挂字幕'),
+              for (final name in sidecars)
+                ListTile(
+                  leading: Icon(
+                    mode == 'sidecar' && status.startsWith(name)
+                        ? Icons.check_circle_rounded
+                        : Icons.subtitles_outlined,
+                  ),
+                  title: Text(name),
+                  subtitle: const Text('随片字幕'),
+                  onTap: () =>
+                      Navigator.of(ctx).pop({'mode': 'sidecar', 'n': name}),
+                ),
               action('local', '加载本地字幕', Icons.folder_open_rounded),
               action('online', '在线搜索字幕', Icons.search_rounded),
               const Divider(),

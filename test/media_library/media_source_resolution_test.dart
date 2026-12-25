@@ -19,6 +19,7 @@ import 'package:juju/services/local_store.dart';
 import 'package:juju/services/media/media_server_service.dart';
 import 'package:juju/services/player/media_server_item_identity.dart';
 import 'package:juju/services/relay/local_relay.dart';
+import 'package:juju/services/subtitle/sidecar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -151,11 +152,36 @@ void main() {
                   'Id': '$source$id',
                   'Container': '$container,other',
                   'SupportsDirectStream': true,
+                  'MediaStreams': [
+                    {'Type': 'Subtitle', 'Index': 0, 'IsExternal': false},
+                    {
+                      'Type': 'Subtitle',
+                      'Index': 1,
+                      'IsExternal': true,
+                      'Language': 'zh',
+                    },
+                    // 图形字幕与非法序号不进随片轨。
+                    {
+                      'Type': 'Subtitle',
+                      'Index': 2,
+                      'IsExternal': true,
+                      'IsTextSubtitleStream': false,
+                    },
+                    {'Type': 'Subtitle', 'Index': -1, 'IsExternal': true},
+                    {'Type': 'Audio', 'Index': 3, 'IsExternal': true},
+                  ],
                 },
               ],
               'PlaySessionId': 'session-$id',
             }),
           );
+        } else if (path ==
+            '/library/Videos/16/${source}16/Subtitles/1/Stream.srt') {
+          expect(
+            req.headers.value(HttpHeaders.authorizationHeader),
+            contains('Token='),
+          );
+          req.response.write('1\n00:00:01,000 --> 00:00:02,000\nExample');
         } else if (path == '/library/Videos/16/stream.$container') {
           expect(
             req.headers.value(HttpHeaders.authorizationHeader),
@@ -194,6 +220,15 @@ void main() {
         '/library/Users/u1/Items',
         '/library/Items/16/PlaybackInfo',
       ]);
+      expect(play.sidecars.single.name, 'zh · 1.srt');
+      expect(
+        (await loadSidecar(play.sidecars.single)).text,
+        contains('Example'),
+      );
+      expect(
+        paths.removeLast(),
+        '/library/Videos/16/${source}16/Subtitles/1/Stream.srt',
+      );
       final temp = await Directory.systemTemp.createTemp('misa-media-relay-');
       addTearDown(() => temp.delete(recursive: true));
       final relay = LocalRelay.instance;
@@ -450,5 +485,23 @@ void main() {
     expect(saved.url, entry);
     expect(saved.rawUrl, entry);
     expect(saved.headers, isEmpty);
+
+    // 切集身份：detail.id 仍是首选集 16，当前集条目路径是 17 时，
+    // 历史写到 17 名下（每集独立条目），不覆盖 16 的记录。
+    await app.recordHistory(
+      detail: const VodDetail(id: '16', name: 'movie', sourceKey: 'media:srv'),
+      site: null,
+      flag: 'direct',
+      episodeName: 'S01 E02',
+      episodeIndex: 1,
+      url: 'https://media.example.test/Videos/17/stream.mp4?PlaySessionId=x',
+      rawUrl: 'https://media.example.test/Videos/17/stream',
+      positionMs: 5000,
+    );
+    final next = app.historyFor('media:srv', '17')!;
+    expect(next.vodId, '17');
+    expect(next.episodeName, 'S01 E02');
+    expect(next.positionMs, 5000);
+    expect(app.historyFor('media:srv', '16')!.episodeName, '正片');
   });
 }

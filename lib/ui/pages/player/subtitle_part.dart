@@ -17,6 +17,7 @@ extension _PlayerSubtitleExt on _PlayerPageState {
     _subtitleSeq++;
     _subtitlePreviewSeq++;
     _clearIncognitoSubtitleFiles();
+    _sidecars = const [];
     _subtitleTracks = const [];
     _activeSubtitle = null;
     _subtitleMode = 'auto';
@@ -161,10 +162,19 @@ extension _PlayerSubtitleExt on _PlayerPageState {
   Future<void> _autoRestoreSubtitle(VideoPlayerController controller) async {
     if (!mounted || controller != _controller) return;
     if (_embeddedEnabled) _readSubtitleTracks(controller);
-    final choice = _embeddedEnabled
+    // 随片轨按简中优先排序，auto 模式试前 3 条（见 _selectSubtitle）。
+    _sidecars = _sidecars.toList()
+      ..sort(
+        (a, b) =>
+            SubtitleSidecar.rank(a.name)
+                .compareTo(SubtitleSidecar.rank(b.name)),
+      );
+    final choice = _embeddedEnabled || _sidecars.isNotEmpty
         ? _app.playerSubtitleChoiceFor(_subtitleResource, _subtitleEpisode)
         : _app.subtitleChoiceFor(_subtitleResource, _subtitleEpisode);
-    if (!_embeddedEnabled && (choice == null || !choice.containsKey('p'))) {
+    if (!_embeddedEnabled &&
+        _sidecars.isEmpty &&
+        (choice == null || !choice.containsKey('p'))) {
       return;
     }
     await _selectSubtitle(
@@ -182,13 +192,16 @@ extension _PlayerSubtitleExt on _PlayerPageState {
     }
     final current = _subtitleGuard(controller);
     var choice = <String, String>{'mode': 'online'};
-    if (_embeddedEnabled) {
-      if (_subtitleTracks.isEmpty) _readSubtitleTracks(controller);
+    if (_embeddedEnabled || _sidecars.isNotEmpty) {
+      if (_embeddedEnabled && _subtitleTracks.isEmpty) {
+        _readSubtitleTracks(controller);
+      }
       final originalOffset = _subtitleOffsetMs;
       final hadExternal = _subtitleSourceText != null;
       final selected = await showPlayerSubtitleMenu(
         context,
         tracks: _subtitleTracks,
+        sidecars: [for (final track in _sidecars) track.name],
         mode: _subtitleMode,
         activeIndex: _activeSubtitle,
         status: _subtitleStatus,
@@ -316,15 +329,35 @@ extension _PlayerSubtitleExt on _PlayerPageState {
   }) async {
     _subtitleSeq++;
     final current = _subtitleGuard(controller);
-    final mode = choice['mode'] ?? 'online';
+    // auto 且有随片轨时优先随片轨（行为变化：盖过内嵌轨习惯，可手选内嵌并被记住）。
+    final auto = choice['mode'] == 'auto' && _sidecars.isNotEmpty;
+    final mode = auto ? 'sidecar' : choice['mode'] ?? 'online';
     final resource = _subtitleResource;
     final episode = _subtitleEpisode;
     try {
-      if (mode == 'local' || mode == 'online') {
+      if (mode == 'local' || mode == 'online' || mode == 'sidecar') {
         String? path;
         String? rawText;
         String displayName = '';
-        if (mode == 'local') {
+        if (mode == 'sidecar') {
+          final candidates = auto
+              ? _sidecars.take(3)
+              : _sidecars.where((t) => t.name == choice['n']).take(1);
+          for (final track in candidates) {
+            try {
+              file = await loadSidecar(track);
+              break;
+            } catch (_) {
+              if (!current()) return;
+            }
+          }
+          if (!current()) return;
+          if (file == null) throw const FormatException('随片字幕不可用');
+          path = await _writeOnlineSubtitle(file);
+          if (!current()) return;
+          rawText = file.text;
+          displayName = file.name;
+        } else if (mode == 'local') {
           final sourcePath = choice['path'] ?? '';
           try {
             final text = await SubtitleOffsetFiles.readSubtitleText(sourcePath);
@@ -414,7 +447,11 @@ extension _PlayerSubtitleExt on _PlayerPageState {
     } catch (error) {
       if (!current()) return;
       AppLog.i('subtitle', '字幕选择失败 mode=$mode ${error.runtimeType}');
-      if (!restore) {
+      if (mode == 'sidecar' && (auto || restore)) {
+        if (_embeddedEnabled) {
+          _selectEmbedded(controller, const {'mode': 'auto'});
+        }
+      } else if (!restore) {
         _toast('字幕切换失败，请检查文件或选择其他轨道');
       } else if (_embeddedEnabled && (mode == 'local' || mode == 'online')) {
         await _selectSubtitle(controller, const {
@@ -438,7 +475,10 @@ extension _PlayerSubtitleExt on _PlayerPageState {
   ) {
     final track = EmbeddedSubtitle.select(_subtitleTracks, choice);
     final off = choice['mode'] == 'off';
-    final external = _subtitleMode == 'online' || _subtitleMode == 'local';
+    final external =
+        _subtitleMode == 'online' ||
+        _subtitleMode == 'local' ||
+        _subtitleMode == 'sidecar';
     if (external) controller.setExternalSubtitle('');
     if (track != null || off || external) {
       controller.setSubtitleTracks(track == null ? const [] : [track.index]);

@@ -1,4 +1,5 @@
 import '../core/utils/text_utils.dart';
+import 'subtitle_sidecar.dart';
 
 class FilterOption {
   const FilterOption({this.tab = '', required this.n, required this.v});
@@ -344,6 +345,7 @@ enum WebMediaKind { video, hls, dash }
 class PlayResult {
   const PlayResult({
     this.alternatives = const [],
+    this.sidecars = const [],
     this.qualityLabel = '',
     required this.url,
     this.parse = 0,
@@ -367,6 +369,10 @@ class PlayResult {
   /// 同次取链的其他清晰度，只在本次播放时使用，不把临时地址存入历史。
   /// （上游 a2a82a2 选择性合并）
   final List<PlayResult> alternatives;
+
+  /// 本次取链的随片外挂字幕（Emby/Jellyfin），带鉴权、仅本次播放使用，
+  /// 不序列化进历史/窗口载荷。蜘蛛 subs 接线本批不取，fromJson 不填。
+  final List<SubtitleSidecar> sidecars;
   final String qualityLabel;
 
   /// 直链来自网盘「免登录（游客态）」取链。

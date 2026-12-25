@@ -77,6 +77,8 @@ import '../../services/danmaku/danmaku_models.dart';
 import '../../services/danmaku/danmaku_query.dart';
 import '../../services/danmaku/danmaku_service.dart';
 import '../../services/danmaku/danmaku_settings.dart';
+import '../../models/subtitle_sidecar.dart';
+import '../../services/subtitle/sidecar.dart';
 import '../../services/subtitle/subtitle_models.dart';
 import '../../services/subtitle/embedded_subtitle.dart';
 import '../../services/subtitle/pick_entry.dart' show epOf;
@@ -254,6 +256,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// 当前集弹幕的匹配来源（手动/自动），切集/换线时清掉。
   final _danmakuMatch =
       ValueNotifier<({DanmakuCandidate candidate, bool manual})?>(null);
+  List<SubtitleSidecar> _sidecars = const [];
   String _subtitleStatus = '';
   List<EmbeddedSubtitle> _subtitleTracks = const [];
   int? _activeSubtitle;
@@ -1300,6 +1303,9 @@ class _PlayerPageState extends State<PlayerPage>
       _position = Duration.zero;
       _duration = Duration.zero;
       _resetSubtitles();
+      _sidecars = target.sidecars.isNotEmpty
+          ? target.sidecars
+          : resolved!.sidecars;
       _danmaku = const [];
       _allDanmaku = const [];
       _danmakuSeq++;
