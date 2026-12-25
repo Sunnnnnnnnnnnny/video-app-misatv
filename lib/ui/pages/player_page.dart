@@ -20,6 +20,7 @@ import 'player/player_chrome_logic.dart';
 import 'player/chrome_auto_hide.dart';
 import 'player/chrome_visibility.dart';
 import 'player/seek_gesture.dart';
+import 'player/danmaku_search_dialog.dart';
 import 'player/subtitle_menu.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/logging/log_redact.dart';
@@ -249,6 +250,10 @@ class _PlayerPageState extends State<PlayerPage>
   /// 当前集拉到的全量弹幕；屏蔽词变化时据此重新过滤。
   List<DanmakuLine> _allDanmaku = const [];
   int _danmakuSeq = 0;
+
+  /// 当前集弹幕的匹配来源（手动/自动），切集/换线时清掉。
+  final _danmakuMatch =
+      ValueNotifier<({DanmakuCandidate candidate, bool manual})?>(null);
   String _subtitleStatus = '';
   List<EmbeddedSubtitle> _subtitleTracks = const [];
   int? _activeSubtitle;
@@ -1298,6 +1303,7 @@ class _PlayerPageState extends State<PlayerPage>
       _danmaku = const [];
       _allDanmaku = const [];
       _danmakuSeq++;
+      _danmakuMatch.value = null;
       _skipIntro = skip?.intro ?? 0;
       _skipOutro = skip?.outro ?? 0;
       _skipInheritedFrom = skip?.inheritedFrom ?? '';
@@ -2924,6 +2930,7 @@ class _PlayerPageState extends State<PlayerPage>
       _danmaku = const [];
       _allDanmaku = const [];
       _danmakuSeq++;
+      _danmakuMatch.value = null;
       _audioOptions = const [];
       _activeAudio = null;
       _errorLogged = false;
@@ -3970,6 +3977,7 @@ class _PlayerPageState extends State<PlayerPage>
     _stopPerformanceLog();
     _timelineTick.dispose();
     _danmakuTick.dispose();
+    _danmakuMatch.dispose();
     _detailsTick.dispose();
     _diagClosePlayback();
     _holdRateChipTimer?.cancel();
