@@ -83,13 +83,19 @@ void main() {
       expect(first!.decoder, 'D3D11');
       expect(first.renderFps, isNull);
       final second = WindowsRenderStats.read(
-        raw(elapsedUs: 4000000, renders: 220),
+        {
+          ...raw(elapsedUs: 4000000, renders: 220),
+          'fastOverlaps': 4,
+          'recovered': 3,
+        },
         policy: 'automatic',
         limit: 'original',
         reuse: false,
         previous: first,
       );
       expect(second!.renderFps, closeTo(60, 0.01));
+      expect(second.toJson()['fastOverlaps'], 4);
+      expect(second.toJson()['recovered'], 3);
       final weird = WindowsRenderStats.read(
         {...raw(), 'decoder': 'arbitrary payload'},
         policy: 'automatic',

@@ -4819,6 +4819,9 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Widget _buildPage(BuildContext context) {
+    // 加载提示独立于控制栏淡入淡出，不能与中央按键或错误面板叠放。
+    final showError = _error.isNotEmpty && !_buffering;
+    final showLoading = !showError && (_bufferingHint || _resolving);
     return Scaffold(
       backgroundColor: Colors.black,
       body: AnimatedBuilder(
@@ -4929,13 +4932,31 @@ class _PlayerPageState extends State<PlayerPage>
                             regionRatio: _app.danmakuSettings.regionRatio,
                           ),
                         ),
-                        if (_bufferingHint || _resolving)
-                          const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
+                        if (showLoading)
+                          const IgnorePointer(
+                            child: Center(
+                              child: DecoratedBox(
+                                key: ValueKey('player-loading'),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(14),
+                                  child: SizedBox.square(
+                                    dimension: 32,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 3,
+                                      strokeCap: StrokeCap.round,
+                                      semanticsLabel: '正在加载视频',
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        if (_error.isNotEmpty && !_buffering)
+                        if (showError)
                           Center(
                             child: Container(
                               margin: const EdgeInsets.all(28),
@@ -5085,9 +5106,10 @@ class _PlayerPageState extends State<PlayerPage>
                       child: Stack(
                         children: [
                           _topBar(context),
-                          if (!_mini)
+                          if (!_mini && !showLoading && !showError)
                             Center(
                               child: Row(
+                                key: const ValueKey('player-center-controls'),
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (!_live)
@@ -5812,19 +5834,21 @@ class _PlayerPageState extends State<PlayerPage>
     VoidCallback? onTap,
     double size = 52,
   }) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.42),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(
-            icon,
-            color: onTap == null ? Colors.white24 : Colors.white,
-            size: size * 0.5,
+    // 背景与水波纹共用一道圆形抗锯齿边界，避免分别绘制圆边产生毛刺。
+    return ClipOval(
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.42),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              icon,
+              color: onTap == null ? Colors.white24 : Colors.white,
+              size: size * 0.5,
+            ),
           ),
         ),
       ),

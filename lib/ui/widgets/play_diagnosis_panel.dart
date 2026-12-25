@@ -236,7 +236,8 @@ class _PlayDiagnosisBodyState extends State<PlayDiagnosisBody> {
               '${stats.renderFps == null ? '' : ' · 最近 ${stats.renderFps!.toStringAsFixed(1)} 次/秒'}',
             ),
             Text(
-              '纹理复制 ${stats['copies']} 次 · 复用 ${stats['reused']} 次 · 取用前更新 ${stats['superseded']} 次',
+              '纹理复制 ${stats['copies']} 次 · 复用 ${stats['reused']} 次 · 取用前更新 ${stats['superseded']} 次'
+              '${stats.toJson()['recovered'] == null ? '' : ' · 补交 ${stats.toJson()['recovered']} 次'}',
             ),
             if (stats['copies'] > 0)
               Text(
