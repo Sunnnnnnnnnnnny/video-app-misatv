@@ -84,6 +84,8 @@ class _LifecycleVideoPlatform extends VideoPlayerPlatform {
   final List<int> disposeCalls = [];
   final Map<int, Completer<void>> disposeGates = {};
   final Map<int, Completer<void>> seekGates = {};
+  Duration reportedPosition = Duration.zero;
+  final Map<int, Duration> seekPositions = {};
 
   @override
   Future<void> init() async {}
@@ -112,6 +114,16 @@ class _LifecycleVideoPlatform extends VideoPlayerPlatform {
         eventType: VideoEventType.initialized,
         duration: const Duration(minutes: 12),
         size: const Size(640, 360),
+      ),
+    );
+  }
+
+  void buffering(int id, bool active) {
+    _events[id].add(
+      VideoEvent(
+        eventType: active
+            ? VideoEventType.bufferingStart
+            : VideoEventType.bufferingEnd,
       ),
     );
   }
@@ -165,12 +177,13 @@ class _LifecycleVideoPlatform extends VideoPlayerPlatform {
   @override
   Future<void> seekTo(int playerId, Duration position) async {
     callLog.add('seek:$playerId');
+    seekPositions[playerId] = position;
     final gate = seekGates[playerId];
     if (gate != null) await gate.future;
   }
 
   @override
-  Future<Duration> getPosition(int playerId) async => Duration.zero;
+  Future<Duration> getPosition(int playerId) async => reportedPosition;
 
   @override
   Widget buildViewWithOptions(VideoViewOptions options) => const SizedBox();
@@ -473,5 +486,140 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     semantics.dispose();
     await tester.pump(const Duration(seconds: 3));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows 续播后持续缓冲：自动刷新一次，保留集和位置，失败不循环', (tester) async {
+    final http = AppHttp();
+    final source = _LifecycleSource(
+      http,
+      (raw) async => PlayResult(url: 'https://example.invalid/$raw.m3u8'),
+    );
+    final app = await _app(source, http);
+    const resume = Duration(minutes: 7, seconds: 59);
+    final platform = _LifecycleVideoPlatform()..reportedPosition = resume;
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(
+      _wrap(app, _page(startPositionMs: resume.inMilliseconds)),
+    );
+    await _pump(tester);
+    platform.finishOpen(0);
+    await _pump(tester);
+    platform.buffering(0, true);
+    await _pump(tester);
+    await tester.pump(const Duration(seconds: 9));
+    expect(source.resolveRequests, ['A1']);
+    await tester.pump(const Duration(seconds: 2));
+    await _pump(tester);
+    expect(source.resolveRequests, ['A1', 'A1']);
+    expect(platform.disposeCalls, [0]);
+    platform.finishOpen(1);
+    await _pump(tester);
+    expect(platform.seekPositions[1], resume);
+    platform.buffering(1, true);
+    await _pump(tester);
+    await tester.pump(const Duration(seconds: 11));
+    await _pump(tester);
+    expect(find.textContaining('重新连接后仍未收到播放数据'), findsOneWidget);
+    expect(platform.disposeCalls, [0, 1]);
+    await tester.pump(const Duration(seconds: 20));
+    expect(source.resolveRequests, ['A1', 'A1']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows 缓冲重连尊重预缓冲设置并沿用原清晰度的新地址', (tester) async {
+    final http = AppHttp();
+    final source = _LifecycleSource(
+      http,
+      (_) async => const PlayResult(
+        url: 'https://example.invalid/default.mp4',
+        qualityLabel: '1080P',
+        alternatives: [
+          PlayResult(
+            url: 'https://example.invalid/new.mp4',
+            qualityLabel: '720P',
+          ),
+        ],
+      ),
+    );
+    final app = await _app(source, http);
+    app.playerSettings = app.playerSettings.copyWith(
+      bufferMinSec: 15,
+      bufferMaxSec: 30,
+      bufferTuned: true,
+    );
+    final platform = _LifecycleVideoPlatform();
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(
+      _wrap(
+        app,
+        _page(
+          initialPlay: const PlayResult(
+            url: 'https://example.invalid/old.mp4',
+            qualityLabel: '720P',
+          ),
+        ),
+      ),
+    );
+    await _pump(tester);
+    platform.finishOpen(0);
+    await _pump(tester);
+    platform.buffering(0, true);
+    await _pump(tester);
+    await tester.pump(const Duration(seconds: 16));
+    expect(source.resolveRequests, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await _pump(tester);
+    expect(source.resolveRequests, ['A1']);
+    expect(platform.openedUris.last, contains('new.mp4'));
+    platform.finishOpen(1);
+    await _pump(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows 短缓冲、进度前进、暂停和退出都取消旧的缓冲重试', (tester) async {
+    final http = AppHttp();
+    final source = _LifecycleSource(
+      http,
+      (raw) async => PlayResult(url: 'https://example.invalid/$raw.m3u8'),
+    );
+    final app = await _app(source, http);
+    final platform = _LifecycleVideoPlatform();
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(_wrap(app, _page()));
+    await _pump(tester);
+    platform.finishOpen(0);
+    await _pump(tester);
+    platform.buffering(0, true);
+    await _pump(tester);
+    await tester.pump(const Duration(seconds: 6));
+    platform.reportedPosition = const Duration(seconds: 2);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 6));
+    platform.buffering(0, false);
+    await _pump(tester);
+    await tester.pump(const Duration(seconds: 6));
+    platform.buffering(0, true);
+    await _pump(tester);
+    final controller = tester
+        .widget<VideoPlayer>(find.byType(VideoPlayer))
+        .controller;
+    await controller.pause();
+    await tester.pump(const Duration(seconds: 15));
+    expect(source.resolveRequests, ['A1']);
+    expect(platform.disposeCalls, isEmpty);
+    await controller.play();
+    await _pump(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 15));
+    expect(source.resolveRequests, ['A1']);
+    expect(platform.disposeCalls, [0]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

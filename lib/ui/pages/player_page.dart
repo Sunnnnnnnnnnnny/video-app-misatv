@@ -198,6 +198,10 @@ class _PlayerPageState extends State<PlayerPage>
   /// 缓冲超过一小段时间才亮转圈：轻微补帧不会闪一下遮住画面。
   bool _bufferingHint = false;
   Timer? _bufferingHintTimer;
+  Timer? _bufferTimeout;
+  Duration? _bufferAnchor;
+  bool _bufferRetried = false;
+  bool _playbackVisible = true;
   bool _playing = false;
   bool _fullscreen = false;
   bool _fsToggling = false;
@@ -857,6 +861,7 @@ class _PlayerPageState extends State<PlayerPage>
       });
     }
     _syncBufferingHint(_buffering);
+    _watchBuffer(controller);
     _diagTrackBuffering(value);
     _performanceLog?.update(value);
     if (value.hasError) {
@@ -925,6 +930,7 @@ class _PlayerPageState extends State<PlayerPage>
     List<PlayResult>? remainingChoices,
     bool stayPaused = false,
     bool manualQualityChange = false,
+    bool bufferRetry = false,
   }) async {
     final app = _app;
     if (!mounted || _exiting || index < 0 || index >= _episodes.length) {
@@ -937,7 +943,7 @@ class _PlayerPageState extends State<PlayerPage>
     _cancelHoldRate();
     // 同集重试沿用本次打开的序号，外部切集、换线或重试会作废旧请求。
     if (retryOf != null && retryOf != _openSeq) return false;
-    if (!autoAttempt) {
+    if (!autoAttempt && !bufferRetry) {
       // 用户手动切集 / 重试：作废正在进行的自动换线，并允许重新尝试全部线路。
       _manualSeq++;
       _autoErrorHandled = false;
@@ -964,6 +970,11 @@ class _PlayerPageState extends State<PlayerPage>
     // 同一集正在取链时重复点击直接忽略：否则会并发拉多个常驻取流进程、
     // 同时初始化多个 controller，最后真的会同时播放好几份。
     if (play == null && _loadingIndex == index) return false;
+    _cancelBufferTimeout();
+    _syncBufferingHint(false);
+    if (retryOf == null && !bufferRetry && !autoAttempt) {
+      _bufferRetried = false;
+    }
     final seq = retryOf ?? ++_openSeq;
     // 取链可能需要数秒。收到切换请求后即停止旧画面和声音，同时释放旧内核，
     // 不等新地址返回才停播（旧音频退役，上游 2b5640d）。新内核仍需等待
@@ -996,7 +1007,7 @@ class _PlayerPageState extends State<PlayerPage>
     final diagReq = _diagRequestId;
     final diag = _diagBeginAttempt(
       diagReq,
-      retry: retryOf != null,
+      retry: retryOf != null || bufferRetry,
       switched: autoAttempt,
     );
     if (play == null) {
@@ -1186,6 +1197,15 @@ class _PlayerPageState extends State<PlayerPage>
       _episodeQualities = target.alternatives.isEmpty
           ? null
           : EpisodeQualities(target);
+      // 缓冲重连沿用当前清晰度，不因重取链跳回偏好清晰度。
+      final previous = _currentPlay;
+      final quality = previous == null ? '' : EpisodeQualities.key(previous);
+      if (bufferRetry && quality.isNotEmpty && _episodeQualities != null) {
+        target = _episodeQualities!.streams.firstWhere(
+          (item) => EpisodeQualities.key(item) == quality,
+          orElse: () => target,
+        );
+      }
     }
     // ★ 这条线路先前已被证实「网盘直链读不出尾部索引」，直接走壳内取流。
     //
@@ -1491,12 +1511,14 @@ class _PlayerPageState extends State<PlayerPage>
       _serveRetriedEpisode = -1;
       setState(() {
         _resolving = false;
-        _buffering = false;
+        _buffering = controller.value.isBuffering;
         _live = live;
         _position = controller.value.position;
         _duration = controller.value.duration;
         _playing = controller.value.isPlaying;
       });
+      // play() 可能已经发出最后一次 buffering 回调，不能再等下一次回调才计时。
+      _syncBufferingHint(_buffering);
       _syncSleepInhibitor();
       _syncAudioTracks(controller);
       if (!live) unawaited(_autoRestoreSubtitle(controller));
@@ -1507,6 +1529,7 @@ class _PlayerPageState extends State<PlayerPage>
           startMs: appliedStart,
         );
       }
+      _watchBuffer(controller);
       _applyVideoAspect(controller);
       if (!_ephemeral) {
         final session = widget.session;
@@ -2819,6 +2842,7 @@ class _PlayerPageState extends State<PlayerPage>
   Future<void> _disposeControllerForSwitch({
     Duration wait = const Duration(seconds: 5),
   }) async {
+    _cancelBufferTimeout();
     final old = _controller;
     if (old == null) return;
     // 硬筛选和自动换线可能直接等待释放。Android 必须立即触发旧视图卸载，
@@ -3214,6 +3238,102 @@ class _PlayerPageState extends State<PlayerPage>
   ///
   /// 最大缓冲偏小时，每个分片交界处都可能出现一次很短的 buffering；
   /// 立刻盖一层转圈会让本来只是轻微补帧的播放看起来「一卡一卡」。
+  void _cancelBufferTimeout() {
+    _bufferTimeout?.cancel();
+    _bufferTimeout = null;
+    _bufferAnchor = null;
+  }
+
+  bool _waitingForData(VideoPlayerController controller) {
+    final value = controller.value;
+    return mounted &&
+        !_exiting &&
+        _playbackVisible &&
+        identical(_controller, controller) &&
+        value.isInitialized &&
+        value.isBuffering &&
+        value.isPlaying &&
+        !value.isCompleted &&
+        !value.hasError &&
+        _error.isEmpty &&
+        !_resolving &&
+        !_live &&
+        !_ephemeral &&
+        !_handedToExternalPlayer &&
+        _seekDragTarget == null &&
+        _currentPlayIndex == _index;
+  }
+
+  /// Windows 网络点播在续播 seek 后可能只报一次 buffering，随后连进度回调也停止。
+  /// 计时独立于性能日志；短暂缺数据、暂停或仍在走时的画面不能触发重开。
+  void _watchBuffer(VideoPlayerController controller) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    if (!_waitingForData(controller)) {
+      if (_bufferTimeout != null) _cancelBufferTimeout();
+      return;
+    }
+    final position = controller.value.position;
+    if (_bufferTimeout != null && _bufferAnchor == position) return;
+    _cancelBufferTimeout();
+    final url = _currentPlay?.url ?? '';
+    if (!url.startsWith('https://') && !url.startsWith('http://')) return;
+    _bufferAnchor = position;
+    final seq = _openSeq;
+    // 已有的网盘低速换路优先，避免两个流程同时发起取链。
+    final minimum = _driveSlowTimer?.isActive == true ? 20 : 10;
+    // 用户调高了预缓冲时，留出时间让内核填满启动缓冲。
+    final timeout = (_app.playerSettings.bufferMinSec.ceil() + 5).clamp(
+      minimum,
+      35,
+    );
+    _bufferTimeout = Timer(Duration(seconds: timeout), () {
+      _bufferTimeout = null;
+      if (seq != _openSeq || !_waitingForData(controller)) return;
+      if (_autoSwitching ||
+          _driveSwitchDone != null ||
+          _refreshing ||
+          controller.value.position != position) {
+        _watchBuffer(controller);
+        return;
+      }
+      final resume = position.inMilliseconds > 0
+          ? position.inMilliseconds
+          : _lastGoodPositionMs;
+      AppLog.w(
+        'player',
+        '连续缓冲 ${timeout}s 进度未变 index=$_index positionMs=$resume retried=$_bufferRetried',
+      );
+      if (_bufferRetried) {
+        const message = '重新连接后仍未收到播放数据，请重试或切换线路';
+        _syncBufferingHint(false);
+        unawaited(_disposeControllerForSwitch());
+        setState(() {
+          _playing = false;
+          _buffering = false;
+          _error = message;
+        });
+        _syncSleepInhibitor();
+        _afterFailure(message, autoAttempt: false, startMs: resume);
+        return;
+      }
+      _bufferRetried = true;
+      _toast('缓冲时间过长，正在从当前进度重新连接');
+      // 历史快开有时只有最终地址，没有可用于重新取链的原始条目。
+      final placeholder =
+          widget.session.isHistoryPlaceholder(_episodes) &&
+          widget.session.initialPlay != null;
+      unawaited(
+        _openEpisode(
+          index: _index,
+          play: placeholder ? _currentPlay : null,
+          startMs: resume,
+          allowLogin: false,
+          bufferRetry: true,
+        ),
+      );
+    });
+  }
+
   void _syncBufferingHint(bool buffering) {
     if (buffering) {
       if (_bufferingHint || _bufferingHintTimer != null) return;
@@ -3386,6 +3506,8 @@ class _PlayerPageState extends State<PlayerPage>
     var safe = target;
     if (safe < Duration.zero) safe = Duration.zero;
     if (total > Duration.zero && safe > total) safe = total;
+    _cancelBufferTimeout();
+    if (safe == Duration.zero) _lastGoodPositionMs = 0;
     _performanceLog?.seek();
     controller.seekTo(safe);
   }
@@ -3830,6 +3952,11 @@ class _PlayerPageState extends State<PlayerPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _performanceLog?.lifecycle(state);
+    _playbackVisible =
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    final controller = _controller;
+    if (controller != null) _watchBuffer(controller);
     // 切后台、锁屏或窗口失焦：结束长按加速并恢复普通倍速，不留下临时状态。
     if (state != AppLifecycleState.resumed && _holdingRate) {
       unawaited(_endHoldRate());
@@ -3853,6 +3980,7 @@ class _PlayerPageState extends State<PlayerPage>
     _app.isPlayingSomething = false;
     // 离开播放器即作废睡眠定时器：它的作用域就是这一集，不该在后台继续倒计时。
     _sleepTimer.dispose();
+    _cancelBufferTimeout();
     _bufferingHintTimer?.cancel();
     _brightnessHudTimer?.cancel();
     if (_isAndroid && _brightnessOverridden) {
