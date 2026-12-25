@@ -78,6 +78,7 @@ import '../../services/danmaku/danmaku_query.dart';
 import '../../services/danmaku/danmaku_service.dart';
 import '../../services/danmaku/danmaku_settings.dart';
 import '../../models/subtitle_sidecar.dart';
+import '../../services/player/media_server_item_identity.dart';
 import '../../services/subtitle/sidecar.dart';
 import '../../services/subtitle/subtitle_models.dart';
 import '../../services/subtitle/embedded_subtitle.dart';
@@ -150,7 +151,8 @@ class PlayerSession {
 
   /// 历史和字幕记忆共享完整选集下标，补齐选集或切换线路后直接用当前下标。
   int persistentEpisodeIndex(List<Episode> playlist, int index) =>
-      isHistoryPlaceholder(playlist) ? historyEpisodeIndex ?? index : index;
+      // 服务器历史只有当前条目、没有 loadFullDetail，仍保留原集序号。
+      identical(playlist, episodes) ? historyEpisodeIndex ?? index : index;
 }
 
 class PlayerPage extends StatefulWidget {
@@ -3197,7 +3199,16 @@ class _PlayerPageState extends State<PlayerPage>
     if (_ephemeral) return;
     if (!app.playerSettings.rememberProgress) return;
     if (_duration.inMilliseconds <= 0) return;
-    final key = '${_detail.sourceKey}|${_detail.id}';
+    // 媒体服务器切集后按当前集 itemId 写进度，与 recordHistory 的 key 同步，
+    // 每集独立历史条目，续播不串集。
+    var vodId = _detail.id;
+    if (_detail.sourceKey.startsWith('media:') &&
+        _index >= 0 &&
+        _index < _episodes.length) {
+      final itemId = mediaServerItemIdFromUrl(_episodes[_index].url);
+      if (itemId.isNotEmpty) vodId = itemId;
+    }
+    final key = '${_detail.sourceKey}|$vodId';
     await app.updateHistoryProgress(
       key,
       _position.inMilliseconds,

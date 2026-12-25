@@ -48,6 +48,7 @@ import '../services/media/media_server_service.dart';
 import '../services/py_spider/py_runtime.dart';
 import '../services/kazumi/kazumi_rule.dart';
 import '../services/player/external_playlist.dart';
+import '../services/player/media_server_item_identity.dart';
 import '../services/player/external_players.dart';
 import '../services/player/skip_segments.dart';
 import '../services/relay/local_relay.dart';
@@ -3369,8 +3370,12 @@ class AppState extends ChangeNotifier
     int positionMs = 0,
     int durationMs = 0,
   }) async {
-    final key = '${detail.sourceKey}|${detail.id}';
+    var vodId = detail.id;
     if (detail.sourceKey.startsWith('media:')) {
+      // 切集身份按当前集条目路径解析：每集独立历史条目，续播精确到集，
+      // 不把 E08 的进度写到首选集 E01 名下（上游未处理，流光取正确版）。
+      final itemId = mediaServerItemIdFromUrl(rawUrl.isNotEmpty ? rawUrl : url);
+      if (itemId.isNotEmpty) vodId = itemId;
       // 播放会话与令牌只用于本次请求。历史保留能重新获取 PlaybackInfo 的条目路径。
       final entry = Uri.tryParse(rawUrl.isNotEmpty ? rawUrl : url);
       rawUrl =
@@ -3383,6 +3388,7 @@ class AppState extends ChangeNotifier
       url = rawUrl;
       headers = const {};
     }
+    final key = '${detail.sourceKey}|$vodId';
     final now = DateTime.now().millisecondsSinceEpoch;
     // 历史是明文落盘的，只记防盗链需要的头；Cookie / Authorization 属于
     // 账号凭据，不能跟着历史一起写出去（网盘线路也不复用历史地址）。
@@ -3399,7 +3405,7 @@ class AppState extends ChangeNotifier
         updatedAt: now,
         sourceKey: detail.sourceKey,
         sourceName: site?.displayName ?? '',
-        vodId: detail.id,
+        vodId: vodId,
         detailRequestId: detail.detailRequestId,
         pic: detail.cleanPic,
         remarks: detail.remarks,

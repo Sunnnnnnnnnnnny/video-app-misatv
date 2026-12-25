@@ -8,6 +8,7 @@ import '../../models/vod.dart';
 import '../../services/player/history_playlist.dart';
 import '../../state/app_state.dart';
 import '../open_player.dart';
+import '../raw_play.dart';
 import '../widgets/empty_state.dart';
 import '../../core/theme/apple_tokens.dart';
 import '../widgets/hover_marquee_text.dart';
@@ -368,6 +369,13 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Future<void> _resumeInner(BuildContext context, HistoryItem item) async {
+    if (item.sourceKey.startsWith('media:')) {
+      return openMediaServerHistory(
+        context,
+        sourceKey: item.sourceKey,
+        itemId: item.vodId,
+      );
+    }
     final app = AppScope.of(context);
     final site = _siteOf(app, item.sourceKey);
     if (site == null) {

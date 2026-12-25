@@ -233,6 +233,9 @@ class _MediaLibraryPageState extends State<MediaLibraryPage> {
       subtitle: '${server.kind.label} · ${server.name}',
       episodes: episodes,
       initialIndex: index < 0 ? 0 : index,
+      // 媒体服务器播放写历史（可续播）；本地视频仍 ephemeral。
+      detailId: item.id,
+      ephemeral: false,
       sourceKey: 'media:${server.id}',
       flag: server.name,
     );
