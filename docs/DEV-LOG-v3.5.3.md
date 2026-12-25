@@ -97,8 +97,20 @@
 
 ## 4. 验证
 
-- 本地：待发版补记（format/analyze/全量 test 数字）。
-- CI：待发版补记（四条结果、双包大小与 Range 核验）。
+- 本地：format CI 方式 `dart format --output=none
+  --set-exit-if-changed lib test tool` 0 changed（619 files）；
+  `flutter analyze` No issues；相关组 69 passed；`flutter test`
+  全跑 +1662 ~61 -2，2 个失败为已知 runtime_direct JVM 本机
+  失败（CI 为准），golden 零 diff。注：VM 重启后本地 gtk/x11/xi
+  dev 包丢失，系统 apt 回放装回后才跑通 native assets。
+- CI：tag v3.5.3 指向 f4e7e62，一次四条全绿（Create Release on
+  tag、Liuguang build push main、Liuguang build release 含
+  analyze+test 与 Windows 构建、Build Android APK release），
+  无删 tag 重打。双包核验：Release
+  https://github.com/Sunnnnnnnnnnnny/video-app-misatv/releases/tag/v3.5.3
+  ；Android `Liuguang-android-v3.5.3-arm64.apk` 86,604,656 B，
+  Windows `Liuguang-windows-v3.5.3-x64.zip` 213,408,478 B；
+  双端直链 Range 请求均 206。
 - 真机待验新项：弹幕手动搜索全流程（横屏面板内开 dialog 键盘不
   遮挡、选错集能换回、保存后应用/取消不影响当前弹幕）、自动匹配
   变严后的命中情况；Emby/Jellyfin 随片字幕自动加载+菜单手选+
