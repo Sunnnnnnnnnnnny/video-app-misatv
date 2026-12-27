@@ -1681,6 +1681,7 @@ class AppState extends ChangeNotifier
   Future<ImportOutcome> refreshProfile(
     String id, {
     bool activate = true,
+    bool automatic = false,
     String? overrideUrl,
     bool clearLocalEdits = false,
   }) async {
@@ -1705,6 +1706,7 @@ class AppState extends ChangeNotifier
           replaceProfileId: id,
           activate: activate,
           requireContent: true,
+          automatic: automatic,
           clearLocalEdits: clearLocalEdits,
         );
         AppLog.i(
@@ -1858,6 +1860,23 @@ class AppState extends ChangeNotifier
     }
   }
 
+  /// 订阅刷新后回源校验已缓存的 JAR（同 URL 换包也能拉新，上游 #107）。
+  /// 只下载/校验文件，不加载蜘蛛，不触发审计探 JAR 的崩溃路径。
+  Future<void> _refreshCachedJars(
+    SiteConfig value, {
+    required bool automatic,
+  }) async {
+    try {
+      // 慢源继续在后台更新，不能让单个 JAR 挂住订阅刷新。
+      await sourceService.jar
+          .refreshCachedJars(value, force: !automatic)
+          .timeout(const Duration(seconds: 3), onTimeout: () {});
+      sourceService.clearDetailCache();
+    } catch (_) {
+      AppLog.w('jar', '订阅更新成功，JAR 暂时使用已有缓存');
+    }
+  }
+
   Future<void> _autoRefreshIfDue() async {
     final profile = activeProfile;
     if (profile == null) return;
@@ -1865,13 +1884,15 @@ class AppState extends ChangeNotifier
       r'^https?://',
       caseSensitive: false,
     ).hasMatch(profile.url.trim())) {
+      if (config != null) await _refreshCachedJars(config!, automatic: true);
       return;
     }
     try {
-      await refreshProfile(profile.id);
+      await refreshProfile(profile.id, automatic: true);
     } catch (e) {
       // 静默失败：继续使用本地已有配置。
       AppLog.w('import', '后台刷新订阅失败（继续使用本地配置）', e);
+      if (config != null) await _refreshCachedJars(config!, automatic: true);
     }
   }
 
@@ -1942,6 +1963,7 @@ class AppState extends ChangeNotifier
     String? replaceProfileId,
     bool activate = true,
     bool requireContent = false,
+    bool automatic = false,
     bool nameIsCustom = false,
     bool clearLocalEdits = false,
   }) async {
@@ -2066,6 +2088,9 @@ class AppState extends ChangeNotifier
     await _persistProfiles();
     searchService.clearCache();
     if (activate && config != null) await _purgeUnusedJars();
+    if (requireContent || (existing != null && url.isNotEmpty)) {
+      await _refreshCachedJars(effective, automatic: automatic);
+    }
     notifyListeners();
     AppLog.i(
       'import',

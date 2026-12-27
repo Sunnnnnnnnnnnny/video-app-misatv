@@ -72,6 +72,11 @@ class JarSpiderService {
 
   Future<String> action(SourceBean site, String action) async => '';
 
+  Future<void> refreshCachedJars(
+    SiteConfig config, {
+    bool force = true,
+  }) async {}
+
   /// Web 版没有壳内取流进程，探针直接视为就绪。
   Future<bool> warmUpLocalPlayUrl(
     String url, {
