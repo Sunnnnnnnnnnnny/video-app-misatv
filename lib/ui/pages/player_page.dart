@@ -20,6 +20,7 @@ import 'player/player_chrome_logic.dart';
 import 'player/chrome_auto_hide.dart';
 import 'player/chrome_visibility.dart';
 import 'player/seek_gesture.dart';
+import 'player/system_volume_key.dart';
 import 'player/danmaku_search_dialog.dart';
 import 'player/subtitle_menu.dart';
 import '../../core/logging/app_log.dart';
@@ -4114,6 +4115,8 @@ class _PlayerPageState extends State<PlayerPage>
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    // 专用音量键交给系统，避免同时改变系统和播放器音量（上游 #114）。
+    if (isSystemVolumeKey(key)) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.space) {
       _togglePlay();
       return KeyEventResult.handled;

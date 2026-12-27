@@ -16,6 +16,7 @@ Future<void> showPlayerKeyHelp(BuildContext context, {required bool live}) {
           ('← / →', '快退 / 快进 10 秒'),
           ('↑ / ↓', '音量'),
           ('M', '静音'),
+          ('音量键', '系统音量 / 静音'),
           ('F / Enter', '全屏切换'),
           ('Esc', '退出全屏 / 返回'),
           ('H / F1', '按键提示'),
