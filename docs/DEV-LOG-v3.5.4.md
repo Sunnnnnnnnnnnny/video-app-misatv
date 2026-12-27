@@ -91,7 +91,11 @@
 - 本地 analyze：No issues found。
 - 本地 flutter test 全跑：+1684 ~61 -2（2 个 runtime_direct JVM
   本机失败为已知、CI 为准；golden 本地零 diff）。
-- CI / 双包核验：见发版补记提交。
+- CI 四条绿（Create Release / Build Android APK / Liuguang build
+  release / Liuguang build push main，一次过）。双包：安卓
+  Liuguang-android-v3.5.4-arm64.apk 86,646,585 B、Windows
+  Liuguang-windows-v3.5.4-x64.zip 213,451,814 B，Range 206
+  直链与远端 main/selective/tag SHA（b84ef33）核验通过。
 - 真机待验（清单随发版）：.js.md5 猫源导入与播放、订阅刷新后
   JAR 蜘蛛站播放（同 URL 换包）、B 站 MP4 起播与拖动、历史续播
   移交默认外部播放器（断点/集号）、Windows 专用音量键只调系统
