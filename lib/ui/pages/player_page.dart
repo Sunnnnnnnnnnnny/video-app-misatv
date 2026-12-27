@@ -35,7 +35,6 @@ import '../../models/vod.dart';
 import '../../models/video_download.dart';
 import '../widgets/danmaku_overlay.dart';
 import '../widgets/hover_marquee_text.dart';
-import '../widgets/hyms_captcha_dialog.dart';
 import '../widgets/mouse_drag_scroll.dart';
 import '../widgets/player_overlay_settings.dart';
 import '../widgets/play_diagnosis_panel.dart';
@@ -69,7 +68,6 @@ import '../../services/relay/local_relay.dart';
 import '../../services/relay/play_response_watch.dart';
 import '../../services/relay/play_seek_probe.dart';
 import '../../services/relay/play_speed_meter.dart';
-import '../../services/jar_spider/hyms_native.dart';
 import '../../services/mpv_extension.dart';
 import '../../services/play_page_unwrap.dart';
 import '../../services/danmaku/danmaku_endpoints.dart';
@@ -159,12 +157,26 @@ class PlayerPage extends StatefulWidget {
   const PlayerPage({
     super.key,
     required this.session,
+    this.preResolvedPlay,
+    this.onInitialPlayResolved,
     this.onExit,
     this.onSwitchSource,
     this.onVideoAspect,
   });
 
   final PlayerSession session;
+
+  /// 默认外部播放器预取的结果。不要改写 session.initialPlay，历史快开
+  /// 依赖它区分原始剧集地址和旧版只存最终直链的记录。
+  final PlayResult? preResolvedPlay;
+
+  /// 首次取链还需登录 / 嗅探时，解析完先尝试移交，再决定是否创建内核。
+  final Future<bool> Function(
+    PlayResult play,
+    bool Function() isCurrent,
+    VoidCallback onLaunched,
+  )?
+  onInitialPlayResolved;
 
   /// 独立窗口模式下退出播放器（关闭子窗口）；为空 = 普通路由返回。
   final Future<void> Function()? onExit;
@@ -735,7 +747,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (!mounted) return;
       final opening = _openEpisode(
         index: widget.session.episodeIndex,
-        play: widget.session.initialPlay,
+        play: widget.preResolvedPlay ?? widget.session.initialPlay,
         startMs: widget.session.startPositionMs,
       );
       await _hydrateDetailFromSession(opening);
@@ -750,7 +762,8 @@ class _PlayerPageState extends State<PlayerPage>
     final loader = session.loadFullDetail;
     final openSeq = _openSeq;
     await opening;
-    if (loader == null ||
+    if (_handedToExternalPlayer ||
+        loader == null ||
         session.episodeIndex < 0 ||
         session.episodeIndex >= session.episodes.length) {
       return;
@@ -1203,6 +1216,20 @@ class _PlayerPageState extends State<PlayerPage>
       return false;
     }
     if (play == null) _loadingIndex = null;
+    final handoff = widget.onInitialPlayResolved;
+    if (handoff != null && seq == 1 && !_handedToExternalPlayer) {
+      bool current() => mounted && !_exiting && seq == _openSeq;
+      final opened = await handoff(
+        target,
+        current,
+        () => _handedToExternalPlayer = true,
+      );
+      if (!current()) return false;
+      if (opened) {
+        await _exitPage();
+        return true;
+      }
+    }
     if (remainingChoices == null) {
       _episodeQualities = target.alternatives.isEmpty
           ? null
@@ -2049,23 +2076,13 @@ class _PlayerPageState extends State<PlayerPage>
         _episodes[index].url,
       );
     }
-    HymsNative.captchaHandler = (url) {
-      if (!mounted) return Future.value(null);
-      return showHymsCaptchaDialog(context, url);
-    };
-    try {
-      final play = await app.sourceService.resolvePlay(
-        site: _site,
-        config: app.config ?? const SiteConfig(),
-        flag: _flag,
-        rawUrl: _episodes[index].url,
-        jarReady: app.jarReady,
-      );
-      // 云播线路给的是 HTML 播放页（/play/<id>、/share/<hash>），先解出直链。
-      return await app.unwrapPlayPage(play);
-    } finally {
-      HymsNative.captchaHandler = null;
-    }
+    return resolveSubscriptionEpisode(
+      context,
+      app,
+      _site,
+      _flag,
+      _episodes[index].url,
+    );
   }
 
   /// 一次播放失败后的收尾：手动播放才触发自动换线，自动尝试由外层继续。
