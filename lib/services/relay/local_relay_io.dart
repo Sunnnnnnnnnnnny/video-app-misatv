@@ -236,8 +236,10 @@ class LocalRelay {
     String target, {
     required StreamCacheWriter? writer,
     required Future<HttpClientResponse?> Function(int) resume,
+    int? joinedLength,
   }) async {
-    final expected = upstream.contentLength;
+    final expected = joinedLength ?? upstream.contentLength;
+    var pieceEnd = upstream.contentLength;
     var written = 0;
     var cancelled = false;
     var retried = false;
@@ -261,8 +263,9 @@ class LocalRelay {
     Future<void> finish({bool error = false}) async {
       if (cancelled || body.isClosed) return;
       input = null;
-      if (expected > 0 && written < expected && !retried) {
-        retried = true;
+      final nextPiece = joinedLength != null && !error && written == pieceEnd;
+      if (written < expected && (nextPiece || !retried)) {
+        if (!nextPiece) retried = true;
         try {
           final next = await resume(written);
           if (next != null) {
@@ -270,7 +273,10 @@ class LocalRelay {
               await next.listen(null).cancel();
               return;
             }
-            AppLog.i('relay', '/play 补取剩余区间 offset=$written total=$expected');
+            if (!nextPiece) {
+              AppLog.i('relay', '/play 补取剩余区间 offset=$written total=$expected');
+            }
+            pieceEnd = written + next.contentLength;
             attach(next);
             return;
           }
@@ -336,9 +342,11 @@ class LocalRelay {
     required Map<String, String> headers,
     required String provider,
     required bool guardPrivate,
+    int? joinedLength,
   }) async {
     final length = original.contentLength;
-    if (length <= written ||
+    final requestedLength = joinedLength ?? length;
+    if (requestedLength <= written ||
         _responseHeader(
           original,
           HttpHeaders.contentEncodingHeader,
@@ -364,7 +372,9 @@ class LocalRelay {
       return null;
     }
     final first = start + written;
-    final last = start + length - 1;
+    final last = joinedLength == null
+        ? start + length - 1
+        : min(start + requestedLength - 1, first + _biliReadBytes - 1);
     final tag = _responseHeader(original, HttpHeaders.etagHeader);
     final modified = _responseHeader(original, HttpHeaders.lastModifiedHeader);
     final validator = tag.startsWith('"') ? tag : modified;
@@ -390,7 +400,7 @@ class LocalRelay {
         range[1] != '$first' ||
         range[2] != '$last' ||
         range[3] != '$total' ||
-        response.contentLength != length - written ||
+        response.contentLength != last - first + 1 ||
         _responseHeader(
           response,
           HttpHeaders.contentEncodingHeader,
@@ -870,6 +880,14 @@ class LocalRelay {
       }
     }
     final range = request.headers.value(HttpHeaders.rangeHeader);
+    // B 站长 MP4 有界分段（上游 #111）：头部先取小块，允许内核立刻另开
+    // 尾部请求读 moov；对下游仍是原本请求的完整区间。
+    final biliMp4 =
+        biliLink &&
+        request.method == 'GET' &&
+        query['hls'] != '1' &&
+        request.headers.value(HttpHeaders.ifRangeHeader) == null &&
+        Uri.parse(target).path.toLowerCase().endsWith('.mp4');
     // 边播边缓存：命中直接读盘，连上游都不碰 —— 拖回看过的位置不再回源。
     final cacheKey = StreamDiskCache.keyOf(target);
     if (range == null &&
@@ -917,10 +935,13 @@ class LocalRelay {
     //   所以网盘线路上没有 Range 时，主动合成首段 `bytes=0-<span-1>`，
     //   让上游回 206 + Content-Range —— 有总长、能 seek、速度也回到正常档。
     final knownTotal = _playTotalSizes[target];
-    final clamped = _shouldClampRange(provider, target)
-        ? clampRange(range, totalLength: knownTotal) ??
-              'bytes=0-${(knownTotal != null && knownTotal > 0 && knownTotal < relayFirstUpstreamRangeBytes ? knownTotal : relayFirstUpstreamRangeBytes) - 1}'
-        : range;
+    final biliRange = biliMp4 ? _biliRange(range, knownTotal) : null;
+    final clamped =
+        biliRange ??
+        (_shouldClampRange(provider, target)
+            ? clampRange(range, totalLength: knownTotal) ??
+                  'bytes=0-${(knownTotal != null && knownTotal > 0 && knownTotal < relayFirstUpstreamRangeBytes ? knownTotal : relayFirstUpstreamRangeBytes) - 1}'
+            : range);
     final changed = clamped != range;
     if (changed) {
       AppLog.i(
@@ -1079,6 +1100,41 @@ class LocalRelay {
     _copyHeader(upstream, res, HttpHeaders.etagHeader);
     _copyHeader(upstream, res, HttpHeaders.cacheControlHeader);
     _copyHeader(upstream, res, HttpHeaders.contentEncodingHeader);
+    // 长 MP4 先取小块，允许内核立刻另开尾部请求读 moov。对下游仍是
+    // 原本请求的完整区间，不能把第一块的长度当成影片长度或提前 EOF。
+    int? joinedLength;
+    if (biliRange != null &&
+        upstream.statusCode == 206 &&
+        _cacheableContentType(contentType) &&
+        _responseHeader(upstream, HttpHeaders.contentEncodingHeader).isEmpty) {
+      final contentRange = _responseHeader(
+        upstream,
+        HttpHeaders.contentRangeHeader,
+      );
+      final m = _byteRange.firstMatch(contentRange);
+      final total = int.tryParse(m?[3] ?? '') ?? 0;
+      final first = int.tryParse(m?[1] ?? '') ?? -1;
+      final last = int.tryParse(m?[2] ?? '') ?? -1;
+      final requested = _parseByteRange(range ?? 'bytes=0-', total);
+      if (requested != null &&
+          requested.$1 == first &&
+          last >= first &&
+          last <= requested.$2 &&
+          upstream.contentLength == last - first + 1) {
+        res.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+        if (range == null) {
+          res.statusCode = HttpStatus.ok;
+          res.headers.removeAll(HttpHeaders.contentRangeHeader);
+        } else {
+          res.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $first-${requested.$2}/$total',
+          );
+        }
+        res.contentLength = requested.$2 - first + 1;
+        if (last < requested.$2) joinedLength = res.contentLength;
+      }
+    }
     if (request.method == 'HEAD') {
       await res.close();
       return;
@@ -1105,7 +1161,9 @@ class LocalRelay {
       upstream,
       target,
       writer: writer,
+      joinedLength: joinedLength,
       resume: (written) => _resumePlayBody(
+        joinedLength: joinedLength,
         original: upstream,
         written: written,
         target: target,
@@ -1148,6 +1206,26 @@ class LocalRelay {
     // 播放页拿的是中继地址，用 URL 作 key 会让两边永远对不上（详见
     // PlaySeekProbe 的类注释）。
     PlaySeekProbe.instance.noteRange(start: start, total: total);
+  }
+
+  static const _biliReadBytes = 8 * 1024 * 1024;
+
+  static String? _biliRange(String? range, int? total) {
+    final match = RegExp(
+      r'^bytes=(\d+)-(\d*)$',
+      caseSensitive: false,
+    ).firstMatch(range ?? 'bytes=0-');
+    if (match == null) return null;
+    final start = int.tryParse(match[1]!);
+    final end = int.tryParse(match[2]!);
+    if (start == null ||
+        (match[2]!.isNotEmpty && (end == null || end < start))) {
+      return null;
+    }
+    var last = start + (start == 0 ? 1024 * 1024 : _biliReadBytes) - 1;
+    if (total != null) last = min(last, total - 1);
+    if (end != null) last = min(last, end);
+    return last >= start ? 'bytes=$start-$last' : null;
   }
 
   static bool _shouldClampRange(String provider, String target) =>
