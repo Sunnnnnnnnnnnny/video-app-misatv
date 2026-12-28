@@ -27,6 +27,7 @@ import 'services/jar_spider_service.dart';
 import 'services/js_spider_service.dart';
 import 'services/js_spider/node_cat_vod.dart';
 import 'services/local_store.dart';
+import 'services/mpv_extension.dart';
 import 'services/player/external_playlist.dart';
 import 'services/player/player_window_session.dart';
 import 'services/py_spider_service.dart';
@@ -366,6 +367,7 @@ Future<void> _bootstrap(
       // 先撤托盘图标：进程退出后 Windows 不会自动清掉通知区域里的残留图标，
       // 而且外层关窗收尾只有 3 秒总预算，必须排在最前面。
       if (bossKey != null) await step('tray', bossKey.shutdown);
+      await step('yaozhi-mpv', MpvExtension.instance.shutdown);
       // 再关独立播放器窗口：它有自己的 JVM/中继，必须在进程退出前收尾。
       await step('close-player-windows', closeAllStandalonePlayerWindows);
       await step('spiders', sourceService.shutdown);

@@ -2853,11 +2853,16 @@ class AppState extends ChangeNotifier
         webMediaKind: play.webMediaKind,
       );
     }
-    final provider = _providerForPlay(url, play.flag);
-    final host = Uri.tryParse(url)?.host.toLowerCase();
+    final uri = Uri.tryParse(url);
+    final host = uri?.host.toLowerCase();
     final localProxy =
         host == '127.0.0.1' || host == 'localhost' || host == '::1';
+    // 外部播放器会直接请求尾部索引。本机 /proxy/play 的 MP4 经中继校验区间，
+    // 但绝不能根据线路名向蜘蛛的本机端口追加账号 Cookie。
+    final proxyMp4 = RelayAccessPolicy.isLocalProxyMp4(uri);
+    final provider = proxyMp4 ? '' : _providerForPlay(url, play.flag);
     final needsRelay =
+        (forceRelay && proxyMp4 && uri?.port != relay.port) ||
         (forceRelay && ProxyRuntime.instance.enabled && !localProxy) ||
         needsRelayForPlay(play, provider, purify: playerSettings.m3u8Purify);
     if (!needsRelay) return play;
