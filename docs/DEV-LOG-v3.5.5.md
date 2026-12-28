@@ -68,6 +68,15 @@
   JVM 本机失败为已知、CI 为准；golden 本地零 diff）。相关
   四文件（mpv_sessions/local_proxy_mp4_relay/bili_mp4_relay/
   default_player_resume）+34 ~1 全过。
+- CI：Liuguang build（push main）/ Liuguang build（release）/
+  Build Android APK（release）三条 success；Create Release
+  on tag 一条 failure——日志 401 Bad credentials，
+  RELEASE_PAT 已再次过期（2026-12-18 刷新）。按既定路线
+  API 兜底建 Release（published 事件触发双端构建），双包：
+  安卓 Liuguang-android-v3.5.5-arm64.apk 86,650,938 B、
+  Windows Liuguang-windows-v3.5.5-x64.zip 213,467,729 B，
+  Range 206 直链与远端 main/selective/tag SHA（d40d608）
+  核验通过。RELEASE_PAT 需 Boss 刷新后下版恢复自动链。
 - 真机待验（清单随发版）：Windows 网盘大 MP4 交 Yaozhi
   窗口弹出/拖动/尾部 seek、等待超时回退内置且不写历史、
   退出应用后无 Yaozhi 残留进程、独立窗口移交后隐藏且
