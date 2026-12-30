@@ -85,3 +85,14 @@
   Windows/macOS 过，CI 为准）；golden 零 diff。
 - 平板适配：本版无界面改动（纯中继/取流逻辑与日志），
   既有平板布局不受影响。
+- CI：Liuguang build（push main）/ Liuguang build（release）/
+  Build Android APK（release）三条 success；Create Release
+  on tag 一条 failure（run 52666234984）——RELEASE_PAT
+  仍过期（2026-12-28 已确认）。按既定路线 API 兜底建
+  Release v3.5.6（published 事件触发双端构建），双包：
+  安卓 Liuguang-android-v3.5.6-arm64.apk 86,544,072 B、
+  Windows Liuguang-windows-v3.5.6-x64.zip 213,438,034 B，
+  Range 206 直链与远端 main/selective/tag v3.5.6 SHA
+  （d47454f）核验通过。RELEASE_PAT 需 Boss 刷新
+  （fine-grained，Contents+Actions RW，仅本仓，长过期），
+  刷完 test tag 验自动链。
